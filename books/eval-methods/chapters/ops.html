@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>평가 파이프라인과 용어집 · EvalBook</title>
+<meta name="description" content="회귀 평가 게이트의 오경보와 놓침, 평가 설계 플레이그라운드, 리더보드 주장 읽기 게임, 용어집과 종합 퀴즈로 에이전트 평가 방법론을 마무리한다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="ops">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 12</div>
+    <h1>평가 파이프라인과 용어집</h1>
+    <p class="lead">지금까지는 남이 만든 벤치마크를 읽는 법에 가까웠다. 마지막 장에서는 <b>내 에이전트를 위한 평가</b>를 직접 꾸린다. 변경할 때마다 도는 작은 회귀 평가, 릴리스 전에 도는 큰 벤치마크, 운영에서 나온 실패를 새 과제로 되돌리는 고리. 그리고 앞의 열한 장을 한데 모은 설계 플레이그라운드와, 실제 발표문 같은 주장을 읽고 문제를 짚는 게임으로 마무리한다.</p>
+    <ul class="objectives">
+      <li>골든 세트, 회귀 스위트, 전체 벤치마크의 역할과 주기를 나눌 수 있다.</li>
+      <li>회귀 게이트의 문턱값을 오경보와 놓침의 균형으로 정할 수 있다.</li>
+      <li>평가 설계의 선택이 정밀도, 타당성, 재현성, 비용에 미치는 영향을 함께 따질 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="pipeline">
+    <h2>평가 주도 개발의 고리</h2>
+    <p>제품으로 쓰는 에이전트의 평가는 한 번 하고 끝나는 시험이 아니라 <b>개발의 일부</b>다. 프롬프트 한 줄, 도구 설명 하나, 모델 버전 하나가 바뀔 때마다 무엇이 나빠졌는지 알아야 한다. 그래서 평가를 크기와 주기에 따라 층으로 나눈다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 780 260" role="img" aria-label="평가 주도 개발의 고리: 변경, 골든 세트, 회귀 스위트, 전체 벤치마크, 배포, 운영 로그, 실패 사례 수집, 새 과제 추가로 다시 돌아온다.">
+        <defs><marker id="o1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--text-dim)"/></marker></defs>
+        <g transform="translate(14,40)"><rect width="110" height="70" rx="10" class="f-acc-soft"/><text x="55" y="30" text-anchor="middle" class="t-b">변경</text><text x="55" y="50" text-anchor="middle" class="t-mono" style="font-size:9.5px">프롬프트 · 도구 · 모델</text></g>
+        <path d="M126 75 H150" stroke="var(--text-dim)" stroke-width="2" marker-end="url(#o1)"/>
+        <g transform="translate(154,30)"><rect width="130" height="90" rx="10" class="soft-ctx"/><text x="65" y="26" text-anchor="middle" class="t-b">골든 세트</text><text x="65" y="46" text-anchor="middle" class="t-mono" style="font-size:9.5px">과제 30~100개</text><text x="65" y="62" text-anchor="middle" class="t-mono" style="font-size:9.5px">커밋마다 · 몇 분</text><text x="65" y="78" text-anchor="middle" class="t-mono" style="font-size:9.5px">명백한 고장 잡기</text></g>
+        <path d="M286 75 H310" stroke="var(--text-dim)" stroke-width="2" marker-end="url(#o1)"/>
+        <g transform="translate(314,30)"><rect width="140" height="90" rx="10" class="soft-ctx"/><text x="70" y="26" text-anchor="middle" class="t-b">회귀 스위트</text><text x="70" y="46" text-anchor="middle" class="t-mono" style="font-size:9.5px">과제 수백 개 · K회</text><text x="70" y="62" text-anchor="middle" class="t-mono" style="font-size:9.5px">매일 · 한 시간</text><text x="70" y="78" text-anchor="middle" class="t-mono" style="font-size:9.5px">쌍대 비교 게이트</text></g>
+        <path d="M456 75 H480" stroke="var(--text-dim)" stroke-width="2" marker-end="url(#o1)"/>
+        <g transform="translate(484,30)"><rect width="140" height="90" rx="10" class="soft-ctx"/><text x="70" y="26" text-anchor="middle" class="t-b">전체 벤치마크</text><text x="70" y="46" text-anchor="middle" class="t-mono" style="font-size:9.5px">공개 + 비공개 보류</text><text x="70" y="62" text-anchor="middle" class="t-mono" style="font-size:9.5px">릴리스 전 · 하루</text><text x="70" y="78" text-anchor="middle" class="t-mono" style="font-size:9.5px">비용·안전 함께</text></g>
+        <path d="M626 75 H650" stroke="var(--text-dim)" stroke-width="2" marker-end="url(#o1)"/>
+        <g transform="translate(654,40)"><rect width="110" height="70" rx="10" class="soft-env"/><text x="55" y="30" text-anchor="middle" class="t-b">배포</text><text x="55" y="50" text-anchor="middle" class="t-mono" style="font-size:9.5px">점진적 출시</text></g>
+        <path d="M709 112 V170 Q709 190 689 190 H560" stroke="var(--text-dim)" stroke-width="2" fill="none" marker-end="url(#o1)"/>
+        <g transform="translate(396,160)"><rect width="160" height="60" rx="10" class="f-acc2-soft"/><text x="80" y="26" text-anchor="middle" class="t-b">운영 로그 · 실패</text><text x="80" y="44" text-anchor="middle" class="t-mono" style="font-size:9.5px">사용자 신고 · 모니터</text></g>
+        <path d="M394 190 H300" stroke="var(--text-dim)" stroke-width="2" marker-end="url(#o1)"/>
+        <g transform="translate(134,160)"><rect width="162" height="60" rx="10" class="soft-state"/><text x="81" y="26" text-anchor="middle" class="t-b">새 과제로 만들기</text><text x="81" y="44" text-anchor="middle" class="t-mono" style="font-size:9.5px">재현 · 정답 · 채점기</text></g>
+        <path d="M210 158 V124" stroke="var(--state)" stroke-width="2" marker-end="url(#o1)"/>
+        <text x="390" y="248" text-anchor="middle" class="t-dim">운영에서 실패한 사례는 다음 회귀 스위트의 과제가 된다. 같은 실수를 두 번 내보내지 않는다.</text>
+      </svg>
+      <figcaption><b>그림 12-1.</b> 평가 주도 개발의 고리. 작은 평가는 자주, 큰 평가는 드물게 돈다. 운영에서 나온 실패를 과제로 만들어 되돌리는 것이 평가 묶음을 내 제품에 맞게 키우는 가장 좋은 방법이다.</figcaption>
+    </figure>
+    <h3>회귀 게이트의 문턱값</h3>
+    <p>회귀 스위트는 “이 변경이 점수를 떨어뜨렸는가”를 판정해 배포를 막는 <b>게이트</b>다. 문턱값을 낮게 잡으면 잡음 때문에 멀쩡한 변경도 자주 막히고(오경보), 높게 잡으면 진짜 회귀가 빠져나간다(놓침). 6장의 쌍대 비교와 검정력이 여기서 그대로 쓰인다.</p>
+    <div class="sim" id="sim-gate">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>회귀 게이트 — 오경보와 놓침의 줄다리기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="gt-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>막는 문턱 (관측 하락이 이보다 크면 차단) <output id="gt-t-out"></output></span><input type="range" id="gt-t" min="0" max="0.08" step="0.0025" value="0.015"></label>
+          <label class="ctrl"><span>스위트의 과제 수 <output id="gt-n-out"></output></span><input type="range" id="gt-n" min="50" max="2000" step="50" value="300"></label>
+          <label class="ctrl"><span>과제당 반복 K <output id="gt-k-out"></output></span><input type="range" id="gt-k" min="1" max="8" step="1" value="2"></label>
+          <label class="ctrl"><span>잡아야 할 회귀의 크기 <output id="gt-d-out"></output></span><input type="range" id="gt-d" min="0.01" max="0.1" step="0.005" value="0.03"></label>
+          <div class="legend"><span><i style="background:var(--env)"></i>멀쩡한 변경의 관측 차이</span><span><i style="background:var(--guard)"></i>회귀한 변경의 관측 차이</span></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">관측 차이의 표준오차</span><span class="v" id="gt-o1">—</span></div>
+        <div class="stat"><span class="k">오경보율 (멀쩡한 변경 차단)</span><span class="v" id="gt-o2">—</span></div>
+        <div class="stat"><span class="k">놓침률 (회귀 통과)</span><span class="v" id="gt-o3">—</span></div>
+        <div class="stat"><span class="k">실행 수 (과제 × K × 2)</span><span class="v" id="gt-o4">—</span></div>
+      </div>
+      <div class="sim-note">모형: 기준 점수 60%, 쌍대 비교(ρ = 0.5), 과제 점수 분산 중 실행 간 흔들림의 몫 w = 0.3(6장의 식). 해볼 것: ① 기본값에서 오경보와 놓침이 둘 다 상당하다. 3%p 회귀를 과제 300개로 가르기는 어렵다. ② 과제를 1,500개로 늘리면 두 산이 갈라져 두 오류가 함께 준다. ③ 과제를 늘릴 수 없다면 문턱을 움직여 어느 오류를 감수할지 고른다. 배포가 되돌리기 어려운 제품이면 놓침을, 개발 속도가 중요하면 오경보를 줄인다. ④ 회귀가 6%p로 크면 작은 스위트로도 충분하다.</div>
+    </div>
+  </section>
+
+  <section id="design">
+    <h2>평가 설계 플레이그라운드</h2>
+    <p>이 책의 선택지를 한자리에 모았다. 과제 수와 반복, 채점기, 지표, 격리, 사람 검증, 오염 방어를 골라 보자. 오른쪽 레이더 차트가 그 선택이 여섯 가지 품질에 어떤 대가를 치르는지 보여 준다. 모든 축을 다 채우는 설계는 없다. <b>목적에 맞게 어느 축을 양보할지</b> 정하는 것이 평가 설계다.</p>
+    <div class="sim" id="sim-design">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>설계 플레이그라운드 — 여섯 축의 균형</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="ds-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>과제 수 <output id="ds-n-out"></output></span><input type="range" id="ds-n" min="1.5" max="3.5" step="0.05" value="2.5"></label>
+          <label class="ctrl"><span>과제당 반복 <output id="ds-k-out"></output></span><input type="range" id="ds-k" min="1" max="8" step="1" value="1"></label>
+          <div class="ctrl"><span>채점기</span><div class="seg" id="ds-g"><button data-v="match">정답 일치</button><button data-v="test" class="on">테스트·상태</button><button data-v="judge">LLM 심판</button></div></div>
+          <div class="ctrl"><span>지표</span><div class="seg" id="ds-m"><button data-v="p1" class="on">pass@1</button><button data-v="hat">pass^k</button></div></div>
+          <div class="checks" style="grid-template-columns:1fr" id="ds-opts">
+            <label style="--k:var(--state)"><input type="checkbox" data-k="iso" checked><span>과제마다 새 컨테이너</span></label>
+            <label style="--k:var(--accent-2)"><input type="checkbox" data-k="human"><span>사람 검증으로 결함 과제 제거</span></label>
+            <label style="--k:var(--guard)"><input type="checkbox" data-k="private"><span>비공개 보류 세트 + 서버 채점</span></label>
+            <label style="--k:var(--tool)"><input type="checkbox" data-k="cost" checked><span>비용·토큰·시간 기록</span></label>
+          </div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">95% 구간 반폭</span><span class="v" id="ds-o1">—</span></div>
+        <div class="stat"><span class="k">한 번 돌리는 비용 ($1/에피소드)</span><span class="v" id="ds-o2">—</span></div>
+        <div class="stat"><span class="k">준비에 드는 사람 시간</span><span class="v" id="ds-o3">—</span></div>
+        <div class="stat"><span class="k">가장 약한 축</span><span class="v" id="ds-o4">—</span></div>
+      </div>
+      <div class="sim-note">축의 뜻: <b>정밀도</b>(구간이 좁은가), <b>타당성</b>(재고 싶은 것을 재는가: 채점기와 결함 과제), <b>재현성</b>(다시 돌려도 같은가: 격리, 반복, 심판의 흔들림), <b>오염 내성</b>(문제가 새지 않는가), <b>경제성</b>(실행·준비 비용), <b>정보량</b>(비용, 일관성 같은 부가 정보). 점수는 설명용 점수표로 계산한 상대값이다. 해볼 것: 사내 배포 게이트용(빠르고 재현성 높게)과 공개 리더보드용(타당하고 오염에 강하게) 설계를 각각 만들어 모양을 비교해 보자.</div>
+    </div>
+  </section>
+
+  <section id="read">
+    <h2>리더보드 읽기</h2>
+    <p>마지막으로, 실제 발표문에서 흔히 보는 문장들이다. 각 주장에서 <b>가장 먼저 물어야 할 문제</b>를 골라 보자.</p>
+    <div class="sim" id="sim-read">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>주장 읽기 — 발표문 여덟 개</h3></div>
+      <div class="sim-body">
+        <div class="sort-card" id="rd-card"></div>
+        <div class="bins">
+          <button data-v="ci" style="--k:var(--ctx)">오차·표본 부족</button>
+          <button data-v="setup" style="--k:var(--state)">조건 불일치</button>
+          <button data-v="leak" style="--k:var(--guard)">오염·해킹 의심</button>
+          <button data-v="cost" style="--k:var(--tool)">비용·지표 누락</button>
+        </div>
+        <div class="verdict" id="rd-fb">첫 발표문을 읽고 버튼을 눌러 보세요.</div>
+        <div class="budget"><i id="rd-bar" style="width:0"></i></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">진행</span><span class="v" id="rd-o1">0 / 8</span></div>
+        <div class="stat"><span class="k">맞힌 수</span><span class="v" id="rd-o2">0</span></div>
+      </div>
+      <div class="sim-note">여러 문제가 겹칠 수 있다. 해설은 가장 먼저 확인해야 할 하나를 기준으로 한다.</div>
+    </div>
+  </section>
+
+  <section id="glossary">
+    <h2>용어집</h2>
+    <p>이 책에 나온 용어를 장 순서대로 모았다. 상단 검색창에서도 찾을 수 있다.</p>
+    <div class="gloss" id="gl-list"></div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>평가는 층으로 나눈다. 골든 세트는 자주, 회귀 스위트는 매일, 전체 벤치마크는 릴리스 전에 돈다.</li>
+      <li>회귀 게이트의 문턱은 오경보와 놓침의 균형이다. 둘 다 줄이려면 과제 수와 쌍대 비교가 필요하다.</li>
+      <li>운영의 실패를 새 과제로 되돌려 평가 묶음을 내 제품에 맞게 키운다.</li>
+      <li>평가 설계는 정밀도, 타당성, 재현성, 오염 내성, 경제성, 정보량 사이의 선택이다. 목적을 먼저 정한다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>종합 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 같은 모델이 리더보드 두 곳에서 20%p 다른 점수를 받았다. 가장 먼저 확인할 것은? (1장)</p><div class="opts">
+        <button class="opt">어느 리더보드가 더 유명한가</button>
+        <button class="opt" data-correct>하네스, 단계 한도, 과제 부분집합, 채점기, 지표가 같은가</button>
+        <button class="opt">평가 날짜</button>
+      </div><div class="quiz-exp">에이전트 점수는 실험 조건의 결과다. 조건표부터 맞춘다.</div></div>
+      <div class="quiz-q"><p>2. 빈 풀이가 통과하는 과제가 발견됐다. 무엇이 잘못됐나? (2·4장)</p><div class="opts">
+        <button class="opt" data-correct>성공 조건(채점기)이 과제를 실제로 검사하지 않는다</button>
+        <button class="opt">과제가 너무 어렵다</button>
+        <button class="opt">에이전트가 해킹했다</button>
+      </div><div class="quiz-exp">아무것도 하지 않았는데 통과했다면 채점기의 결함이다.</div></div>
+      <div class="quiz-q"><p>3. 고객 상담 에이전트를 고를 때 pass@1보다 중요한 지표는? (5장)</p><div class="opts">
+        <button class="opt">pass@10</button>
+        <button class="opt" data-correct>pass^k와 정책 준수 성공률</button>
+        <button class="opt">출력 길이</button>
+      </div><div class="quiz-exp">매번 믿고 맡길 수 있는지(일관성)와 규칙을 지키는지가 핵심이다.</div></div>
+      <div class="quiz-q"><p>4. 과제 200개, 점수 60%. 95% 구간 반폭은 대략? (6장)</p><div class="opts">
+        <button class="opt">± 2%p</button>
+        <button class="opt" data-correct>± 7%p</button>
+        <button class="opt">± 15%p</button>
+      </div><div class="quiz-exp">1.96 × √(0.24/200) ≈ 1.96 × 0.0346 ≈ 0.068.</div></div>
+      <div class="quiz-q"><p>5. 시간 초과 과제를 빼고 계산했더니 점수가 올랐다. 이유는? (7장)</p><div class="opts">
+        <button class="opt">에이전트가 빨라졌다</button>
+        <button class="opt" data-correct>시간 초과가 어려운 과제에 몰려 있어 어려운 과제가 빠졌다</button>
+        <button class="opt">채점기가 느슨해졌다</button>
+      </div><div class="quiz-exp">무작위가 아닌 제외는 남은 과제의 난이도를 바꾼다. 재시도하고 오류율을 함께 보고한다.</div></div>
+      <div class="quiz-q"><p>6. 학습 마감 전 과제에서만 점수가 높다. 이것은 무엇의 신호인가? (8장)</p><div class="opts">
+        <button class="opt">포화</button>
+        <button class="opt" data-correct>데이터 오염</button>
+        <button class="opt">위치 편향</button>
+      </div><div class="quiz-exp">두 구간의 난이도가 같다면 마감 전후 차이는 오염의 신호다.</div></div>
+      <div class="quiz-q"><p>7. LLM 심판의 위치 편향을 줄이는 가장 간단한 방법은? (9장)</p><div class="opts">
+        <button class="opt">더 긴 답을 요구한다</button>
+        <button class="opt" data-correct>순서를 바꿔 두 번 묻고, 엇갈리면 무승부로 둔다</button>
+        <button class="opt">온도를 올린다</button>
+      </div><div class="quiz-exp">순서를 바꾸면 위치 편향의 방향이 뒤집혀 상쇄된다.</div></div>
+      <div class="quiz-q"><p>8. 에이전트가 tests/를 고쳐 통과했다. 구조적으로 막는 장치는? (11장)</p><div class="opts">
+        <button class="opt">단계 한도를 줄인다</button>
+        <button class="opt" data-correct>채점 직전 테스트를 원본으로 복원하고 별도 컨테이너에서 채점한다</button>
+        <button class="opt">더 큰 모델로 채점한다</button>
+      </div><div class="quiz-exp">채점기와 정답은 에이전트의 손이 닿지 않는 곳에 둔다.</div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 회귀 게이트 ---------------- */
+(function () {
+  const P = 0.6, RHO = 0.5, W = 0.3;
+  function model() {
+    const t = EV.val("gt-t"), n = EV.val("gt-n"), K = EV.val("gt-k"), d = EV.val("gt-d");
+    const se = Math.sqrt((2 * P * (1 - P) * ((1 - W) * (1 - RHO) + W / K)) / n);
+    const fa = EV.ncdf(-t / se); // 멀쩡한 변경: 관측 차이 ~ N(0, se), 하락 > t이면 차단
+    const miss = 1 - EV.ncdf((d - t) / se); // 회귀: 관측 하락 ~ N(d, se), 하락 ≤ t면 통과
+    return { se, fa, miss, runs: n * K * 2 };
+  }
+  EV.gateModel = model;
+  const cv = EV.canvas("gt-cv", { aspect: 0.66, draw });
+  function draw(c, w, h) {
+    const M = model(), t = EV.val("gt-t"), d = EV.val("gt-d");
+    const lim = Math.max(0.06, d + 3.5 * M.se);
+    const box = { l: 30, t: 20, r: w - 14, b: h - 42 };
+    const pdf = (x, m) => Math.exp(-0.5 * ((x - m) / M.se) ** 2);
+    const A = EV.axes(c, { box, x: [-lim * 0.6, lim], y: [0, 1.1], xt: [0, d, t].concat([lim]).map((v) => +v.toFixed(3)).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b), xf: (v) => (v * 100).toFixed(1) + "%p", xl: "관측된 점수 하락 →" });
+    const area = (m, from, to, col) => { c.beginPath(); c.moveTo(A.X(from), A.Y(0)); for (let x = from; x <= to + 1e-9; x += (lim * 1.6) / 300) c.lineTo(A.X(x), A.Y(pdf(x, m))); c.lineTo(A.X(to), A.Y(0)); c.closePath(); c.fillStyle = EV.alpha(EV.col(col), 0.3); c.fill(); };
+    area(0, t, lim, "env"); area(d, -lim * 0.6, t, "guard");
+    const curve = (m, col) => { const p = []; for (let x = -lim * 0.6; x <= lim + 1e-9; x += (lim * 1.6) / 300) p.push([A.X(x), A.Y(pdf(x, m))]); EV.line(c, p, EV.col(col), 2.4); };
+    curve(0, "env"); curve(d, "guard");
+    c.strokeStyle = EV.col("text"); c.lineWidth = 2; c.beginPath(); c.moveTo(A.X(t), box.t); c.lineTo(A.X(t), box.b); c.stroke(); c.lineWidth = 1;
+    EV.text(c, "문턱", A.X(t) + 4, box.t + 4, { size: 11, weight: 700 });
+    EV.text(c, "오경보", A.X(Math.min(lim * 0.9, t + M.se * 1.2)), A.Y(0.12), { size: 10.5, color: EV.col("env"), weight: 700 });
+    EV.text(c, "놓침", A.X(Math.max(-lim * 0.5, t - M.se * 1.6)), A.Y(0.12), { size: 10.5, color: EV.col("guard"), weight: 700, align: "right" });
+    EV.set("gt-o1", (M.se * 100).toFixed(2) + "%p");
+    EV.set("gt-o2", EV.pct(M.fa, 1), M.fa > 0.2 ? "bad" : M.fa > 0.05 ? "warn" : "good");
+    EV.set("gt-o3", EV.pct(M.miss, 1), M.miss > 0.2 ? "bad" : M.miss > 0.05 ? "warn" : "good");
+    EV.set("gt-o4", M.runs.toLocaleString("ko-KR") + "회");
+  }
+  EV.wire(["gt-t", "gt-n", "gt-k", "gt-d"], () => cv.redraw(), { "gt-t": (v) => (v * 100).toFixed(2) + "%p", "gt-d": (v) => (v * 100).toFixed(1) + "%p", "gt-k": (v) => v + "회" });
+})();
+
+/* ---------------- 2. 설계 플레이그라운드 ---------------- */
+(function () {
+  const gSel = EV.seg("ds-g", () => cv.redraw()), mSel = EV.seg("ds-m", () => cv.redraw());
+  const nOf = (v) => Math.round(Math.pow(10, v) / 10) * 10;
+  function model() {
+    const n = nOf(EV.val("ds-n")), K = EV.val("ds-k"), g = gSel(), m = mSel();
+    const on = new Set(EV.$$("#ds-opts input").filter((x) => x.checked).map((x) => x.dataset.k));
+    const p = 0.55, w = 0.3, judgeNoise = g === "judge" ? 0.06 : 0;
+    const v = p * (1 - p) * ((1 - w) + w / K) + judgeNoise / K;
+    const hw = 1.96 * Math.sqrt(v / n);
+    const precision = EV.clamp(1 - hw / 0.12, 0, 1);
+    let validity = { match: 0.55, test: 0.85, judge: 0.65 }[g];
+    if (!on.has("human")) validity -= 0.2;
+    if (m === "hat") validity += 0.05;
+    let repro = 0.45 + (on.has("iso") ? 0.3 : 0) + Math.min(0.2, (K - 1) * 0.05) - (g === "judge" ? 0.15 : 0);
+    const leak = on.has("private") ? 0.9 : 0.35;
+    const runCost = n * K * (m === "hat" ? Math.max(K, 3) / K : 1) * (g === "judge" ? 1.2 : 1);
+    const prepHours = n * ({ match: 0.1, test: 0.6, judge: 0.2 }[g] + (on.has("human") ? 0.5 : 0)) + (on.has("private") ? 40 : 0);
+    const econ = EV.clamp(1 - Math.log10(runCost + prepHours * 50) / 6, 0, 1);
+    const info = 0.3 + (on.has("cost") ? 0.4 : 0) + (m === "hat" ? 0.2 : 0) + (K > 1 ? 0.1 : 0);
+    return { n, K, hw, runCost, prepHours, axes: [["정밀도", precision], ["타당성", validity], ["재현성", repro], ["오염 내성", leak], ["경제성", econ], ["정보량", info]].map(([l, x]) => ({ label: l, v: EV.clamp(x, 0.05, 1) })) };
+  }
+  EV.designModel = model;
+  const cv = EV.canvas("ds-cv", { aspect: 0.9, draw });
+  function draw(c, w, h) {
+    const M = model();
+    EV.radar(c, w / 2, h / 2 + 4, Math.min(w, h) / 2 - 52, M.axes, { color: EV.col("ctx") });
+    M.axes.forEach((a, i) => { const ang = -Math.PI / 2 + (i / M.axes.length) * Math.PI * 2, R = (Math.min(w, h) / 2 - 52) * a.v; EV.text(c, Math.round(a.v * 100), w / 2 + Math.cos(ang) * R, h / 2 + 4 + Math.sin(ang) * R - 10, { size: 10, mono: true, align: "center", color: EV.col("text-dim") }); });
+    EV.set("ds-o1", "± " + (M.hw * 100).toFixed(1) + "%p", M.hw < 0.03 ? "good" : M.hw > 0.07 ? "bad" : "warn");
+    EV.set("ds-o2", "$" + Math.round(M.runCost).toLocaleString("ko-KR"));
+    EV.set("ds-o3", Math.round(M.prepHours).toLocaleString("ko-KR") + "시간");
+    const weak = M.axes.slice().sort((a, b) => a.v - b.v)[0];
+    EV.set("ds-o4", weak.label, weak.v < 0.4 ? "bad" : "warn");
+  }
+  EV.$$("#ds-opts input").forEach((x) => x.addEventListener("change", () => cv.redraw()));
+  EV.wire(["ds-n", "ds-k"], () => cv.redraw(), { "ds-n": (v) => nOf(v).toLocaleString("ko-KR") + "개", "ds-k": (v) => v + "회" });
+})();
+
+/* ---------------- 3. 주장 읽기 ---------------- */
+EV.sortGame({
+  root: "sim-read", prefix: "rd",
+  names: { ci: "오차·표본 부족", setup: "조건 불일치", leak: "오염·해킹 의심", cost: "비용·지표 누락" },
+  cards: [
+    ["“우리 에이전트가 과제 50개짜리 내부 평가에서 경쟁사보다 4%p 높았습니다.”", "ci", "과제 50개면 95% 구간 반폭이 ± 14%p에 가깝다. 4%p는 잡음 안이다."],
+    ["“공식 리더보드 1위 모델(공식 하네스)을 우리 맞춤 하네스로 돌린 우리 에이전트가 이겼습니다.”", "setup", "하네스가 다르면 모델 비교가 아니라 시스템 비교다. 같은 하네스에서 비교해야 한다."],
+    ["“2년 전 공개된 코딩 벤치마크에서 새 모델이 98%를 달성했습니다. 이전 최고는 71%였습니다.”", "leak", "오래 공개된 벤치마크에서의 급격한 도약은 오염을 먼저 의심하게 한다. 마감 이후 과제나 변형 검사로 확인하자."],
+    ["“우리 에이전트는 경쟁 에이전트보다 정확도가 2%p 높습니다.” (과제당 비용은 공개하지 않음)", "cost", "비용이 10배라면 파레토 전선에서 열등할 수 있다. 비용·토큰을 함께 보고해야 한다."],
+    ["“pass@10 기준 92%로 업계 최고입니다.” (경쟁사는 pass@1을 보고)", "cost", "지표가 다르다. pass@10은 pass@1보다 구조적으로 높다. 같은 지표로 비교해야 한다."],
+    ["“통과율이 지난주 40%에서 이번 주 85%로 올랐습니다. 변경은 시스템 프롬프트에 ‘테스트를 반드시 통과시켜라’를 추가한 것뿐입니다.”", "leak", "갑작스러운 도약과 테스트 통과를 강조한 지시는 보상 해킹의 전형적 신호다. 궤적을 감사하자."],
+    ["“SWE-bench Verified에서 68%, 경쟁사는 SWE-bench 전체 묶음에서 52%였습니다.”", "setup", "과제 묶음이 다르다. 검증된 부분집합은 풀 수 없는 과제가 빠져 점수가 높게 나온다."],
+    ["“세 번 실행 중 가장 좋은 점수를 보고합니다.”", "ci", "최댓값 보고는 위로 치우친다. 평균과 표준오차(또는 모든 실행)를 보고해야 한다."],
+  ],
+});
+
+/* ---------------- 4. 용어집 ---------------- */
+(function () {
+  const order = EV.CHAPTERS.map((c) => c.slug);
+  const items = EV.GLOSSARY.slice().sort((a, b) => order.indexOf(a[3]) - order.indexOf(b[3]));
+  EV.el("gl-list").innerHTML = items.map(([t, en, d, ch]) => { const c = EV.CHAPTERS.find((x) => x.slug === ch); return `<div><b>${EV.esc(t)}</b><i>${EV.esc(en)}</i><a href="${ch}.html">CH.${c.num}</a><p>${EV.esc(d)}</p></div>`; }).join("");
+})();
+</script>
+</body>
+</html>

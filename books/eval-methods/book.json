@@ -1,0 +1,14 @@
+{
+  "title": "에이전트 벤치마크 방법론 교과서",
+  "topic": "인공지능",
+  "description": "리더보드의 62%는 무엇을 잰 숫자일까요? 과제 설계와 환경, 채점기, pass@k와 pass^k, 오차 막대와 검정력, 비결정성과 재현성, 데이터 오염과 포화, LLM 심판과 아레나, 비용 파레토와 시간 지평, 보상 해킹까지 애니메이션 도해와 실험으로 배우는 에이전트 평가 방법론입니다.",
+  "published": true,
+  "format": "custom",
+  "cover": "cover.svg",
+  "details": ["12개 장", "36개 실험", "3D 평가 경기장"],
+  "links": [
+    {"label": "점수 분해기", "href": "chapters/why.html#sim-decomp", "kind": "첫 실험"},
+    {"label": "과제 수 계산기", "href": "chapters/stats.html#sim-power", "kind": "통계"},
+    {"label": "리더보드 읽기 게임", "href": "chapters/ops.html#sim-read", "kind": "게임"}
+  ]
+}

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="470" viewBox="0 0 400 470">
+<defs><radialGradient id="glow" cx="55%" cy="66%" r="58%"><stop offset="0" stop-color="#0c8599" stop-opacity=".45"/><stop offset="1" stop-color="#0c111d" stop-opacity="0"/></radialGradient>
+<pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#3bc9db" stroke-opacity=".07"/></pattern></defs>
+<rect width="400" height="470" fill="#0c111d"/><rect width="400" height="470" fill="url(#grid)"/><rect width="400" height="470" fill="url(#glow)"/><path d="M13 0v470" stroke="#3bc9db" opacity=".4"/>
+<g fill="#eef3ff" font-family="Georgia,serif" font-size="58"><text x="34" y="86">Eval</text><text x="34" y="144">Book</text></g>
+<text x="36" y="174" fill="#a5ecf5" font-family="Menlo,monospace" font-size="12" opacity=".85">pass@k · error bars · judges · cost</text>
+<g transform="translate(200 330)">
+<g transform="skewX(-28) scale(1 .55)">
+<g fill="#b197fc" fill-opacity=".25" stroke="#b197fc" stroke-opacity=".6">
+<rect x="-60" y="-40" width="30" height="30" rx="3"/><rect x="-24" y="-40" width="30" height="30" rx="3"/><rect x="12" y="-40" width="30" height="30" rx="3"/><rect x="48" y="-40" width="30" height="30" rx="3"/>
+<rect x="-60" y="-4" width="30" height="30" rx="3"/><rect x="-24" y="-4" width="30" height="30" rx="3"/><rect x="12" y="-4" width="30" height="30" rx="3"/><rect x="48" y="-4" width="30" height="30" rx="3"/>
+<rect x="-60" y="32" width="30" height="30" rx="3"/><rect x="-24" y="32" width="30" height="30" rx="3"/><rect x="12" y="32" width="30" height="30" rx="3"/><rect x="48" y="32" width="30" height="30" rx="3"/>
+</g>
+<g><rect x="-24" y="-40" width="30" height="30" rx="3" fill="#51cf66" fill-opacity=".8"/><rect x="48" y="-4" width="30" height="30" rx="3" fill="#51cf66" fill-opacity=".8"/><rect x="-60" y="32" width="30" height="30" rx="3" fill="#51cf66" fill-opacity=".8"/><rect x="12" y="32" width="30" height="30" rx="3" fill="#ff6b6b" fill-opacity=".8"/><rect x="12" y="-40" width="30" height="30" rx="3" fill="#ff6b6b" fill-opacity=".8"/></g>
+</g>
+<path d="M120 -110 V20" stroke="#3bc9db" stroke-width="6" stroke-linecap="round"/><circle cx="120" cy="-112" r="12" fill="#3bc9db" fill-opacity=".3" stroke="#3bc9db" stroke-width="2"/>
+<path d="M120 -112 L32 -2" stroke="#3bc9db" stroke-width="2" stroke-dasharray="4 4"/>
+<circle cx="-40" cy="-70" r="9" fill="#6ea8fe"/><path d="M-40 -70 C -20 -60, -10 -40, -4 -14" stroke="#6ea8fe" stroke-width="2" stroke-dasharray="4 4" fill="none"/>
+<g transform="translate(-150 -150)"><path d="M0 0 H110 M0 -8 V8 M110 -8 V8" stroke="#3bc9db" stroke-width="3"/><circle cx="62" cy="0" r="6" fill="#6ea8fe"/><path d="M14 24 H96 M14 16 V32 M96 16 V32" stroke="#3bc9db" stroke-width="3" opacity=".6"/><circle cx="50" cy="24" r="6" fill="#eef3ff" opacity=".8"/></g>
+</g>
+</svg>

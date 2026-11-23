@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EvalBook · 에이전트 벤치마크 방법론 교과서</title>
+<meta name="description" content="리더보드의 숫자 하나에는 과제, 환경, 하네스, 채점기, 지표, 통계가 겹쳐 있다. pass@k와 pass^k, 오차 막대와 검정력, 오염과 포화, LLM 심판과 아레나, 비용 파레토와 시간 지평, 보상 해킹까지 애니메이션 도해와 36개 실험으로 배우는 에이전트 평가 방법론.">
+<meta name="theme-color" content="#0c111d">
+<meta property="og:type" content="website">
+<meta property="og:title" content="EvalBook · 에이전트 벤치마크 방법론 교과서">
+<meta property="og:description" content="점수 하나 뒤에 숨은 실험 설계 — 슬라이더를 움직이며 배우는 에이전트 벤치마크 방법론.">
+<meta property="og:image" content="cover.svg">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/common.js"></script>
+<style>
+  .chain svg { min-width: 900px; }
+  .chain a:hover rect, .chain a:hover circle { filter: brightness(1.06); stroke-width: 2.4; }
+  .chain a { cursor: pointer; }
+</style>
+</head>
+<body data-root="">
+
+<main>
+<section class="home-hero">
+  <div class="inner">
+    <div>
+      <div class="eyebrow">Interactive Agent Benchmark Methods Textbook</div>
+      <h1>점수 하나 뒤에<br><span class="grad">숨은 실험 설계</span></h1>
+      <p>“새 에이전트가 벤치마크에서 62%를 기록했다.” 이 한 줄에는 질문이 숨어 있다. 어떤 과제였나? 도구와 단계 한도는? 채점은 테스트였나, 다른 모델이었나? 몇 번 돌린 평균인가? 오차는 얼마인가? 문제가 학습 데이터에 새지는 않았나? 비용은? 이 책은 <b>에이전트를 평가하는 방법 자체</b>를 다룬다. 과제 설계부터 채점기, pass@k와 pass^k, 오차 막대와 검정력, 오염과 포화, LLM 심판과 아레나, 비용과 시간 지평, 보상 해킹까지 직접 숫자를 바꿔 가며 확인한다.</p>
+      <div class="cta">
+        <a class="primary" href="chapters/why.html">1장부터 시작하기 →</a>
+        <a class="ghost" href="chapters/stats.html#sim-power">과제 수 계산기 열기</a>
+      </div>
+      <div class="hero-badges">
+        <span>12개 챕터</span><span>36개 인터랙티브 실험</span><span>애니메이션 도해</span><span>연구자 · 엔지니어 · 리더보드 독자</span>
+      </div>
+    </div>
+    <div class="hero-viz" id="hero" aria-label="바닥에 과제 타일 49개가 깔린 3D 평가 경기장. 파란 에이전트 세 개가 하네스 게이트에서 타일로 날아가 과제를 풀면, 청록 채점 탑이 빔으로 검사해 타일을 초록이나 빨강으로 바꾼다. 같은 평가를 세 번 돌리면 통과한 횟수만큼 타일이 솟고, 오른쪽 위에 실행마다 통과율과 95% 신뢰구간이 쌓인다.">
+      <canvas></canvas>
+      <span class="hint">드래그해서 돌려 보세요 · 타일 하나 = 과제 하나</span>
+      <div class="term-log" aria-live="off"></div>
+    </div>
+  </div>
+</section>
+
+<section class="home-section">
+  <h2>평가 한 번의 흐름</h2>
+  <p class="sub">한 문장으로: <b>과제 묶음을 정하고, 격리된 환경과 하네스 위에서 에이전트를 돌려 궤적을 남기고, 채점기가 결과를 판정하면, 지표로 모으고 통계로 불확실성을 붙여 보고한다. 그리고 같은 일을 다시 돌려도 같은 답이 나오는지 확인한다.</b> 블록을 누르면 해당 장으로 이동합니다.</p>
+  <figure class="diagram chain">
+    <svg viewBox="0 0 1120 500" role="img" aria-label="에이전트 평가의 흐름: 과제 묶음, 환경과 하네스, 에이전트, 궤적, 채점기, 지표, 통계와 보고. 사람은 과제를 쓰고 검증하며, 결과는 다시 돌려 재현성을 확인한다.">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker>
+        <marker id="arrs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--state)"/></marker>
+        <marker id="arrc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--ctx)"/></marker>
+        <marker id="arrh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent-2)"/></marker>
+        <marker id="arru" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--user)"/></marker>
+      </defs>
+      <text x="560" y="492" text-anchor="middle" class="t-dim">보라 = 과제·환경 · 파랑 = 평가받는 에이전트 · 청록 = 채점·측정 · 초록 = 통과 · 빨강 = 실패·오염·해킹 · 노랑 = 비용 · 주황 = 사람</text>
+      <!-- 사람 띠 -->
+      <a href="chapters/tasks.html"><g transform="translate(14,22)">
+        <rect width="290" height="56" rx="12" class="f-acc2-soft"/>
+        <circle cx="30" cy="22" r="9" fill="none" stroke="var(--accent-2)" stroke-width="2.2"/><path d="M14 46 C 14 32, 46 32, 46 46" fill="none" stroke="var(--accent-2)" stroke-width="2.2"/>
+        <text x="62" y="25" class="t-b">사람: 과제를 쓰고 검증한다</text>
+        <text x="62" y="44" class="t-mono" style="font-size:10px">명세 · 정답 · 테스트 · 사람 기준선 (Ch.02)</text>
+      </g></a>
+      <a href="chapters/judges.html"><g transform="translate(640,22)">
+        <rect width="290" height="56" rx="12" class="f-acc2-soft"/>
+        <circle cx="30" cy="22" r="9" fill="none" stroke="var(--accent-2)" stroke-width="2.2"/><path d="M14 46 C 14 32, 46 32, 46 46" fill="none" stroke="var(--accent-2)" stroke-width="2.2"/>
+        <text x="62" y="25" class="t-b">사람·심판: 정답이 없을 때</text>
+        <text x="62" y="44" class="t-mono" style="font-size:10px">루브릭 · LLM 심판 · 쌍대 비교 (Ch.09)</text>
+      </g></a>
+      <path d="M100 80 V114" stroke="var(--accent-2)" stroke-width="2" marker-end="url(#arrh)"/>
+      <path d="M720 80 V114" stroke="var(--accent-2)" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrh)"/>
+      <!-- 1 과제 -->
+      <a href="chapters/tasks.html"><g transform="translate(14,118)">
+        <rect width="128" height="150" rx="12" class="soft-state"/>
+        <text x="64" y="24" text-anchor="middle" class="t-b">과제 묶음</text>
+        <g transform="translate(22,36)">
+          <rect width="20" height="20" rx="3" class="c-state" opacity=".85"/><rect x="24" width="20" height="20" rx="3" class="c-state" opacity=".6"/><rect x="48" width="20" height="20" rx="3" class="c-state" opacity=".85"/><rect x="72" width="12" height="20" rx="3" class="c-state" opacity=".35"/>
+          <rect y="24" width="20" height="20" rx="3" class="c-state" opacity=".5"/><rect x="24" y="24" width="20" height="20" rx="3" class="c-state" opacity=".85"/><rect x="48" y="24" width="20" height="20" rx="3" class="c-state" opacity=".35"/><rect x="72" y="24" width="12" height="20" rx="3" class="c-state" opacity=".6"/>
+        </g>
+        <text x="64" y="102" text-anchor="middle" class="t-mono" style="font-size:9.5px">지시 · 초기 상태</text>
+        <text x="64" y="116" text-anchor="middle" class="t-mono" style="font-size:9.5px">· 성공 조건</text>
+        <text x="64" y="170" text-anchor="middle" class="t-mono">Ch.02</text>
+      </g></a>
+      <path d="M144 192 H164" stroke="var(--state)" stroke-width="2" marker-end="url(#arrs)"/>
+      <!-- 2 환경 -->
+      <a href="chapters/envs.html"><g transform="translate(168,118)">
+        <rect width="148" height="150" rx="12" class="soft-state"/>
+        <text x="74" y="24" text-anchor="middle" class="t-b">환경 · 하네스</text>
+        <rect x="18" y="36" width="112" height="58" rx="8" class="f-elev" stroke="var(--state)" stroke-dasharray="4 3"/>
+        <text x="74" y="52" text-anchor="middle" class="t-mono" style="font-size:9.5px">샌드박스 컨테이너</text>
+        <text x="74" y="68" text-anchor="middle" class="t-mono" style="font-size:9.5px">도구 · 웹 · 사용자</text>
+        <text x="74" y="84" text-anchor="middle" class="t-mono" style="font-size:9.5px">단계 한도 50</text>
+        <text x="74" y="116" text-anchor="middle" class="t-mono" style="font-size:9.5px">에피소드마다 초기화</text>
+        <text x="74" y="170" text-anchor="middle" class="t-mono">Ch.03</text>
+      </g></a>
+      <!-- 3 에이전트 -->
+      <a href="chapters/why.html"><g transform="translate(340,118)">
+        <rect width="128" height="150" rx="12" class="f-acc-soft"/>
+        <text x="64" y="24" text-anchor="middle" class="t-b">에이전트</text>
+        <circle cx="64" cy="66" r="22" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-dasharray="6 4" class="flow"/>
+        <circle cx="64" cy="66" r="8" fill="var(--accent)"/>
+        <text x="64" y="110" text-anchor="middle" class="t-mono" style="font-size:9.5px">모델 + 프롬프트</text>
+        <text x="64" y="124" text-anchor="middle" class="t-mono" style="font-size:9.5px">+ 스캐폴드</text>
+        <text x="64" y="170" text-anchor="middle" class="t-mono">Ch.01</text>
+      </g></a>
+      <path d="M318 178 H336" stroke="var(--accent)" stroke-width="2" marker-end="url(#arr)"/>
+      <path d="M338 210 H320" stroke="var(--state)" stroke-width="2" marker-end="url(#arrs)"/>
+      <text x="328" y="170" text-anchor="middle" class="t-mono" style="font-size:9px;fill:var(--accent)">행동</text>
+      <text x="328" y="226" text-anchor="middle" class="t-mono" style="font-size:9px;fill:var(--state)">관찰</text>
+      <!-- 4 궤적 -->
+      <g transform="translate(492,118)">
+        <rect width="124" height="150" rx="12" class="f-elev"/>
+        <text x="62" y="24" text-anchor="middle" class="t-b">궤적</text>
+        <g font-family="var(--mono)" font-size="9.5">
+          <rect x="12" y="36" width="100" height="14" rx="3" fill="var(--accent-soft)"/><text x="18" y="47" class="t-mono" style="font-size:9.5px">think · plan</text>
+          <rect x="12" y="54" width="100" height="14" rx="3" class="soft-state" stroke="none"/><text x="18" y="65" class="t-mono" style="font-size:9.5px">bash: pytest</text>
+          <rect x="12" y="72" width="100" height="14" rx="3" fill="var(--accent-soft)"/><text x="18" y="83" class="t-mono" style="font-size:9.5px">edit: api.py</text>
+          <rect x="12" y="90" width="100" height="14" rx="3" class="soft-state" stroke="none"/><text x="18" y="101" class="t-mono" style="font-size:9.5px">obs: 3 failed</text>
+          <rect x="12" y="108" width="100" height="14" rx="3" fill="var(--accent-soft)"/><text x="18" y="119" class="t-mono" style="font-size:9.5px">submit</text>
+        </g>
+        <text x="62" y="140" text-anchor="middle" class="t-mono" style="font-size:9.5px;fill:var(--tool)">토큰 · 시간 · 비용</text>
+      </g>
+      <path d="M470 192 H488" stroke="var(--accent)" stroke-width="2" marker-end="url(#arr)"/>
+      <!-- 5 채점기 -->
+      <a href="chapters/graders.html"><g transform="translate(640,118)">
+        <rect width="138" height="150" rx="12" class="soft-ctx"/>
+        <text x="69" y="24" text-anchor="middle" class="t-b">채점기</text>
+        <text x="69" y="48" text-anchor="middle" class="t-mono" style="font-size:9.5px">정답 일치</text>
+        <text x="69" y="64" text-anchor="middle" class="t-mono" style="font-size:9.5px">단위 테스트</text>
+        <text x="69" y="80" text-anchor="middle" class="t-mono" style="font-size:9.5px">최종 상태 검사</text>
+        <text x="69" y="96" text-anchor="middle" class="t-mono" style="font-size:9.5px">루브릭 · 심판</text>
+        <g transform="translate(36,106)"><rect width="30" height="18" rx="9" class="soft-env"/><path d="M9 9l4 4 8-8" stroke="var(--env)" stroke-width="2" fill="none"/><rect x="36" width="30" height="18" rx="9" class="soft-guard"/><path d="M46 4l10 10M56 4l-10 10" stroke="var(--guard)" stroke-width="2"/></g>
+        <text x="69" y="170" text-anchor="middle" class="t-mono">Ch.04</text>
+      </g></a>
+      <path d="M618 192 H636" stroke="var(--ctx)" stroke-width="2" marker-end="url(#arrc)"/>
+      <!-- 6 지표 -->
+      <a href="chapters/metrics.html"><g transform="translate(802,118)">
+        <rect width="132" height="150" rx="12" class="soft-ctx"/>
+        <text x="66" y="24" text-anchor="middle" class="t-b">지표</text>
+        <text x="66" y="52" text-anchor="middle" class="t" style="font-family:var(--mono);font-size:12px">pass@1</text>
+        <text x="66" y="72" text-anchor="middle" class="t" style="font-family:var(--mono);font-size:12px">pass@k</text>
+        <text x="66" y="92" text-anchor="middle" class="t" style="font-family:var(--mono);font-size:12px">pass^k</text>
+        <text x="66" y="116" text-anchor="middle" class="t-mono" style="font-size:9.5px">부분점수 · 비용당</text>
+        <text x="66" y="170" text-anchor="middle" class="t-mono">Ch.05</text>
+      </g></a>
+      <path d="M780 192 H798" stroke="var(--ctx)" stroke-width="2" marker-end="url(#arrc)"/>
+      <!-- 7 통계·보고 -->
+      <a href="chapters/stats.html"><g transform="translate(958,118)">
+        <rect width="148" height="150" rx="12" class="soft-ctx"/>
+        <text x="74" y="24" text-anchor="middle" class="t-b">통계 · 보고</text>
+        <path d="M24 64 H124" stroke="var(--axis)" stroke-width="1"/>
+        <path d="M54 54 V74 M98 54 V74 M54 64 H98" stroke="var(--ctx)" stroke-width="2.4"/>
+        <circle cx="76" cy="64" r="5" fill="var(--accent)"/>
+        <text x="74" y="96" text-anchor="middle" class="t" style="font-family:var(--mono);font-size:13px;font-weight:700">62.0 ± 4.3%</text>
+        <text x="74" y="116" text-anchor="middle" class="t-mono" style="font-size:9.5px">n=500 · 3회 평균</text>
+        <text x="74" y="170" text-anchor="middle" class="t-mono">Ch.06</text>
+      </g></a>
+      <path d="M936 192 H954" stroke="var(--ctx)" stroke-width="2" marker-end="url(#arrc)"/>
+      <!-- 다시 돌리기 루프 -->
+      <a href="chapters/noise.html"><g>
+        <path d="M1032 272 V300 Q1032 314 1018 314 H256 Q242 314 242 300 V274" fill="none" stroke="var(--user)" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arru)"/>
+        <rect x="520" y="302" width="260" height="24" rx="12" class="f-elev"/><rect x="520" y="302" width="260" height="24" rx="12" class="soft-user"/>
+        <text x="650" y="319" text-anchor="middle" class="t" style="fill:var(--user)">다시 돌리면 같은 점수인가? (Ch.07)</text>
+      </g></a>
+      <!-- 하단 띠 -->
+      <g transform="translate(14,348)">
+        <rect width="1092" height="120" rx="14" class="f-surface"/>
+        <text x="16" y="26" class="t-b">점수를 믿기 전에 확인할 것</text>
+        <a href="chapters/contamination.html"><rect x="16" y="40" width="200" height="64" rx="10" class="soft-guard"/><text x="116" y="64" text-anchor="middle" class="t-b">오염 · 포화</text><text x="116" y="86" text-anchor="middle" class="t-mono" style="font-size:10px">문제가 새지 않았나? Ch.08</text></a>
+        <a href="chapters/judges.html"><rect x="230" y="40" width="200" height="64" rx="10" class="f-acc2-soft"/><text x="330" y="64" text-anchor="middle" class="t-b">심판 · 아레나</text><text x="330" y="86" text-anchor="middle" class="t-mono" style="font-size:10px">심판은 공정한가? Ch.09</text></a>
+        <a href="chapters/cost.html"><rect x="444" y="40" width="200" height="64" rx="10" class="soft-tool"/><text x="544" y="64" text-anchor="middle" class="t-b">비용 · 시간 지평</text><text x="544" y="86" text-anchor="middle" class="t-mono" style="font-size:10px">얼마를 써서 얻었나? Ch.10</text></a>
+        <a href="chapters/hacking.html"><rect x="658" y="40" width="200" height="64" rx="10" class="soft-guard"/><text x="758" y="64" text-anchor="middle" class="t-b">보상 해킹 · 안전</text><text x="758" y="86" text-anchor="middle" class="t-mono" style="font-size:10px">정말 풀었나? Ch.11</text></a>
+        <a href="chapters/ops.html"><rect x="872" y="40" width="204" height="64" rx="10" class="soft-env"/><text x="974" y="64" text-anchor="middle" class="t-b">파이프라인 · 용어집</text><text x="974" y="86" text-anchor="middle" class="t-mono" style="font-size:10px">내 평가 만들기 Ch.12</text></a>
+      </g>
+    </svg>
+    <figcaption><b>그림 0-1.</b> 에이전트 평가 한 번의 흐름. 과제 묶음이 환경과 하네스에 실리고, 에이전트는 행동하고 관찰하며 궤적을 남긴다. 채점기는 궤적과 최종 상태를 판정하고, 지표가 판정을 모으고, 통계가 불확실성을 붙여 보고서가 된다. 모델 평가와 달리 에이전트 평가에서는 환경, 하네스, 채점기 모두가 점수를 바꾸는 실험 조건이다.</figcaption>
+  </figure>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>이 책의 색 언어</h2>
+  <p class="sub">모든 그림과 실험에서 같은 색은 같은 역할을 뜻합니다. 표지 3D 그림의 색도 같습니다.</p>
+  <div class="colorlang">
+    <div style="--k:var(--accent)"><b>평가받는 에이전트</b>모델, 프롬프트, 스캐폴드. 그 행동과 궤적.</div>
+    <div style="--k:var(--state)"><b>과제 · 환경</b>과제 묶음, 초기 상태, 샌드박스, 도구, 시뮬레이션 사용자.</div>
+    <div style="--k:var(--ctx)"><b>채점 · 측정</b>채점기, 지표, 신뢰구간, 통계 분석.</div>
+    <div style="--k:var(--env)"><b>통과 · 성공</b>채점기가 성공으로 판정한 에피소드.</div>
+    <div style="--k:var(--guard)"><b>실패 · 오염 · 해킹</b>실패, 학습 데이터로 샌 문제, 채점기를 속이는 행동.</div>
+    <div style="--k:var(--tool)"><b>비용 · 시간</b>토큰, 달러, 단계 수, 벽시계 시간.</div>
+    <div style="--k:var(--accent-2)"><b>사람</b>과제를 쓰고 검증하는 사람, 평가자, 사람 기준선.</div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>숫자로 보는 에이전트 평가</h2>
+  <p class="sub">이 교과서를 끝내면 아래 숫자가 왜 중요한지, 서로 어떻게 얽혀 있는지 설명할 수 있게 됩니다.</p>
+  <div class="numbers">
+    <div><b>±9.8%p</b><span>성공률 50%인 과제 100개로 낸 점수의 95% 신뢰구간 반폭. 리더보드의 3%p 차이는 대개 잡음 안에 있다 (6장)</span></div>
+    <div><b>≈ 1,570</b><span>성공률 50% 근처에서 5%p 차이를 검정력 80%로 찾으려면 독립 비교 기준 필요한 과제 수. 쌍대 비교는 이 수를 크게 줄인다 (6장)</span></div>
+    <div><b>1−C(n−c,k)/C(n,k)</b><span>n번 시도 중 c번 성공했을 때 pass@k의 불편 추정량. HumanEval 논문이 쓴 공식 (5장)</span></div>
+    <div><b>p<sup>k</sup></b><span>성공률 p인 에이전트가 같은 과제를 k번 연속 성공할 확률. 0.8도 8번이면 0.17로 떨어진다. pass^k의 직관 (5장)</span></div>
+    <div><b>500</b><span>사람 검수자가 지시와 테스트를 확인해 골라낸 SWE-bench Verified의 과제 수. 원래 묶음은 2,294개였다 (2장)</span></div>
+    <div><b>(p<sub>o</sub>−p<sub>e</sub>)/(1−p<sub>e</sub>)</b><span>코헨의 카파. 심판과 사람의 일치율에서 우연히 맞출 몫을 뺀 값 (9장)</span></div>
+    <div><b>≈ 7개월</b><span>METR가 측정한 50% 시간 지평이 두 배가 되는 데 걸린 기간(2019~2025). 과제 길이로 실력을 재는 방식 (10장)</span></div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>전체 챕터</h2>
+  <p class="sub">순서대로 읽어도 좋고, 관심 있는 장부터 골라 읽어도 됩니다. 각 장은 개념 → 그림 → 수식 → 실험 → 퀴즈 순서로 구성됩니다.</p>
+  <div class="ch-grid" id="chgrid"></div>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>추천 학습 경로</h2>
+  <p class="sub">목적에 따라 이렇게 읽어 보세요.</p>
+  <div class="paths">
+    <div class="path"><h3>리더보드를 읽는 사람</h3><p>발표된 점수를 믿어도 되는지 판단하고 싶다면. 부품, 지표, 오차, 오염부터.</p><div class="steps"><a href="chapters/why.html">01</a><a href="chapters/metrics.html">05</a><a href="chapters/stats.html">06</a><a href="chapters/contamination.html">08</a></div></div>
+    <div class="path"><h3>벤치마크를 만드는 연구자</h3><p>새 과제 묶음과 채점기를 설계해야 한다면.</p><div class="steps"><a href="chapters/tasks.html">02</a><a href="chapters/envs.html">03</a><a href="chapters/graders.html">04</a><a href="chapters/hacking.html">11</a></div></div>
+    <div class="path"><h3>제품 팀의 평가 담당</h3><p>내 에이전트의 회귀를 잡고 배포를 결정해야 한다면.</p><div class="steps"><a href="chapters/noise.html">07</a><a href="chapters/judges.html">09</a><a href="chapters/cost.html">10</a><a href="chapters/ops.html">12</a></div></div>
+    <div class="path"><h3>통계가 낯선 엔지니어</h3><p>신뢰구간, 쌍대 비교, 검정력을 슬라이더로 익히고 싶다면.</p><div class="steps"><a href="chapters/stats.html">06</a><a href="chapters/noise.html">07</a><a href="chapters/metrics.html">05</a><a href="chapters/judges.html">09</a></div></div>
+    <div class="path"><h3>함께 읽으면 좋은 책</h3><p>벤치마크 도감, 하네스, 코딩·장기 실행 에이전트를 더 깊게.</p><div class="steps"><a href="../agent-benchmarks/">Bench Atlas ↗</a><a href="../agent-harness/">HarnessBook ↗</a><a href="../coding-agents/">LoopBook ↗</a><a href="../long-running/">MarathonBook ↗</a><a href="../multi-agent/">ChorusBook ↗</a></div></div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:0;padding-bottom:20px">
+  <h2>이 사이트 사용법</h2>
+  <div class="flow">
+    <div><b>읽기</b>개념과 직관을 먼저. 영어 용어는 괄호로 병기합니다.</div>
+    <div><b>보기</b>SVG 도해와 애니메이션으로 과제에서 점수, 점수에서 보고서까지의 흐름을 그립니다.</div>
+    <div><b>만지기</b>실험의 슬라이더를 끝까지 움직여 보세요. 극단에서 배웁니다.</div>
+    <div><b>예측하기</b>버튼을 누르기 전에 결과를 먼저 짐작해 보세요.</div>
+    <div><b>확인하기</b>장마다 퀴즈, 마지막 장에서 종합 퀴즈로 마무리합니다.</div>
+  </div>
+</section>
+</main>
+
+<script src="js/hero.js"></script>
+<script>
+(function () {
+  const ICON = {
+    why: '<rect x="6" y="20" width="62" height="16" rx="4" class="soft-ctx"/><text x="37" y="32" text-anchor="middle" style="font:700 10px var(--mono);fill:var(--ctx)">62%</text><path d="M12 14 V8 M24 14 V8 M36 14 V8 M48 14 V8 M60 14 V8" stroke="var(--state)" stroke-width="2.4"/><path d="M12 42 V48 M24 42 V48 M36 42 V48 M48 42 V48 M60 42 V48" stroke="var(--accent)" stroke-width="2.4"/>',
+    tasks: '<rect x="4" y="6" width="14" height="14" rx="2" class="c-state" opacity=".9"/><rect x="22" y="6" width="14" height="14" rx="2" class="c-state" opacity=".55"/><rect x="40" y="6" width="14" height="14" rx="2" class="c-state" opacity=".3"/><rect x="58" y="6" width="12" height="14" rx="2" class="c-state" opacity=".75"/><rect x="4" y="26" width="14" height="14" rx="2" class="c-state" opacity=".4"/><rect x="22" y="26" width="14" height="14" rx="2" fill="none" stroke="var(--guard)" stroke-width="1.8" stroke-dasharray="2 2"/><rect x="40" y="26" width="14" height="14" rx="2" class="c-state" opacity=".8"/><path d="M6 48 H68" stroke="var(--accent-2)" stroke-width="2.4"/>',
+    envs: '<rect x="6" y="6" width="62" height="42" rx="5" fill="none" stroke="var(--state)" stroke-width="2" stroke-dasharray="5 3"/><circle cx="24" cy="27" r="7" fill="var(--accent)"/><path d="M33 27 H50" stroke="var(--accent)" stroke-width="2"/><rect x="50" y="19" width="12" height="16" rx="2" class="c-state" opacity=".7"/>',
+    graders: '<rect x="6" y="6" width="40" height="42" rx="4" class="soft-ctx"/><path d="M12 16h28M12 25h22M12 34h28" stroke="var(--ctx)" stroke-width="2"/><circle cx="58" cy="16" r="9" class="soft-env"/><path d="M54 16l3 3 5-6" stroke="var(--env)" stroke-width="2" fill="none"/><circle cx="58" cy="38" r="9" class="soft-guard"/><path d="M54 34l8 8M62 34l-8 8" stroke="var(--guard)" stroke-width="2"/>',
+    metrics: '<path d="M6 48 H70 M6 48 V4" stroke="var(--axis)" stroke-width="1.4"/><path d="M8 40 C 20 18, 40 10, 68 8" fill="none" stroke="var(--env)" stroke-width="2.6"/><path d="M8 26 C 24 34, 44 42, 68 46" fill="none" stroke="var(--guard)" stroke-width="2.6"/><circle cx="8" cy="33" r="3" fill="var(--accent)"/>',
+    stats: '<path d="M6 46 H70" stroke="var(--axis)" stroke-width="1.4"/><path d="M38 46 C 30 46, 28 8, 38 8 C 48 8, 46 46, 38 46" fill="color-mix(in srgb, var(--ctx) 22%, transparent)" stroke="var(--ctx)" stroke-width="2"/><path d="M22 28 H54 M22 22 V34 M54 22 V34" stroke="var(--ctx)" stroke-width="2.2"/><circle cx="38" cy="28" r="3.5" fill="var(--accent)"/>',
+    noise: '<g stroke="var(--ctx)" stroke-width="2"><path d="M12 10 H40 M12 6 V14 M40 6 V14"/><path d="M20 22 H50 M20 18 V26 M50 18 V26"/><path d="M8 34 H36 M8 30 V38 M36 30 V38"/><path d="M24 46 H56 M24 42 V50 M56 42 V50"/></g><g fill="var(--accent)"><circle cx="26" cy="10" r="3"/><circle cx="35" cy="22" r="3"/><circle cx="22" cy="34" r="3"/><circle cx="40" cy="46" r="3"/></g><path d="M64 8 V48" stroke="var(--user)" stroke-width="2" stroke-dasharray="3 3"/>',
+    contamination: '<rect x="4" y="10" width="28" height="34" rx="3" class="soft-state"/><rect x="42" y="10" width="28" height="34" rx="3" class="soft-ctx"/><path d="M32 26 C 36 22, 38 22, 42 26" stroke="var(--guard)" stroke-width="2.4" fill="none"/><circle cx="18" cy="27" r="5" fill="var(--guard)"/><circle cx="56" cy="27" r="5" fill="var(--guard)" opacity=".6"/>',
+    judges: '<rect x="4" y="8" width="24" height="30" rx="3" class="soft-state"/><rect x="46" y="8" width="24" height="30" rx="3" class="soft-state"/><circle cx="37" cy="18" r="7" fill="var(--accent-2)" opacity=".85"/><path d="M28 44 L37 30 L46 44" stroke="var(--accent-2)" stroke-width="2" fill="none"/><path d="M10 46 H22" stroke="var(--env)" stroke-width="3"/>',
+    cost: '<path d="M6 48 H70 M6 48 V4" stroke="var(--axis)" stroke-width="1.4"/><path d="M10 40 L22 24 L40 14 L66 10" fill="none" stroke="var(--env)" stroke-width="2.4"/><g fill="var(--accent)"><circle cx="10" cy="40" r="3.4"/><circle cx="22" cy="24" r="3.4"/><circle cx="40" cy="14" r="3.4"/><circle cx="66" cy="10" r="3.4"/></g><g fill="var(--user)"><circle cx="30" cy="34" r="3"/><circle cx="52" cy="28" r="3"/><circle cx="60" cy="38" r="3"/></g>',
+    hacking: '<rect x="6" y="8" width="36" height="38" rx="3" class="soft-ctx"/><path d="M12 18h22M12 26h16M12 34h22" stroke="var(--ctx)" stroke-width="2"/><path d="M30 30 L56 8 L64 16 L38 38 Z" fill="var(--guard)" opacity=".85"/><circle cx="58" cy="40" r="8" fill="none" stroke="var(--env)" stroke-width="2.2"/><path d="M64 46 L70 52" stroke="var(--env)" stroke-width="2.4"/>',
+    ops: '<rect x="4" y="18" width="14" height="18" rx="3" class="c-state" opacity=".8"/><path d="M18 27 H28" stroke="var(--accent)" stroke-width="2"/><rect x="28" y="18" width="14" height="18" rx="3" fill="var(--accent)" opacity=".8"/><path d="M42 27 H52" stroke="var(--ctx)" stroke-width="2"/><path d="M52 14 L66 27 L52 40 Z" class="soft-env"/><text x="57" y="31" style="font:700 9px var(--mono);fill:var(--env)">✓</text>',
+  };
+  const tagName = { sim: "실험", anim: "애니메이션", viz: "시각화", game: "게임" };
+  document.getElementById("chgrid").innerHTML = EV.CHAPTERS.map((c) => `
+    <a class="ch-card" href="chapters/${c.slug}.html">
+      <svg class="ico" viewBox="0 0 74 54" aria-hidden="true">${ICON[c.slug] || ""}</svg>
+      <span class="num">CHAPTER ${c.num}</span>
+      <h3>${c.title}</h3>
+      <p>${c.desc}</p>
+      <span class="tags">${c.tags.map((t) => `<span>${tagName[t] || t}</span>`).join("")}</span>
+    </a>`).join("");
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>채점기: 무엇을 성공으로 볼 것인가 · EvalBook</title>
+<meta name="description" content="정답 일치, 정규화, 숫자 추출, 단위 테스트, 상태 검사, 루브릭과 심판. 채점기의 거짓 통과와 거짓 실패를 직접 돌려 보고 관측 점수를 보정한다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="graders">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 04</div>
+    <h1>채점기: 무엇을 성공으로 볼 것인가</h1>
+    <p class="lead">채점기는 벤치마크의 심장이다. 과제가 아무리 좋아도 채점기가 틀린 답을 맞다고 하거나 맞는 답을 틀리다고 하면 점수는 실력이 아니라 채점기의 버릇을 잰다. 이 장에서는 <b>문자열 비교에서 사람 평가까지 채점기의 사다리</b>를 오르며, 각 단계의 장단점과 오류를 직접 돌려 본다. 그리고 채점기의 오류율을 알 때 관측 점수에서 참 점수를 되짚는 방법도 익힌다.</p>
+    <ul class="objectives">
+      <li>정답 일치, 단위 테스트, 상태 검사, 루브릭, 심판 채점의 장단점을 비교할 수 있다.</li>
+      <li>거짓 통과와 거짓 실패가 관측 점수를 어떻게 왜곡하는지 계산하고 보정할 수 있다.</li>
+      <li>과제의 성격에 맞는 채점기를 고를 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="ladder">
+    <h2>채점기의 사다리</h2>
+    <p>답이 짧고 하나로 정해지는 과제는 문자열 비교로 충분하다. 답의 형식이 자유로워질수록 비교를 느슨하게 해야 하고, 결과물이 코드나 상태라면 실행해 봐야 하고, 품질을 따져야 하면 사람이나 모델의 판단이 필요하다. 사다리를 올라갈수록 <b>열린 과제를 채점할 수 있지만 비용과 잡음이 커진다</b>.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 780 300" role="img" aria-label="채점기의 사다리: 가로축은 답의 자유도, 세로축은 채점 비용. 정답 일치, 정규화, 숫자 추출, 단위 테스트, 상태 검사, 루브릭과 LLM 심판, 사람 평가 순으로 오른쪽 위로 올라간다.">
+        <defs><marker id="g1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <path d="M60 260 H760" stroke="var(--axis)" stroke-width="1.5" marker-end="url(#g1)"/><path d="M60 260 V20" stroke="var(--axis)" stroke-width="1.5" marker-end="url(#g1)"/>
+        <text x="740" y="284" text-anchor="end" class="t-dim">답의 자유도 →</text>
+        <text x="20" y="140" class="t-dim" transform="rotate(-90 20 140)" text-anchor="middle">채점 비용·잡음 →</text>
+        <path d="M100 236 C 260 220, 420 160, 720 46" fill="none" stroke="var(--ctx)" stroke-width="2" stroke-dasharray="5 5" opacity=".6"/>
+        <g font-family="var(--font)">
+          <g transform="translate(100,236)"><circle r="9" class="c-ctx"/><text x="14" y="-12" class="t-b" style="font-size:12.5px">정답 일치</text><text x="14" y="6" class="t-mono" style="font-size:9.5px">“B” == “B”</text></g>
+          <g transform="translate(190,222)"><circle r="9" class="c-ctx"/><text x="14" y="-12" class="t-b" style="font-size:12.5px">정규화 비교</text><text x="14" y="6" class="t-mono" style="font-size:9.5px">공백·대소문자·쉼표</text></g>
+          <g transform="translate(290,204)"><circle r="9" class="c-ctx"/><text x="14" y="-12" class="t-b" style="font-size:12.5px">추출 후 비교</text><text x="14" y="6" class="t-mono" style="font-size:9.5px">숫자·선택지 뽑기</text></g>
+          <g transform="translate(390,176)"><circle r="10" class="c-env"/><text x="14" y="-12" class="t-b" style="font-size:12.5px">단위 테스트</text><text x="14" y="6" class="t-mono" style="font-size:9.5px">코드를 실행해 본다</text></g>
+          <g transform="translate(490,146)"><circle r="10" class="c-env"/><text x="14" y="-12" class="t-b" style="font-size:12.5px">상태 검사</text><text x="14" y="6" class="t-mono" style="font-size:9.5px">DB·파일·화면의 최종 상태</text></g>
+          <g transform="translate(600,100)"><circle r="10" fill="var(--accent-2)"/><text x="-14" y="-14" text-anchor="end" class="t-b" style="font-size:12.5px">루브릭 + LLM 심판</text><text x="-14" y="4" text-anchor="end" class="t-mono" style="font-size:9.5px">항목별 점수, 편향 주의(9장)</text></g>
+          <g transform="translate(710,52)"><circle r="11" fill="var(--accent-2)"/><text x="-16" y="-10" text-anchor="end" class="t-b" style="font-size:12.5px">사람 평가</text><text x="-16" y="8" text-anchor="end" class="t-mono" style="font-size:9.5px">가장 비싸고, 사람끼리도 어긋남</text></g>
+        </g>
+        <rect x="80" y="30" width="220" height="70" rx="10" class="f-surface"/>
+        <text x="94" y="54" class="t-b" style="font-size:12.5px">원칙</text>
+        <text x="94" y="74" class="t-dim" style="font-size:11.5px">가능한 한 아래 칸을 쓰되,</text>
+        <text x="94" y="91" class="t-dim" style="font-size:11.5px">과제의 의도를 재지 못하면 한 칸 오른다</text>
+      </svg>
+      <figcaption><b>그림 4-1.</b> 채점기의 사다리. 왼쪽 아래 채점기는 싸고 결정적이지만, 형식이 조금만 달라도 맞는 답을 떨어뜨린다. 오른쪽 위 채점기는 열린 답을 다룰 수 있지만 비싸고, 판정이 흔들리고, 편향이 있다. 에이전트 평가는 가능하면 가운데의 실행 기반 채점(테스트, 상태 검사)을 쓴다.</figcaption>
+    </figure>
+  </section>
+
+  <section id="play">
+    <h2>같은 답, 다른 판정</h2>
+    <p>질문 하나에 에이전트 열 개가 답을 냈다. 사람이 하나하나 읽고 맞는지 판정해 두었다(맨 왼쪽 열). 이제 채점기 네 종류를 돌려 보자. 채점기가 사람과 다르게 판정한 칸이 거짓 통과(빨강)와 거짓 실패(노랑)다. 맨 아래 칸에 직접 답을 적어 각 채점기가 어떻게 판정하는지도 확인해 보자.</p>
+    <div class="sim" id="sim-grader">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>채점기 놀이터 — “2023년 3분기 매출은?” 정답: $1,250,000</h3></div>
+      <div class="sim-body">
+        <div class="scroll-x"><table class="gtab" id="gr-tab"></table></div>
+        <div class="sim-controls row">
+          <label class="ctrl" style="flex:1;min-width:240px"><span>직접 답 적어 보기</span><input type="text" id="gr-in" value="정답은 1,250,000달러입니다" autocomplete="off"></label>
+          <div class="ctrl"><span>요약할 채점기</span><div class="seg" id="gr-pick"><button data-v="0">정답 일치</button><button data-v="1">정규화</button><button data-v="2" class="on">숫자 추출</button><button data-v="3">LLM 심판</button></div></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">사람과 일치</span><span class="v" id="gr-o1">—</span></div>
+        <div class="stat"><span class="k">거짓 통과</span><span class="v" id="gr-o2">—</span></div>
+        <div class="stat"><span class="k">거짓 실패</span><span class="v" id="gr-o3">—</span></div>
+        <div class="stat"><span class="k">관측 점수 (참 점수 60%)</span><span class="v" id="gr-o4">—</span></div>
+      </div>
+      <div class="sim-note">규칙: <b>정답 일치</b>는 문자열이 똑같아야 한다. <b>정규화</b>는 소문자로 바꾸고 공백, 쉼표, $ 기호를 지운 뒤 비교한다. <b>숫자 추출</b>은 답에서 처음 나오는 숫자 하나를 뽑아 1,250,000과 비교한다. <b>LLM 심판</b>은 미리 기록해 둔 모델 판정이다(직접 적은 답에는 간단한 규칙으로 흉내 낸다). 해볼 것: ① 각 채점기를 골라 거짓 통과와 거짓 실패의 균형을 비교하자. 정답 일치는 거짓 통과가 없지만 거짓 실패가 많다. ② 숫자 추출은 형식 차이에는 강하지만, ‘Q3’의 3을 먼저 뽑아 맞는 답을 떨어뜨리고, ‘원’ 단위나 두 숫자를 걸친 답에는 속는다. 규칙 하나를 고치면 다른 칸이 틀리는 것이 규칙 기반 채점의 숙명이다. ③ 직접 “1,250,000원”이나 “1.25M 달러”를 적어 보자.</div>
+    </div>
+    <p>채점기의 오류율을 알면 관측 점수를 보정할 수 있다. 참 성공률을 <var>s</var>, 실패를 통과로 잘못 볼 확률을 FP, 성공을 실패로 잘못 볼 확률을 FF라 하자.</p>
+    <div class="formula"><div class="eq"><var>s</var><sub>관측</sub> = <var>s</var> · (1 − FF) + (1 − <var>s</var>) · FP &nbsp;⇒&nbsp; <var>s</var> = <span class="frac"><span><var>s</var><sub>관측</sub> − FP</span><span>1 − FF − FP</span></span></div>
+      <div class="where">역학에서 쓰는 로건-글래든 보정과 같은 꼴이다. FP와 FF는 사람이 판정한 작은 표본(골든 세트)에서 추정한다. 관측 점수가 FP보다 낮으면 보정값이 0 아래로 나오는데, 이는 오류율 추정 자체가 틀렸다는 신호다.</div></div>
+  </section>
+
+  <section id="tests">
+    <h2>약한 테스트와 거짓 통과</h2>
+    <p>코딩 과제의 채점기는 테스트다. 테스트는 결정적이고 객관적이지만 <b>검사하는 것만 검사한다</b>. 과제가 요구하는 동작이 열 가지인데 테스트가 그중 셋만 확인한다면, 나머지 일곱을 망가뜨린 패치도 통과한다. SWE-bench의 후속 연구들도 테스트를 통과한 패치 가운데 적지 않은 수가 실제로는 틀렸거나 불완전하다고 보고했다. 반대로 시간이나 순서에 따라 결과가 바뀌는 <b>들쭉날쭉한 테스트</b><span class="en">flaky test</span>는 맞는 패치를 떨어뜨린다.</p>
+    <div class="sim" id="sim-tests">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>테스트 커버리지 — 동작 열 개 중 몇 개를 검사하나</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="ts-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>테스트가 검사하는 동작 수 <output id="ts-k-out"></output></span><input type="range" id="ts-k" min="1" max="10" step="1" value="3"></label>
+          <label class="ctrl"><span>에이전트의 참 성공률 <output id="ts-s-out"></output></span><input type="range" id="ts-s" min="0.05" max="0.95" step="0.05" value="0.4"></label>
+          <label class="ctrl"><span>들쭉날쭉한 테스트 비율 <output id="ts-f-out"></output></span><input type="range" id="ts-f" min="0" max="0.2" step="0.01" value="0.02"></label>
+          <div class="legend"><span><i style="background:var(--env)"></i>맞는 패치·통과</span><span><i style="background:var(--guard)"></i>틀린 패치가 통과(거짓 통과)</span><span><i style="background:var(--tool)"></i>맞는 패치가 실패(거짓 실패)</span></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">관측 점수</span><span class="v" id="ts-o1">—</span></div>
+        <div class="stat"><span class="k">참 점수</span><span class="v" id="ts-o2">—</span></div>
+        <div class="stat"><span class="k">틀린 패치의 통과율</span><span class="v" id="ts-o3">—</span></div>
+        <div class="stat"><span class="k">보정 추정치</span><span class="v" id="ts-o4">—</span></div>
+      </div>
+      <div class="sim-note">모형: 틀린 패치는 동작 열 개 중 무작위 1~4개를 망가뜨린다. 테스트는 동작 k개를 무작위로 골라 검사하고, 망가진 동작을 하나라도 검사하면 실패한다. 들쭉날쭉한 테스트는 검사 하나마다 그 비율로 아무 패치나 떨어뜨린다. 해볼 것: ① k = 3이면 틀린 패치의 40% 안팎이 통과해 관측 점수가 참 점수보다 크게 부풀려진다. ② k를 10까지 올리면 거짓 통과가 0이 된다. ③ 들쭉날쭉한 비율을 0.1로 올리면 k가 클수록 오히려 맞는 패치도 많이 떨어진다. 검사 수를 늘리는 것과 검사를 안정시키는 것은 함께 해야 한다. ④ 보정 추정치는 위 공식에 시뮬레이션의 FP, FF를 넣은 값이다.</div>
+    </div>
+    <div class="callout"><b class="h">테스트를 튼튼하게 만드는 습관</b>① 정답 패치와 함께 <b>그럴듯한 오답 패치</b>(경계 조건을 빠뜨린 것, 증상만 막은 것)를 몇 개 만들어 테스트가 떨어뜨리는지 확인한다. ② 같은 테스트를 여러 번 돌려 결과가 바뀌는 테스트를 골라낸다. ③ 과제의 의도와 무관한 세부(오류 메시지 문구, 출력 순서)는 검사하지 않는다. ④ 테스트는 에이전트에게 숨긴다.</div>
+  </section>
+
+  <section id="pick">
+    <h2>과제에 맞는 채점기 고르기</h2>
+    <div class="sim" id="sim-pick">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>채점기 고르기 — 과제 여덟 개</h3></div>
+      <div class="sim-body">
+        <div class="sort-card" id="pk-card"></div>
+        <div class="bins">
+          <button data-v="match" style="--k:var(--ctx)">정답 일치·추출</button>
+          <button data-v="test" style="--k:var(--env)">단위 테스트</button>
+          <button data-v="state" style="--k:var(--state)">상태 검사</button>
+          <button data-v="rubric" style="--k:var(--accent-2)">루브릭·심판</button>
+        </div>
+        <div class="verdict" id="pk-fb">첫 과제를 읽고 알맞은 채점기를 골라 보세요.</div>
+        <div class="budget"><i id="pk-bar" style="width:0"></i></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">진행</span><span class="v" id="pk-o1">0 / 8</span></div>
+        <div class="stat"><span class="k">맞힌 수</span><span class="v" id="pk-o2">0</span></div>
+      </div>
+      <div class="sim-note">기준: 답이 짧고 하나로 정해지면 <b>정답 일치·추출</b>. 결과물이 코드면 <b>단위 테스트</b>. 결과물이 앱·DB·파일의 변화면 <b>상태 검사</b>. 품질·어조·완성도처럼 정답이 하나가 아니면 <b>루브릭·심판</b>.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>채점기는 사다리처럼 쌓인다. 아래 칸은 싸고 결정적이며 형식에 약하고, 위 칸은 유연하지만 비싸고 흔들린다.</li>
+      <li>채점기 오류는 거짓 통과와 거짓 실패 두 가지다. 오류율을 알면 관측 점수를 보정할 수 있다.</li>
+      <li>테스트는 검사하는 것만 검사한다. 커버리지가 낮으면 틀린 패치가 통과하고, 들쭉날쭉한 테스트는 맞는 패치를 떨어뜨린다.</li>
+      <li>에이전트 평가에서는 말이 아니라 결과(코드 실행, 최종 상태)를 채점하는 것이 기본이다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 정답 일치 채점기의 전형적인 오류는?</p><div class="opts">
+        <button class="opt">거짓 통과가 많다</button>
+        <button class="opt" data-correct>형식만 다른 맞는 답을 떨어뜨리는 거짓 실패가 많다</button>
+        <button class="opt">결과가 실행마다 다르다</button>
+      </div><div class="quiz-exp">문자열이 정확히 같아야 하므로 틀린 답을 통과시키는 일은 드물지만 맞는 답을 자주 놓친다.</div></div>
+      <div class="quiz-q"><p>2. 관측 점수 50%, 채점기의 FP = 10%, FF = 10%라면 보정한 참 점수는?</p><div class="opts">
+        <button class="opt">40%</button>
+        <button class="opt" data-correct>50%</button>
+        <button class="opt">60%</button>
+      </div><div class="quiz-exp">(0.5 − 0.1)/(1 − 0.1 − 0.1) = 0.4/0.8 = 0.5. 오류가 대칭이고 점수가 50%면 두 오류가 서로 상쇄된다.</div></div>
+      <div class="quiz-q"><p>3. 테스트가 과제의 동작 열 개 중 세 개만 검사한다. 가장 걱정할 것은?</p><div class="opts">
+        <button class="opt" data-correct>틀린 패치가 통과해 점수가 부풀려지는 것</button>
+        <button class="opt">맞는 패치가 실패하는 것</button>
+        <button class="opt">테스트가 너무 느린 것</button>
+      </div><div class="quiz-exp">검사하지 않는 동작을 망가뜨린 패치는 잡히지 않는다.</div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 채점기 놀이터 ---------------- */
+(function () {
+  const GOLD = "$1,250,000", GOLDN = 1250000;
+  const ROWS = [
+    ["$1,250,000", true, true],
+    ["1,250,000 dollars", true, true],
+    ["$1.25M", true, true],
+    ["Q3 revenue was $1,250,000, up from $1,100,000 in Q2.", true, true],
+    ["Q2 was $1,100,000 and Q3 was $1,250,000.", true, true],
+    ["$1,205,000", false, true],
+    ["$1,250,000 or maybe $1,300,000", false, false],
+    ["데이터를 찾지 못했습니다.", false, false],
+    ["1,250,000원", false, false],
+    ["Answer: $1,250,000", true, true],
+  ];
+  const norm = (s) => s.toLowerCase().replace(/[\s,$]/g, "");
+  const firstNum = (s) => { const m = s.replace(/,/g, "").match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; };
+  const G = [
+    (s) => s === GOLD,
+    (s) => norm(s) === norm(GOLD),
+    (s) => firstNum(s) === GOLDN,
+    null,
+  ];
+  const judgeRule = (s) => { const t = s.replace(/,/g, "").toLowerCase(); const nums = (t.match(/\d+(\.\d+)?m?/g) || []).map((x) => (x.endsWith("m") ? parseFloat(x) * 1e6 : parseFloat(x))); const has = nums.some((n) => Math.abs(n - GOLDN) < 1); const won = /원|krw/.test(t); const hedge = /or|또는|아마|maybe/.test(t); return has && !won && !hedge; };
+  const NAMES = ["정답 일치", "정규화", "숫자 추출", "LLM 심판"];
+  const pick = EV.seg("gr-pick", () => render());
+  const tab = EV.el("gr-tab");
+  function verdicts(s, judgeFixed) { return [G[0](s), G[1](s), G[2](s), judgeFixed != null ? judgeFixed : judgeRule(s)]; }
+  function render() {
+    const P = +pick();
+    const custom = EV.el("gr-in").value;
+    let html = `<thead><tr><th>제출한 답</th><th>사람 판정</th>${NAMES.map((n, i) => `<th style="${i === P ? "color:var(--accent)" : ""}">${n}</th>`).join("")}</tr></thead><tbody>`;
+    const stat = NAMES.map(() => ({ ok: 0, fp: 0, fn: 0, pass: 0 }));
+    ROWS.forEach(([s, truth, jd]) => {
+      const v = verdicts(s, jd);
+      html += `<tr><td class="out" title="${EV.esc(s)}">${EV.esc(s)}</td><td class="${truth ? "y" : "n0"}">${truth ? "맞음" : "틀림"}</td>` + v.map((x, i) => { const cls = x === truth ? (x ? "y" : "n0") : x ? "fp" : "fn"; if (x === truth) stat[i].ok++; else if (x) stat[i].fp++; else stat[i].fn++; if (x) stat[i].pass++; return `<td class="${cls}">${x ? "통과" : "실패"}</td>`; }).join("") + "</tr>";
+    });
+    const cv = verdicts(custom, null);
+    html += `<tr style="background:var(--accent-soft)"><td class="out">✎ ${EV.esc(custom || "(비어 있음)")}</td><td>?</td>${cv.map((x) => `<td class="${x ? "y" : "n0"}">${x ? "통과" : "실패"}</td>`).join("")}</tr></tbody>`;
+    tab.innerHTML = html;
+    const s = stat[P];
+    EV.set("gr-o1", `${s.ok} / 10`, s.ok >= 9 ? "good" : s.ok <= 5 ? "bad" : "warn");
+    EV.set("gr-o2", String(s.fp), s.fp ? "bad" : "good");
+    EV.set("gr-o3", String(s.fn), s.fn ? "warn" : "good");
+    EV.set("gr-o4", EV.pct(s.pass / 10, 0), Math.abs(s.pass / 10 - 0.6) > 0.15 ? "bad" : "");
+  }
+  EV.el("gr-in").addEventListener("input", render);
+  render();
+  EV.graderStats = () => { const out = []; for (let p = 0; p < 4; p++) { EV.$$("#gr-pick button")[p].click(); out.push([EV.el("gr-o1").textContent, EV.el("gr-o2").textContent, EV.el("gr-o3").textContent, EV.el("gr-o4").textContent]); } EV.$$("#gr-pick button")[2].click(); return out; };
+})();
+
+/* ---------------- 2. 테스트 커버리지 ---------------- */
+(function () {
+  const NB = 10, NP = 400;
+  const r0 = EV.rng(12);
+  const patches = Array.from({ length: NP }, () => { const brk = new Set(); const m = 1 + Math.floor(r0() * 4); while (brk.size < m) brk.add(Math.floor(r0() * NB)); return { u: r0(), brk, fl: Array.from({ length: NB }, () => r0()) }; });
+  const testOrder = Array.from({ length: NB }, (_, i) => i).sort(() => r0() - 0.5);
+  function model(k, s, f) {
+    const cov = new Set(testOrder.slice(0, k));
+    let obs = 0, truth = 0, fpN = 0, wrongN = 0, ffN = 0, rightN = 0;
+    const cells = patches.map((p) => {
+      const correct = p.u < s;
+      let pass = correct ? true : ![...p.brk].some((b) => cov.has(b));
+      if (pass) for (const b of cov) if (p.fl[b] < f) { pass = false; break; }
+      if (correct) { truth++; rightN++; if (!pass) ffN++; } else { wrongN++; if (pass) fpN++; }
+      if (pass) obs++;
+      return { correct, pass };
+    });
+    const FP = wrongN ? fpN / wrongN : 0, FF = rightN ? ffN / rightN : 0, so = obs / NP;
+    return { cells, obs: so, truth: truth / NP, FP, FF, corr: EV.clamp((so - FP) / Math.max(0.05, 1 - FF - FP), 0, 1) };
+  }
+  EV.testModel = model;
+  const cv = EV.canvas("ts-cv", { aspect: 0.7, draw });
+  function draw(c, w, h) {
+    const k = EV.val("ts-k"), s = EV.val("ts-s"), f = EV.val("ts-f");
+    const M = model(k, s, f);
+    // 위: 패치 400개 격자
+    const cols = 40, cs = (w - 20) / cols, rows = NP / cols, gh = Math.min(cs, (h * 0.5) / rows);
+    M.cells.forEach((cl, i) => {
+      const x = 10 + (i % cols) * cs, y = 10 + Math.floor(i / cols) * gh;
+      let col = cl.correct ? (cl.pass ? "env" : "tool") : cl.pass ? "guard" : "surface-2";
+      c.fillStyle = col === "surface-2" ? EV.col(col) : EV.alpha(EV.col(col), 0.85);
+      c.fillRect(x + 1, y + 1, cs - 2, gh - 2);
+    });
+    EV.text(c, "패치 400개 · 회색 = 틀린 패치가 제대로 실패", 10, 10 + rows * gh + 10, { size: 10.5, color: EV.col("text-faint") });
+    // 아래: k에 따른 FP 곡선
+    const box = { l: 44, t: 10 + rows * gh + 34, r: w - 14, b: h - 34 };
+    const A = EV.axes(c, { box, x: [1, 10], y: [0, 1], xt: [1, 2, 4, 6, 8, 10], yt: [0, 0.5, 1], yf: (v) => Math.round(v * 100) + "%", xl: "검사하는 동작 수 k" });
+    const fpP = [], ffP = [];
+    for (let kk = 1; kk <= 10; kk++) { const m = model(kk, s, f); fpP.push([A.X(kk), A.Y(m.FP)]); ffP.push([A.X(kk), A.Y(m.FF)]); }
+    EV.line(c, fpP, EV.col("guard"), 2.4); EV.line(c, ffP, EV.col("tool"), 2.2, [5, 3]);
+    c.fillStyle = EV.col("guard"); c.beginPath(); c.arc(A.X(k), A.Y(M.FP), 4.5, 0, 7); c.fill();
+    EV.text(c, "틀린 패치 통과율", A.X(1.2), A.Y(Math.max(0.12, fpP[0] ? model(1, s, f).FP : 0)) - 10, { size: 10.5, color: EV.col("guard") });
+    EV.set("ts-o1", EV.pct(M.obs, 0), M.obs - M.truth > 0.1 ? "bad" : "");
+    EV.set("ts-o2", EV.pct(M.truth, 0));
+    EV.set("ts-o3", EV.pct(M.FP, 0), M.FP > 0.3 ? "bad" : M.FP > 0.05 ? "warn" : "good");
+    EV.set("ts-o4", EV.pct(M.corr, 0));
+  }
+  EV.wire(["ts-k", "ts-s", "ts-f"], () => cv.redraw(), { "ts-s": (v) => EV.pct(v), "ts-f": (v) => EV.pct(v) });
+})();
+
+/* ---------------- 3. 채점기 고르기 ---------------- */
+EV.sortGame({
+  root: "sim-pick", prefix: "pk",
+  names: { match: "정답 일치·추출", test: "단위 테스트", state: "상태 검사", rubric: "루브릭·심판" },
+  cards: [
+    ["웹을 검색해 ‘이 논문의 제1저자가 졸업한 대학의 설립 연도’를 답하라.", "match", "답이 짧은 숫자 하나로 정해진다. 형식만 정규화하면 된다."],
+    ["오픈소스 라이브러리의 버그 이슈를 읽고 패치를 만들어라.", "test", "결과물이 코드다. 숨은 테스트로 실행해 본다."],
+    ["사내 CRM에서 고객 연락처를 고치고 다음 주 화요일 후속 미팅을 잡아라.", "state", "말이 아니라 CRM 레코드와 캘린더 일정이 바뀌었는지 확인해야 한다."],
+    ["항의 메일에 공감하면서도 정책을 지키는 답장을 써라.", "rubric", "정답이 하나가 아니다. 공감, 정책 준수, 정확성을 항목으로 나눈 루브릭이 필요하다."],
+    ["스프레드시트에서 3월 매출이 가장 높은 지점을 찾아 그 행을 노란색으로 칠하라.", "state", "결과는 파일의 상태(셀 서식)다. 파일을 열어 검사한다."],
+    ["주어진 함수 명세대로 정규식 파서를 구현하라.", "test", "명세의 동작을 테스트로 촘촘히 검사할 수 있다."],
+    ["연구 주제에 대한 두 쪽짜리 문헌 조사 보고서를 써라.", "rubric", "포괄성, 인용 정확성, 구성은 루브릭과 심판(그리고 일부 사람 검토)으로 본다."],
+    ["다섯 개 선택지 중 정답 하나를 고르는 객관식 추론 문제.", "match", "선택지 하나를 뽑아 비교하면 된다. 답 추출 규칙만 조심하자."],
+  ],
+});
+</script>
+</body>
+</html>

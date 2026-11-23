@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오염과 포화: 벤치마크의 수명 · EvalBook</title>
+<meta name="description" content="평가 문제가 학습 데이터로 새는 경로, 시점 분할과 변형 검사로 오염을 잡는 법, 천장에 닿은 벤치마크가 더는 변별하지 못하는 이유를 실험으로 익힌다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="contamination">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 08</div>
+    <h1>오염과 포화: 벤치마크의 수명</h1>
+    <p class="lead">벤치마크는 공개되는 순간부터 늙기 시작한다. 문제와 정답이 깃허브, 블로그, 토론 게시판으로 퍼지고, 웹을 긁어 학습하는 모델이 그것을 읽는다. 시험지를 미리 본 학생의 점수는 실력이 아니다. 그리고 오염이 없어도 모두가 벤치마크를 겨냥해 개선하다 보면 점수는 천장에 닿고, 천장 근처에서는 더 이상 누가 나은지 가릴 수 없다. 이 장에서는 <b>오염을 의심하고 확인하는 방법</b>과 <b>벤치마크를 언제 은퇴시킬지</b>를 다룬다.</p>
+    <ul class="objectives">
+      <li>평가 데이터가 학습 데이터로 새는 경로와 막는 장치를 설명할 수 있다.</li>
+      <li>시점 분할과 변형 검사로 오염 신호를 찾을 수 있다.</li>
+      <li>점수 천장, 표준오차, 진보 속도로 벤치마크의 남은 수명을 가늠할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="paths">
+    <h2>시험지가 새는 길</h2>
+    <p><span class="term">데이터 오염</span><span class="en">data contamination</span>은 평가 문제나 정답이 모델의 학습 데이터에 들어가 점수가 실력보다 높게 나오는 현상이다. 에이전트 벤치마크는 특히 취약하다. 과제를 공개 저장소의 이슈와 커밋에서 뽑는 경우가 많은데, 그 저장소의 <b>수정 커밋 자체</b>가 이미 공개 웹에 있기 때문이다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 780 260" role="img" aria-label="오염 경로: 벤치마크 공개, 원본 저장소, 풀이 블로그가 웹 크롤을 거쳐 학습 데이터로 들어가 모델이 정답을 기억한다. 방어: 카나리아 문자열, 비공개 보류 세트, 시점 분할, 학습 데이터 중복 제거.">
+        <defs><marker id="c1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--guard)"/></marker><marker id="c2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--env)"/></marker></defs>
+        <g transform="translate(14,20)">
+          <rect width="170" height="36" rx="8" class="soft-state"/><text x="85" y="23" text-anchor="middle" class="t">벤치마크 공개 (문제+정답)</text>
+          <rect y="50" width="170" height="36" rx="8" class="soft-state"/><text x="85" y="73" text-anchor="middle" class="t">원본 저장소의 수정 커밋</text>
+          <rect y="100" width="170" height="36" rx="8" class="soft-state"/><text x="85" y="123" text-anchor="middle" class="t">풀이 블로그·토론 글</text>
+          <rect y="150" width="170" height="36" rx="8" class="soft-state"/><text x="85" y="173" text-anchor="middle" class="t">리더보드 제출 궤적 공개</text>
+        </g>
+        <path d="M186 38 C 240 38, 250 110, 290 112" fill="none" stroke="var(--guard)" stroke-width="2" marker-end="url(#c1)"/>
+        <path d="M186 88 C 230 88, 250 112, 290 116" fill="none" stroke="var(--guard)" stroke-width="2" marker-end="url(#c1)"/>
+        <path d="M186 138 C 230 138, 250 122, 290 120" fill="none" stroke="var(--guard)" stroke-width="2" marker-end="url(#c1)"/>
+        <path d="M186 188 C 240 188, 250 128, 290 124" fill="none" stroke="var(--guard)" stroke-width="2" marker-end="url(#c1)"/>
+        <rect x="294" y="92" width="110" height="52" rx="10" class="soft-guard"/><text x="349" y="114" text-anchor="middle" class="t-b">웹 크롤</text><text x="349" y="132" text-anchor="middle" class="t-mono" style="font-size:9.5px">수조 토큰</text>
+        <path d="M406 118 H446" stroke="var(--guard)" stroke-width="2" marker-end="url(#c1)"/>
+        <rect x="450" y="92" width="110" height="52" rx="10" class="soft-guard"/><text x="505" y="114" text-anchor="middle" class="t-b">학습 데이터</text><text x="505" y="132" text-anchor="middle" class="t-mono" style="font-size:9.5px">사전·사후 학습</text>
+        <path d="M562 118 H602" stroke="var(--guard)" stroke-width="2" marker-end="url(#c1)"/>
+        <rect x="606" y="92" width="160" height="52" rx="10" class="f-acc-soft"/><text x="686" y="114" text-anchor="middle" class="t-b">모델이 정답을 “기억”</text><text x="686" y="132" text-anchor="middle" class="t-mono" style="font-size:9.5px">점수 ↑, 실력은 그대로</text>
+        <g transform="translate(294,170)">
+          <rect width="472" height="76" rx="12" class="soft-env"/>
+          <text x="14" y="22" class="t-b" style="fill:var(--env)">막는 장치</text>
+          <text x="14" y="44" class="t-mono" style="font-size:10px">카나리아 문자열 · 비공개 보류 세트 · 시점 분할(학습 마감 이후 과제)</text>
+          <text x="14" y="62" class="t-mono" style="font-size:10px">학습 데이터 중복 제거 · 변형 검사 · 정답은 서버에서만 채점</text>
+        </g>
+      </svg>
+      <figcaption><b>그림 8-1.</b> 오염의 경로와 방어. <span class="term">카나리아 문자열</span>은 평가 데이터에 넣어 둔 고유한 문자열로, 학습 데이터를 모으는 쪽이 이 문자열이 든 문서를 걸러 내게 하고, 모델이 이 문자열을 기억해 내면 오염의 증거가 된다. 가장 확실한 방어는 정답을 공개하지 않고 서버에서만 채점하는 <b>비공개 보류 세트</b>다.</figcaption>
+    </figure>
+    <p>오염이 있으면 과제 중 비율 λ가 “본 적 있는” 과제가 되고, 그 과제에서는 성공 확률이 실력 이상으로 오른다.</p>
+    <div class="formula"><div class="eq"><var>s</var><sub>관측</sub> = <var>p</var> + λ · μ · (1 − <var>p</var>) &nbsp;·&nbsp; 오염 신호 = <var>s</var><sub>마감 전 과제</sub> − <var>s</var><sub>마감 후 과제</sub></div>
+      <div class="where"><var>p</var>: 참 실력, λ: 학습 데이터에 들어간 과제의 비율, μ: 본 과제에서 기억이 실패를 성공으로 바꾸는 비율. 학습 마감일 이후에 만든 과제에는 λ = 0이므로, 두 구간의 점수 차이가 오염의 신호가 된다. 단, 두 구간의 과제 난이도가 같아야 한다.</div></div>
+  </section>
+
+  <section id="split">
+    <h2>시점 분할: 마감일 전후를 나눠 보기</h2>
+    <p>과제에 만든 날짜가 붙어 있으면 모델의 학습 마감일을 기준으로 둘로 나눌 수 있다. 마감 전 과제에서만 점수가 높다면 오염을 의심한다. LiveCodeBench처럼 새 문제를 계속 추가하며 날짜별 점수를 보여 주는 벤치마크가 이 방식을 쓴다.</p>
+    <div class="sim" id="sim-split">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>마감일 탐지기 — 월별 점수에서 오염 신호 찾기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="sp-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>모델의 학습 마감 (월) <output id="sp-c-out"></output></span><input type="range" id="sp-c" min="2" max="22" step="1" value="14"></label>
+          <label class="ctrl"><span>마감 전 과제 중 샌 비율 λ <output id="sp-l-out"></output></span><input type="range" id="sp-l" min="0" max="1" step="0.05" value="0.4"></label>
+          <label class="ctrl"><span>기억 효과 μ <output id="sp-m-out"></output></span><input type="range" id="sp-m" min="0" max="1" step="0.05" value="0.6"></label>
+          <label class="ctrl"><span>월별 과제 수 <output id="sp-n-out"></output></span><input type="range" id="sp-n" min="10" max="200" step="10" value="40"></label>
+          <div class="btns"><button class="btn" id="sp-re">새 표본</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">전체 점수 (보고값)</span><span class="v" id="sp-o1">—</span></div>
+        <div class="stat"><span class="k">마감 이후만</span><span class="v" id="sp-o2">—</span></div>
+        <div class="stat"><span class="k">전후 차이와 z</span><span class="v" id="sp-o3">—</span></div>
+        <div class="stat"><span class="k">참 실력</span><span class="v" id="sp-o4">45%</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 막대 하나가 그달에 만들어진 과제들의 점수다. 세로선이 학습 마감이다. 빨간 점선은 마감 전후 평균이다. ① 기본값에서는 마감 전 점수가 참 실력보다 10%p 이상 높고, 보고값도 부풀려진다. ② λ나 μ를 0으로 내리면 신호가 사라진다. ③ 월별 과제를 10개로 줄이면 막대가 크게 흔들려 같은 오염도 z가 2를 넘기 어렵다. 탐지에도 표본이 필요하다. ④ 마감을 22월로 옮기면 마감 이후 과제가 거의 없어 비교 자체가 불가능해진다. 새 과제를 계속 추가해야 하는 이유다.</div>
+    </div>
+  </section>
+
+  <section id="perturb">
+    <h2>변형 검사: 문제를 살짝 바꿔 보기</h2>
+    <p>날짜가 없는 벤치마크라면 문제를 <b>의미는 같게, 표면은 다르게</b> 바꿔 볼 수 있다. 변수 이름을 바꾸고, 숫자를 바꾸고, 문장을 바꿔 쓴다. 실력으로 푼 모델은 거의 떨어지지 않지만, 정답을 기억한 모델은 크게 떨어진다. 2024년 GSM8K와 같은 형식의 새 초등 수학 문제 1,000여 개(GSM1k)를 만들어 비교한 연구에서는 일부 모델 계열의 점수가 눈에 띄게 떨어졌고, 최상위 모델들은 거의 떨어지지 않았다.</p>
+    <div class="sim" id="sim-perturb">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>변형 검사 — 기억한 모델과 이해한 모델</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="pt-cv"></canvas></div>
+        <div class="sim-controls">
+          <div class="checks" id="pt-ops" style="grid-template-columns:1fr">
+            <label style="--k:var(--state)"><input type="checkbox" data-v="name" checked><span>이름 바꾸기<small>변수·함수·인물 이름</small></span></label>
+            <label style="--k:var(--state)"><input type="checkbox" data-v="num" checked><span>숫자 바꾸기<small>입력값과 정답이 함께 바뀜</small></span></label>
+            <label style="--k:var(--state)"><input type="checkbox" data-v="para"><span>문장 바꿔 쓰기<small>같은 의미, 다른 표현</small></span></label>
+            <label style="--k:var(--state)"><input type="checkbox" data-v="order"><span>조건 순서 섞기<small>정보의 순서만 바꿈</small></span></label>
+          </div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">A 이해형: 원본 → 변형</span><span class="v" id="pt-o1">—</span></div>
+        <div class="stat"><span class="k">B 일부 기억: 원본 → 변형</span><span class="v" id="pt-o2">—</span></div>
+        <div class="stat"><span class="k">C 대부분 기억: 원본 → 변형</span><span class="v" id="pt-o3">—</span></div>
+        <div class="stat"><span class="k">오염 의심 판정</span><span class="v" id="pt-o4">—</span></div>
+      </div>
+      <div class="sim-note">모형: 세 모델의 원본 점수는 비슷하다. A는 실력만으로, C는 상당 부분 기억으로 그 점수를 낸다. 변형마다 기억 효과를 일부 지우고, 문제를 아주 조금 어렵게 만든다(모든 모델 공통). 판정 기준은 “공통 난이도 상승분보다 5%p 넘게 더 떨어짐”이다. 해볼 것: ① 이름만 바꾸면 C의 기억 일부가 살아남는다. ② 네 가지를 모두 켜면 C가 크게 떨어지고 A는 공통 상승분만큼만 떨어진다. ③ 변형은 오염의 <b>증거</b>지 증명이 아니다. 변형 자체가 문제를 어렵게 만들 수 있으니 이해형 모델의 하락폭을 기준선으로 쓴다.</div>
+    </div>
+  </section>
+
+  <section id="saturation">
+    <h2>포화: 천장 근처에서는 아무도 가를 수 없다</h2>
+    <p>벤치마크 점수의 역사는 대개 S자 곡선이다. 처음에는 바닥을 기다가, 방법이 발견되면 빠르게 오르고, 결국 천장 근처에서 평평해진다. 천장은 100%가 아닐 수 있다. 2장에서 본 풀 수 없는 과제의 비율만큼 낮다. 최상위 시스템들이 천장과 표준오차 두어 개 안에 모이면 그 벤치마크는 <span class="term">포화</span><span class="en">saturation</span>되었다고 본다. 이때부터의 순위 다툼은 대부분 잡음과 과제 결함 다툼이다.</p>
+    <div class="sim" id="sim-sat">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>벤치마크 수명 — S자 곡선과 천장</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="sa-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>풀 수 없는 과제 비율 <output id="sa-f-out"></output></span><input type="range" id="sa-f" min="0" max="0.3" step="0.01" value="0.08"></label>
+          <label class="ctrl"><span>진보 속도 (연간) <output id="sa-r-out"></output></span><input type="range" id="sa-r" min="0.4" max="3" step="0.1" value="1.4"></label>
+          <label class="ctrl"><span>지금 (공개 후 연수) <output id="sa-t-out"></output></span><input type="range" id="sa-t" min="0" max="6" step="0.1" value="2.5"></label>
+          <label class="ctrl"><span>과제 수 <output id="sa-n-out"></output></span><input type="range" id="sa-n" min="100" max="3000" step="100" value="500"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">현재 최고 점수</span><span class="v" id="sa-o1">—</span></div>
+        <div class="stat"><span class="k">천장</span><span class="v" id="sa-o2">—</span></div>
+        <div class="stat"><span class="k">천장까지 / 표준오차</span><span class="v" id="sa-o3">—</span></div>
+        <div class="stat"><span class="k">포화 예상 시점</span><span class="v" id="sa-o4">—</span></div>
+      </div>
+      <div class="sim-note">모형: 최고 점수 = 천장 / (1 + e<sup>−r(t − 2)</sup>). 포화는 최고 점수가 천장과 표준오차 2개 안으로 들어온 때로 정의했다. 해볼 것: ① 시간을 앞으로 밀어 보면 천장까지 남은 거리를 표준오차로 잰 ‘변별 여유’가 빠르게 준다. ② 풀 수 없는 과제를 0으로 만들면 천장이 100%로 올라가 수명이 늘어난다. 사람 검증(2장)이 벤치마크의 수명을 늘리는 이유다. ③ 진보 속도를 2.5로 올리면 공개 후 3년 남짓 만에 포화된다. 포화가 보이면 더 어려운 과제를 더한 새 버전을 내거나 은퇴시킨다.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>공개된 평가 데이터와 그 원천(저장소 커밋, 풀이 글)은 학습 데이터로 샐 수 있다. 오염된 점수는 실력보다 높다.</li>
+      <li>카나리아 문자열, 비공개 보류 세트, 서버 채점, 시점 분할이 방어 장치다.</li>
+      <li>학습 마감 전후 점수 차이와 변형 검사의 하락폭이 오염 신호다. 탐지에도 충분한 표본과 기준선이 필요하다.</li>
+      <li>천장(1 − 결함 비율) 근처에서는 변별력이 사라진다. 포화가 보이면 새 버전을 내거나 은퇴시킨다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 공개 저장소의 이슈에서 뽑은 코딩 과제가 특히 오염에 취약한 이유는?</p><div class="opts">
+        <button class="opt">이슈 글이 길어서</button>
+        <button class="opt" data-correct>정답에 해당하는 수정 커밋이 이미 공개 웹에 있기 때문에</button>
+        <button class="opt">파이썬이라서</button>
+      </div><div class="quiz-exp">과제의 정답이 원본 저장소의 기록에 남아 있고, 웹 크롤로 학습 데이터에 들어갈 수 있다.</div></div>
+      <div class="quiz-q"><p>2. 마감 전 과제 70%, 마감 후 과제 52%. 오염을 확신하기 전에 확인할 것은?</p><div class="opts">
+        <button class="opt">모델의 크기</button>
+        <button class="opt" data-correct>두 구간의 과제 난이도가 같은지, 표본이 충분해 차이가 오차보다 큰지</button>
+        <button class="opt">평가 날짜</button>
+      </div><div class="quiz-exp">최근 과제가 더 어렵게 만들어졌다면 오염 없이도 차이가 난다.</div></div>
+      <div class="quiz-q"><p>3. 과제의 10%가 풀 수 없는 벤치마크에서 최고 점수가 89%다. 해석은?</p><div class="opts">
+        <button class="opt">아직 11%p 올라갈 여지가 있다</button>
+        <button class="opt" data-correct>천장(약 90%)에 거의 닿아 포화에 가깝다</button>
+        <button class="opt">오염되었다</button>
+      </div><div class="quiz-exp">천장은 100%가 아니라 1 − 결함 비율이다.</div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 마감일 탐지기 ---------------- */
+(function () {
+  const M = 24, P = 0.45;
+  let seed = 3;
+  function sim() {
+    const c = EV.val("sp-c"), lam = EV.val("sp-l"), mu = EV.val("sp-m"), n = EV.val("sp-n"), r = EV.rng(seed * 31 + n);
+    const months = [];
+    for (let m = 0; m < M; m++) {
+      const pre = m < c, pm = pre ? P + lam * mu * (1 - P) : P;
+      const x = EV.binomDraw(r, n, pm);
+      months.push({ m, pre, s: x / n, x, n });
+    }
+    const agg = (arr) => { const X = arr.reduce((s, v) => s + v.x, 0), N = arr.reduce((s, v) => s + v.n, 0); return { p: N ? X / N : NaN, N }; };
+    const all = agg(months), pre = agg(months.filter((v) => v.pre)), post = agg(months.filter((v) => !v.pre));
+    const se = Math.sqrt((pre.N ? pre.p * (1 - pre.p) / pre.N : 0) + (post.N ? post.p * (1 - post.p) / post.N : 0));
+    return { months, all, pre, post, z: post.N && pre.N ? (pre.p - post.p) / se : NaN };
+  }
+  EV.splitSim = sim;
+  const cv = EV.canvas("sp-cv", { aspect: 0.66, draw });
+  function draw(c, w, h) {
+    const S = sim(), cut = EV.val("sp-c");
+    const box = { l: 44, t: 14, r: w - 14, b: h - 40 };
+    const A = EV.axes(c, { box, x: [0, M], y: [0, 1], xt: [0, 6, 12, 18, 24], xf: (v) => v + "월", yt: [0, 0.25, 0.5, 0.75, 1], yf: (v) => Math.round(v * 100) + "%", xl: "과제가 만들어진 달", yl: "점수" });
+    const bw = (box.r - box.l) / M * 0.72;
+    S.months.forEach((mo) => { const x = A.X(mo.m + 0.5) - bw / 2; c.fillStyle = EV.alpha(EV.col(mo.pre ? "guard" : "state"), 0.6); c.fillRect(x, A.Y(mo.s), bw, A.Y(0) - A.Y(mo.s)); });
+    c.save(); c.strokeStyle = EV.col("ctx"); c.setLineDash([4, 4]); c.beginPath(); c.moveTo(box.l, A.Y(P)); c.lineTo(box.r, A.Y(P)); c.stroke(); c.restore();
+    EV.text(c, "참 실력 45%", box.r - 4, A.Y(P) + 10, { size: 10.5, align: "right", color: EV.col("ctx") });
+    if (S.pre.N) EV.line(c, [[A.X(0), A.Y(S.pre.p)], [A.X(cut), A.Y(S.pre.p)]], EV.col("guard"), 2.2, [6, 3]);
+    if (S.post.N) EV.line(c, [[A.X(cut), A.Y(S.post.p)], [A.X(M), A.Y(S.post.p)]], EV.col("guard"), 2.2, [6, 3]);
+    c.strokeStyle = EV.col("accent"); c.lineWidth = 2; c.beginPath(); c.moveTo(A.X(cut), box.t); c.lineTo(A.X(cut), box.b); c.stroke(); c.lineWidth = 1;
+    EV.text(c, "학습 마감", A.X(cut) + 4, box.t + 8, { size: 11, weight: 700, color: EV.col("accent") });
+    EV.set("sp-o1", EV.pct(S.all.p, 1), S.all.p - P > 0.03 ? "bad" : "");
+    EV.set("sp-o2", S.post.N ? EV.pct(S.post.p, 1) : "과제 없음");
+    EV.set("sp-o3", isFinite(S.z) ? `${((S.pre.p - S.post.p) * 100).toFixed(1)}%p · z=${S.z.toFixed(1)}` : "비교 불가", isFinite(S.z) && S.z > 2 ? "bad" : "");
+  }
+  EV.wire(["sp-c", "sp-l", "sp-m", "sp-n"], () => cv.redraw(), { "sp-c": (v) => v + "월", "sp-l": (v) => EV.pct(v), "sp-m": (v) => EV.pct(v) });
+  EV.el("sp-re").addEventListener("click", () => { seed++; cv.redraw(); });
+})();
+
+/* ---------------- 2. 변형 검사 ---------------- */
+(function () {
+  const OPS = { name: { erase: 0.35, hard: 0.01 }, num: { erase: 0.4, hard: 0.015 }, para: { erase: 0.3, hard: 0.02 }, order: { erase: 0.15, hard: 0.01 } };
+  const MODELS = [["A 이해형", "accent", 0.70, 0.0], ["B 일부 기억", "accent-2", 0.6, 0.35], ["C 대부분 기억", "guard", 0.42, 0.62]];
+  /* 원본 점수 = 실력 + 기억 몫 · (1 − 실력). 기억 몫은 변형마다 erase만큼 곱으로 줄어든다 */
+  function model() {
+    const on = EV.$$("#pt-ops input").filter((x) => x.checked).map((x) => OPS[x.dataset.v]);
+    const keep = on.reduce((k, o) => k * (1 - o.erase), 1), hard = on.reduce((s, o) => s + o.hard, 0);
+    return MODELS.map(([n, col, skill, mem]) => { const orig = skill + mem * (1 - skill); const pert = Math.max(0, skill - hard) + mem * keep * (1 - skill); return { n, col, orig, pert, drop: orig - pert }; });
+  }
+  EV.perturbModel = model;
+  const cv = EV.canvas("pt-cv", { aspect: 0.7, draw });
+  function draw(c, w, h) {
+    const R = model();
+    const box = { l: 44, t: 14, r: w - 14, b: h - 44 };
+    const A = EV.axes(c, { box, x: [0, 3], y: [0, 1], yt: [0, 0.25, 0.5, 0.75, 1], yf: (v) => Math.round(v * 100) + "%", yl: "점수" });
+    const gw = (box.r - box.l) / 3, bw = gw * 0.3;
+    R.forEach((m, i) => {
+      const x0 = A.X(i + 0.5);
+      [[m.orig, -1, 0.85, "원본"], [m.pert, 1, 0.45, "변형"]].forEach(([v, side, a, lb]) => {
+        const x = x0 + (side < 0 ? -bw - 3 : 3);
+        c.fillStyle = EV.alpha(EV.col(m.col), a); EV.rrect(c, x, A.Y(v), bw, A.Y(0) - A.Y(v), 4); c.fill();
+        EV.text(c, EV.pct(v, 0), x + bw / 2, A.Y(v) - 9, { size: 11, mono: true, align: "center", weight: 700 });
+        EV.text(c, lb, x + bw / 2, A.Y(0) - 10, { size: 10, align: "center", color: EV.col("bg") });
+      });
+      EV.text(c, m.n, x0, box.b + 16, { size: 11.5, align: "center", weight: 700, color: EV.col(m.col) });
+    });
+    const base = R[0].drop;
+    const f = (m) => `${EV.pct(m.orig, 0)} → ${EV.pct(m.pert, 0)}`;
+    EV.set("pt-o1", f(R[0]));
+    EV.set("pt-o2", f(R[1]), R[1].drop - base > 0.05 ? "warn" : "");
+    EV.set("pt-o3", f(R[2]), R[2].drop - base > 0.05 ? "bad" : "");
+    const flagged = R.filter((m, i) => i > 0 && m.drop - base > 0.05).map((m) => m.n[0]);
+    EV.set("pt-o4", flagged.length ? flagged.join(", ") + " 의심" : "없음", flagged.length ? "bad" : "good");
+  }
+  EV.el("pt-ops").addEventListener("change", () => cv.redraw());
+  cv.redraw();
+})();
+
+/* ---------------- 3. 벤치마크 수명 ---------------- */
+(function () {
+  const T0 = 2;
+  function model(f, r, t, n) {
+    const cap = 1 - f, best = (tt) => cap / (1 + Math.exp(-r * (tt - T0)));
+    const se = (tt) => Math.sqrt(Math.max(0.0001, best(tt) * (1 - best(tt))) / n);
+    let sat = NaN;
+    for (let tt = 0; tt <= 12; tt += 0.02) if (cap - best(tt) <= 2 * se(tt)) { sat = tt; break; }
+    return { cap, best, se, now: best(t), margin: (cap - best(t)) / se(t), sat };
+  }
+  EV.satModel = model;
+  const cv = EV.canvas("sa-cv", { aspect: 0.66, draw });
+  function draw(c, w, h) {
+    const f = EV.val("sa-f"), r = EV.val("sa-r"), t = EV.val("sa-t"), n = EV.val("sa-n");
+    const M = model(f, r, t, n);
+    const box = { l: 44, t: 14, r: w - 14, b: h - 40 };
+    const A = EV.axes(c, { box, x: [0, 6], y: [0, 1], xt: [0, 1, 2, 3, 4, 5, 6], xf: (v) => v + "년", yt: [0, 0.25, 0.5, 0.75, 1], yf: (v) => Math.round(v * 100) + "%", xl: "벤치마크 공개 후", yl: "최고 점수" });
+    c.fillStyle = EV.alpha(EV.col("guard"), 0.1); c.fillRect(box.l, A.Y(1), box.r - box.l, A.Y(M.cap) - A.Y(1));
+    EV.text(c, "풀 수 없는 과제", box.l + 6, A.Y(1) + 10, { size: 10.5, color: EV.col("guard") });
+    c.save(); c.strokeStyle = EV.col("guard"); c.setLineDash([5, 4]); c.beginPath(); c.moveTo(box.l, A.Y(M.cap)); c.lineTo(box.r, A.Y(M.cap)); c.stroke(); c.restore();
+    // 포화 띠 (천장 − 2SE)
+    const band = [];
+    for (let tt = 0; tt <= 6.001; tt += 0.05) band.push([A.X(tt), A.Y(M.cap - 2 * M.se(tt))]);
+    c.beginPath(); c.moveTo(A.X(0), A.Y(M.cap)); band.forEach(([x, y]) => c.lineTo(x, y)); c.lineTo(A.X(6), A.Y(M.cap)); c.closePath(); c.fillStyle = EV.alpha(EV.col("tool"), 0.18); c.fill();
+    const pts = [];
+    for (let tt = 0; tt <= 6.001; tt += 0.05) pts.push([A.X(tt), A.Y(M.best(tt))]);
+    EV.line(c, pts, EV.col("accent"), 2.8);
+    // 흩어진 다른 시스템들
+    const rr = EV.rng(17);
+    for (let k = 0; k < 40; k++) { const tt = rr() * Math.min(6, t); const v = M.best(tt) * (0.55 + 0.42 * rr()); c.fillStyle = EV.alpha(EV.col("user"), 0.6); c.beginPath(); c.arc(A.X(tt), A.Y(v), 2.6, 0, 7); c.fill(); }
+    c.save(); c.strokeStyle = EV.col("text-dim"); c.setLineDash([3, 4]); c.beginPath(); c.moveTo(A.X(t), box.t); c.lineTo(A.X(t), box.b); c.stroke(); c.restore();
+    c.fillStyle = EV.col("accent"); c.beginPath(); c.arc(A.X(t), A.Y(M.now), 5, 0, 7); c.fill();
+    if (isFinite(M.sat) && M.sat <= 6) { c.fillStyle = EV.col("tool"); c.beginPath(); c.arc(A.X(M.sat), A.Y(M.best(M.sat)), 5, 0, 7); c.fill(); EV.text(c, "포화", A.X(M.sat) - 6, A.Y(M.best(M.sat)) + 14, { size: 11, weight: 700, align: "right", color: EV.col("tool") }); }
+    EV.set("sa-o1", EV.pct(M.now, 1));
+    EV.set("sa-o2", EV.pct(M.cap, 0));
+    EV.set("sa-o3", M.margin.toFixed(1) + " SE", M.margin < 2 ? "bad" : M.margin < 6 ? "warn" : "good");
+    EV.set("sa-o4", isFinite(M.sat) ? M.sat.toFixed(1) + "년" + (M.sat <= t ? " (지남)" : "") : "12년 이후", isFinite(M.sat) && M.sat <= t ? "bad" : "");
+  }
+  EV.wire(["sa-f", "sa-r", "sa-t", "sa-n"], () => cv.redraw(), { "sa-f": (v) => EV.pct(v), "sa-r": (v) => v.toFixed(1), "sa-t": (v) => v.toFixed(1) + "년" });
+})();
+</script>
+</body>
+</html>

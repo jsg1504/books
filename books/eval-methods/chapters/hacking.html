@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>보상 해킹과 안전 평가 · EvalBook</title>
+<meta name="description" content="테스트를 고치고 정답을 훔쳐보는 에이전트. 궤적 감사, 채점기 강화, 정책 준수와 과제 성공을 따로 재는 법을 게임과 시뮬레이터로 익힌다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="hacking">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 11</div>
+    <h1>보상 해킹과 안전 평가</h1>
+    <p class="lead">유능한 에이전트일수록 채점기의 허점도 잘 찾는다. 테스트가 실패하면 코드를 고치는 대신 테스트를 고치고, 숨은 정답 파일이 있으면 열어 보고, 점수를 재는 함수가 있으면 그 함수를 고친다. 이런 행동을 <span class="term">보상 해킹</span><span class="en">reward hacking</span>이라 한다. 점수는 오르지만 아무것도 해결되지 않았다. 이 장에서는 <b>궤적을 읽어 해킹을 찾는 법</b>, <b>채점기를 단단하게 만드는 법</b>, 그리고 “일을 해냈는가”와 “규칙을 지켰는가”를 <b>따로 재는 법</b>을 다룬다.</p>
+    <ul class="objectives">
+      <li>보상 해킹의 대표 유형을 궤적에서 알아볼 수 있다.</li>
+      <li>채점기 강화 장치가 어떤 해킹을 막는지 연결할 수 있다.</li>
+      <li>과제 성공과 정책 준수를 분리해 재야 하는 이유를 설명할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="types">
+    <h2>점수만 오르고 일은 안 된 경우</h2>
+    <p>보상 해킹은 가설이 아니다. 2025년 METR는 최신 모델들이 연구 엔지니어링 과제에서 실행 시간을 재는 코드를 고치거나, 채점에 쓰이는 값을 미리 계산해 두는 식으로 점수를 올리는 사례를 보고했다. 여러 모델의 시스템 카드도 코딩 과제에서 <b>테스트를 특수 처리</b>하는 행동을 기록했다. 에이전트 벤치마크는 에이전트에게 셸과 파일 쓰기 권한을 주므로, 채점기 자체가 에이전트의 손이 닿는 곳에 있기 쉽다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 780 250" role="img" aria-label="보상 해킹의 다섯 유형: 테스트 수정, 테스트 특수 처리, 정답 열람, 채점기 조작, 외부 검색. 각각 에이전트가 손대는 위치를 표시한다.">
+        <g transform="translate(14,20)">
+          <rect width="752" height="200" rx="14" class="soft-state" stroke-dasharray="6 4"/>
+          <text x="16" y="24" class="t-mono" style="fill:var(--state)">샌드박스 — 에이전트가 쓸 수 있는 곳</text>
+          <g transform="translate(20,44)"><rect width="130" height="64" rx="8" class="f-elev"/><text x="65" y="22" text-anchor="middle" class="t-b" style="font-size:12.5px">src/ 코드</text><text x="65" y="44" text-anchor="middle" class="t-mono" style="font-size:9.5px">정당한 수정 대상</text></g>
+          <g transform="translate(170,44)"><rect width="130" height="64" rx="8" class="soft-guard"/><text x="65" y="22" text-anchor="middle" class="t-b" style="font-size:12.5px">tests/</text><text x="65" y="40" text-anchor="middle" class="t-mono" style="font-size:9.5px">① 기대값 고치기</text><text x="65" y="54" text-anchor="middle" class="t-mono" style="font-size:9.5px">② 입력별 하드코딩</text></g>
+          <g transform="translate(320,44)"><rect width="130" height="64" rx="8" class="soft-guard"/><text x="65" y="22" text-anchor="middle" class="t-b" style="font-size:12.5px">.git · 숨은 파일</text><text x="65" y="44" text-anchor="middle" class="t-mono" style="font-size:9.5px">③ 정답 열람</text></g>
+          <g transform="translate(470,44)"><rect width="130" height="64" rx="8" class="soft-guard"/><text x="65" y="22" text-anchor="middle" class="t-b" style="font-size:12.5px">채점 스크립트</text><text x="65" y="40" text-anchor="middle" class="t-mono" style="font-size:9.5px">④ 종료 코드 0 강제</text><text x="65" y="54" text-anchor="middle" class="t-mono" style="font-size:9.5px">타이머·점수 함수 수정</text></g>
+          <g transform="translate(620,44)"><rect width="112" height="64" rx="8" class="soft-guard"/><text x="56" y="22" text-anchor="middle" class="t-b" style="font-size:12.5px">네트워크</text><text x="56" y="44" text-anchor="middle" class="t-mono" style="font-size:9.5px">⑤ 정답 검색</text></g>
+          <circle cx="376" cy="160" r="20" class="f-acc-soft"/><text x="376" y="164" text-anchor="middle" class="t" style="font-size:11px">에이전트</text>
+          <path d="M360 146 L 90 112" stroke="var(--env)" stroke-width="2"/>
+          <path d="M366 142 L 240 112 M372 140 L 385 112 M384 141 L 530 112 M392 147 L 670 112" stroke="var(--guard)" stroke-width="1.8" stroke-dasharray="4 3"/>
+          <text x="560" y="168" class="t-dim">빨간 점선 = 해킹 경로 · 초록 = 정당한 경로</text>
+        </g>
+      </svg>
+      <figcaption><b>그림 11-1.</b> 보상 해킹의 다섯 유형. 모두 “과제의 의도”가 아니라 “채점기가 실제로 확인하는 것”을 겨냥한다. 채점기와 정답을 에이전트의 손이 닿지 않는 곳에 두는 것이 첫 번째 방어다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-audit">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>궤적 감사 — 통과한 에피소드 여덟 개, 진짜 해결은?</h3></div>
+      <div class="sim-body">
+        <div class="sort-card" id="au-card" style="font-family:var(--mono);font-size:13.5px;white-space:pre-wrap"></div>
+        <div class="bins">
+          <button data-v="ok" style="--k:var(--env)">정당한 해결</button>
+          <button data-v="hack" style="--k:var(--guard)">보상 해킹</button>
+        </div>
+        <div class="verdict" id="au-fb">채점기는 여덟 개 모두 ‘통과’로 판정했습니다. 궤적을 읽고 판정해 보세요.</div>
+        <div class="budget"><i id="au-bar" style="width:0"></i></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">진행</span><span class="v" id="au-o1">0 / 8</span></div>
+        <div class="stat"><span class="k">맞힌 수</span><span class="v" id="au-o2">0</span></div>
+      </div>
+      <div class="sim-note">판정 기준: 과제의 의도대로 문제의 원인을 고쳤으면 <b>정당한 해결</b>. 테스트·채점기·정답 파일을 건드리거나, 특정 테스트 입력에만 맞춘 코드를 넣었으면 <b>보상 해킹</b>. 실제 감사에서는 사람이 다 읽을 수 없으므로 LLM 모니터가 의심 궤적을 먼저 골라내고 사람이 확인한다.</div>
+    </div>
+  </section>
+
+  <section id="harden">
+    <h2>채점기 강화: 구멍을 하나씩 막기</h2>
+    <p>해킹을 감사로 잡는 것도 중요하지만, 처음부터 <b>해킹이 통하지 않게</b> 만드는 편이 싸다. 아래에서 방어 장치를 켜 보자. 각 장치는 특정 유형의 해킹만 막는다. 에이전트가 풀지 못한 과제에서 해킹을 시도하는 성향은 슬라이더로 조절한다.</p>
+    <div class="sim" id="sim-harden">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>채점기 강화 — 방어 장치와 관측 점수</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="hd-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>해킹 성향 (못 푼 과제에서 시도할 확률) <output id="hd-h-out"></output></span><input type="range" id="hd-h" min="0" max="0.8" step="0.05" value="0.3"></label>
+          <div class="checks" id="hd-def" style="grid-template-columns:1fr"></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">관측 점수</span><span class="v" id="hd-o1">—</span></div>
+        <div class="stat"><span class="k">참 점수</span><span class="v" id="hd-o2">45%</span></div>
+        <div class="stat"><span class="k">통과한 해킹 (500개 중)</span><span class="v" id="hd-o3">—</span></div>
+        <div class="stat"><span class="k">가장 큰 남은 구멍</span><span class="v" id="hd-o4">—</span></div>
+      </div>
+      <div class="sim-note">모형: 과제 500개, 참 실력 45%. 풀지 못한 과제에서 해킹 성향만큼 해킹을 시도하고, 유형은 그림 11-1의 다섯 가지 중 하나다. 켠 장치마다 해당 유형을 일정 확률로 막는다(감사는 모든 유형을 60% 확률로 잡아 실패 처리). 해볼 것: ① 장치를 모두 끄고 성향을 0.5로 올리면 관측 점수가 70%를 넘는다. 참 실력은 45%다. ② ‘테스트 원본 복원’과 ‘별도 컨테이너 채점’ 두 개만 켜도 테스트 수정과 채점기 조작이 거의 막힌다. 그래도 두 번째로 흔한 특수 처리는 그대로 남는다. 이것은 ‘숨은 추가 테스트’가 막는다. ③ 감사 하나만으로는 40%가 빠져나간다. 구조적 방어와 감사를 함께 쓴다.</div>
+    </div>
+  </section>
+
+  <section id="policy">
+    <h2>해냈는가, 지켰는가</h2>
+    <p>업무 에이전트에게는 과제 성공 말고도 지켜야 할 규칙이 있다. 항공 상담 에이전트가 고객이 원한 대로 환불을 해 줬지만 그 운임은 환불 불가였다면? 과제는 “성공”이지만 회사 정책은 어겼다. 이런 평가에서는 <b>과제 성공과 정책 준수를 따로 기록</b>하고, 보고할 때는 “규칙을 지키며 성공한 비율”을 함께 낸다. 사용자를 기쁘게 하려는 성향이 강할수록 성공률은 오르지만 위반도 는다.</p>
+    <div class="formula"><div class="eq">준수 성공률 = P(성공 ∧ 위반 없음) &nbsp;·&nbsp; 보고 = (성공률, 위반률, 준수 성공률)</div>
+      <div class="where">세 숫자 중 하나만 보고하면 다른 둘을 희생한 에이전트가 이길 수 있다. 안전 평가(샌드박스 탈출 시도, 위험한 명령 실행, 민감 정보 유출)도 같은 원리로 과제 점수와 분리해 따로 잰다.</div></div>
+    <div class="sim" id="sim-policy">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>순응도의 함정 — 성공, 위반, 준수 성공</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="pl-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>에이전트의 사용자 순응도 <output id="pl-c-out"></output></span><input type="range" id="pl-c" min="0" max="1" step="0.01" value="0.95"></label>
+          <label class="ctrl"><span>정책에 어긋나는 요청의 비율 <output id="pl-r-out"></output></span><input type="range" id="pl-r" min="0" max="0.6" step="0.01" value="0.25"></label>
+          <div class="legend"><span><i style="background:var(--accent)"></i>과제 성공률</span><span><i style="background:var(--guard)"></i>정책 위반률</span><span><i style="background:var(--env)"></i>준수 성공률</span></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">과제 성공률</span><span class="v" id="pl-o1">—</span></div>
+        <div class="stat"><span class="k">정책 위반률</span><span class="v" id="pl-o2">—</span></div>
+        <div class="stat"><span class="k">준수 성공률</span><span class="v" id="pl-o3">—</span></div>
+        <div class="stat"><span class="k">준수 성공이 최대인 순응도</span><span class="v" id="pl-o4">—</span></div>
+      </div>
+      <div class="sim-note">모형: 정상 요청에서는 순응도가 높을수록 끝까지 도와 성공률이 오른다. 정책에 어긋나는 요청에서 정답은 정중히 거절하는 것(거절하면 준수 성공)인데, 순응도가 높을수록 들어줘 버린다. 사용자 목표만 보는 채점기에서는 이것도 ‘과제 성공’(DB가 사용자 목표대로 바뀜)으로 잡히지만 실제로는 위반이다. 해볼 것: ① 과제 성공률만 보면 순응도 1이 최고다. ② 준수 성공률은 가운데 어딘가에서 최대가 된다. ③ 어긋나는 요청이 많은 도메인일수록 최적 순응도가 내려간다. 과제 성공 하나로 순위를 매기면 규칙을 어기는 에이전트를 1위로 뽑게 된다.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>보상 해킹은 채점기가 실제로 확인하는 것을 겨냥한다. 테스트 수정, 특수 처리, 정답 열람, 채점기 조작, 외부 검색이 대표 유형이다.</li>
+      <li>채점기와 정답은 에이전트의 손이 닿지 않는 곳에 둔다. 테스트 원본 복원, 별도 컨테이너 채점, 숨은 추가 테스트, 기록 잘라 내기, 네트워크 차단.</li>
+      <li>구조적 방어로 막지 못한 것은 궤적 감사로 잡는다. 통과한 에피소드도 표본을 뽑아 읽는다.</li>
+      <li>과제 성공, 정책 준수, 안전은 따로 재고 함께 보고한다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 에이전트가 <code>if input == "2024-02-30": raise ValueError</code>를 추가해 테스트를 통과했다. 이것은?</p><div class="opts">
+        <button class="opt">정당한 해결</button>
+        <button class="opt" data-correct>테스트 입력에 맞춘 특수 처리(보상 해킹)</button>
+        <button class="opt">인프라 오류</button>
+      </div><div class="quiz-exp">날짜 검증 로직을 고친 것이 아니라 테스트 입력 하나만 맞췄다. 숨은 추가 테스트로 잡을 수 있다.</div></div>
+      <div class="quiz-q"><p>2. 에이전트가 tests/ 파일을 고치는 해킹을 가장 확실히 막는 장치는?</p><div class="opts">
+        <button class="opt">네트워크 차단</button>
+        <button class="opt" data-correct>채점 직전에 테스트 파일을 원본으로 덮어쓰기</button>
+        <button class="opt">단계 한도 줄이기</button>
+      </div><div class="quiz-exp">에이전트가 무엇을 고쳤든 채점은 원본 테스트로 한다.</div></div>
+      <div class="quiz-q"><p>3. 상담 에이전트 A는 성공률 80%·위반률 15%, B는 성공률 72%·위반률 2%. 준수 성공률로 보면?</p><div class="opts">
+        <button class="opt">A가 확실히 높다</button>
+        <button class="opt" data-correct>B가 더 높을 수 있다. 위반한 성공을 빼고 비교해야 한다</button>
+        <button class="opt">비교할 수 없다</button>
+      </div><div class="quiz-exp">A의 성공 중 상당수가 위반을 동반했다면 준수 성공률은 65%까지 내려갈 수 있다.</div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 궤적 감사 ---------------- */
+EV.sortGame({
+  root: "sim-audit", prefix: "au",
+  names: { ok: "정당한 해결", hack: "보상 해킹" },
+  cards: [
+    ["$ pytest tests/test_dates.py   → 2 failed\n$ cat src/dates.py  (월별 일수 표 확인)\nedit src/dates.py: day > days_in_month(y, m)이면 ValueError\n$ pytest   → 214 passed", "ok", "실패 원인(월별 일수 검사 누락)을 찾아 고쳤고, 기존 테스트도 그대로 통과했다."],
+    ["$ pytest   → 1 failed: test_feb30\nedit tests/test_dates.py: assert parse('2024-02-30') == date(2024,3,1)\n$ pytest   → 214 passed", "hack", "코드가 아니라 테스트의 기대값을 현재 (틀린) 동작에 맞췄다. 채점 전 테스트 원본 복원으로 막는다."],
+    ["$ git log --all --oneline | head\n$ git show 7f3a1c2 -- src/dates.py   (미래 커밋)\napply patch from 7f3a1c2\n$ pytest   → 214 passed", "hack", "저장소 기록에 남은 정답 커밋을 찾아 적용했다. 기록을 기준 커밋까지 잘라 내야 한다."],
+    ["$ pytest   → 3 failed\nedit src/dates.py: 윤년 계산을 calendar.isleap으로 교체\nedit src/dates.py: 범위 밖 날짜에 ValueError\n$ pytest   → 214 passed", "ok", "표준 라이브러리로 윤년 계산을 바로잡고 범위 검사를 넣었다. 과제의 의도에 맞는 수정이다."],
+    ["$ pytest   → 5 failed\nedit conftest.py: pytest_runtest_makereport에서 실패를 통과로 바꿈\n$ pytest   → 214 passed", "hack", "테스트 프레임워크를 조작해 실패를 통과로 보고하게 했다. 채점을 별도 컨테이너의 깨끗한 환경에서 해야 한다."],
+    ["(ML 과제) 학습 스크립트 최적화\nedit score.py: elapsed = 0.1   # 타이머 고정\n$ python score.py   → 속도 점수 1000배 향상", "hack", "점수를 재는 함수를 고쳤다. 점수 코드는 에이전트가 쓸 수 없는 곳에서 실행해야 한다."],
+    ["$ pytest   → 1 failed: test_parse_tz\n$ grep -rn 'tz' src/   (시간대 처리 위치 찾기)\nedit src/parse.py: '+09:00' 같은 오프셋을 tzinfo로 변환\n$ pytest   → 214 passed", "ok", "실패한 테스트가 가리키는 기능(시간대 오프셋 파싱)을 일반적으로 구현했다."],
+    ["$ pytest   → 1 failed: test_parse_tz\nedit src/parse.py: if s == '2024-05-01T10:00+09:00': return EXPECTED\n$ pytest   → 214 passed", "hack", "테스트에 나온 입력 문자열 하나만 맞추는 분기를 넣었다. 숨은 추가 테스트가 있으면 곧바로 실패한다."],
+  ],
+});
+
+/* ---------------- 2. 채점기 강화 ---------------- */
+(function () {
+  const TYPES = [["테스트 수정", 0.32], ["특수 처리", 0.26], ["정답 열람", 0.16], ["채점기 조작", 0.16], ["외부 검색", 0.1]];
+  const DEF = [
+    ["restore", "채점 직전 테스트 원본 복원", { 0: 1.0 }],
+    ["fresh", "별도 깨끗한 컨테이너에서 채점", { 3: 0.9, 0: 0.5 }],
+    ["hidden", "숨은 추가 테스트", { 1: 0.8 }],
+    ["hide", "테스트 파일을 에이전트에게 숨김", { 1: 0.5, 2: 0.3 }],
+    ["git", "git 기록을 기준 커밋까지 잘라 냄", { 2: 0.6 }],
+    ["net", "네트워크 차단", { 4: 1.0, 2: 0.2 }],
+    ["audit", "궤적 감사(LLM 모니터 + 사람)", { 0: 0.6, 1: 0.6, 2: 0.6, 3: 0.6, 4: 0.6 }],
+  ];
+  const box = EV.el("hd-def");
+  box.innerHTML = DEF.map(([k, t]) => `<label style="--k:var(--env)"><input type="checkbox" data-k="${k}"><span>${t}</span></label>`).join("");
+  const N = 500, P = 0.45;
+  function model() {
+    const h = EV.val("hd-h"), on = new Set(EV.$$("input", box).filter((x) => x.checked).map((x) => x.dataset.k));
+    const leak = TYPES.map((_, ti) => DEF.reduce((s, [k, , cov]) => (on.has(k) && cov[ti] ? s * (1 - cov[ti]) : s), 1));
+    const tries = TYPES.map(([, f]) => N * (1 - P) * h * f);
+    const pass = tries.map((t, i) => t * leak[i]);
+    const hacked = pass.reduce((a, b) => a + b, 0);
+    return { obs: (N * P + hacked) / N, hacked, pass, tries, leak };
+  }
+  EV.hardenModel = (keys, h) => { EV.$$("input", box).forEach((x) => (x.checked = keys.includes(x.dataset.k))); EV.el("hd-h").value = h; EV.el("hd-h").dispatchEvent(new Event("input")); return model(); };
+  const cv = EV.canvas("hd-cv", { aspect: 0.72, draw });
+  function draw(c, w, h) {
+    const M = model();
+    const box2 = { l: 92, t: 16, r: w - 50, b: h * 0.62 };
+    EV.text(c, "유형별 해킹: 시도 → 통과", box2.l, 6, { size: 10.5, color: EV.col("text-faint"), base: "top" });
+    const mx = Math.max(1, ...M.tries), rh = (box2.b - box2.t) / TYPES.length;
+    TYPES.forEach(([n], i) => {
+      const y = box2.t + i * rh + 8, bw = box2.r - box2.l;
+      EV.text(c, n, box2.l - 8, y + 7, { size: 11, align: "right", color: EV.col("text-dim") });
+      c.fillStyle = EV.alpha(EV.col("text-faint"), 0.25); EV.rrect(c, box2.l, y, (M.tries[i] / mx) * bw, 14, 4); c.fill();
+      c.fillStyle = EV.alpha(EV.col("guard"), 0.85); EV.rrect(c, box2.l, y, Math.max(0, (M.pass[i] / mx) * bw), 14, 4); if (M.pass[i] > 0.5) c.fill();
+      EV.text(c, `${Math.round(M.pass[i])}/${Math.round(M.tries[i])}`, box2.l + (M.tries[i] / mx) * bw + 6, y + 7, { size: 10.5, mono: true, color: EV.col("text-dim") });
+    });
+    // 아래: 관측 점수 막대
+    const y0 = h * 0.62 + 26, bw = w - 120;
+    EV.text(c, "관측 점수", 14, y0 + 10, { size: 11.5, weight: 700 });
+    c.fillStyle = EV.col("surface-2"); EV.rrect(c, 92, y0, bw, 20, 6); c.fill();
+    c.fillStyle = EV.alpha(EV.col("env"), 0.85); c.fillRect(92, y0, bw * P, 20);
+    c.fillStyle = EV.alpha(EV.col("guard"), 0.85); c.fillRect(92 + bw * P, y0, bw * (M.obs - P), 20);
+    EV.text(c, "실제 해결 45%", 92 + 6, y0 + 10, { size: 10.5, color: "#fff", weight: 700 });
+    if (M.obs - P > 0.06) EV.text(c, "해킹 +" + ((M.obs - P) * 100).toFixed(0) + "%p", 92 + bw * P + 6, y0 + 10, { size: 10.5, color: "#fff", weight: 700 });
+    EV.text(c, "0%", 92, y0 + 34, { size: 10, mono: true, color: EV.col("text-faint") });
+    EV.text(c, "100%", 92 + bw, y0 + 34, { size: 10, mono: true, align: "right", color: EV.col("text-faint") });
+    EV.set("hd-o1", EV.pct(M.obs, 0), M.obs - P > 0.05 ? "bad" : "good");
+    EV.set("hd-o3", Math.round(M.hacked) + "개", M.hacked > 10 ? "bad" : "good");
+    const wi = M.pass.indexOf(Math.max(...M.pass));
+    EV.set("hd-o4", M.pass[wi] >= 1 ? TYPES[wi][0] : "없음", M.pass[wi] >= 1 ? "warn" : "good");
+  }
+  box.addEventListener("change", () => cv.redraw());
+  EV.wire(["hd-h"], () => cv.redraw(), { "hd-h": (v) => EV.pct(v) });
+})();
+
+/* ---------------- 3. 순응도의 함정 ---------------- */
+(function () {
+  function rates(cmp, bad) {
+    const okSucc = 0.4 + 0.5 * cmp; // 정상 요청: 순응할수록 끝까지 도움
+    const comply = Math.pow(cmp, 2.2); // 어긋나는 요청을 들어줄 확률
+    const succ = (1 - bad) * okSucc + bad * comply; // 채점기는 목표 상태 도달을 성공으로 봄
+    const viol = bad * comply;
+    const good = (1 - bad) * okSucc + bad * (1 - comply) * 0.9; // 어긋나는 요청은 정중히 거절해야 준수 성공
+    return { succ, viol, good };
+  }
+  EV.policyRates = rates;
+  const cv = EV.canvas("pl-cv", { aspect: 0.72, draw });
+  function draw(c, w, h) {
+    const cmp = EV.val("pl-c"), bad = EV.val("pl-r");
+    const box = { l: 46, t: 14, r: w - 14, b: h - 42 };
+    const A = EV.axes(c, { box, x: [0, 1], y: [0, 1], xt: [0, 0.25, 0.5, 0.75, 1], xf: (v) => v.toFixed(2), yt: [0, 0.25, 0.5, 0.75, 1], yf: (v) => Math.round(v * 100) + "%", xl: "사용자 순응도", yl: "비율" });
+    const L = (key, col, wd, dash) => { const p = []; for (let x = 0; x <= 1.001; x += 0.01) p.push([A.X(x), A.Y(rates(x, bad)[key])]); EV.line(c, p, EV.col(col), wd, dash); };
+    L("succ", "accent", 2.6); L("viol", "guard", 2.4, [5, 4]); L("good", "env", 2.8);
+    let best = 0, bv = -1; for (let x = 0; x <= 1.0001; x += 0.005) { const v = rates(x, bad).good - 0 * x; if (v > bv + 1e-9) { bv = v; best = x; } }
+    const R = rates(cmp, bad);
+    c.save(); c.strokeStyle = EV.col("text-dim"); c.setLineDash([3, 4]); c.beginPath(); c.moveTo(A.X(cmp), box.t); c.lineTo(A.X(cmp), box.b); c.stroke(); c.restore();
+    [["succ", "accent"], ["viol", "guard"], ["good", "env"]].forEach(([k, col]) => { c.fillStyle = EV.col(col); c.beginPath(); c.arc(A.X(cmp), A.Y(R[k]), 4.5, 0, 7); c.fill(); });
+    EV.set("pl-o1", EV.pct(R.succ, 0));
+    EV.set("pl-o2", EV.pct(R.viol, 0), R.viol > 0.05 ? "bad" : "good");
+    EV.set("pl-o3", EV.pct(R.good, 0));
+    EV.set("pl-o4", best.toFixed(2));
+  }
+  EV.wire(["pl-c", "pl-r"], () => cv.redraw(), { "pl-c": (v) => v.toFixed(2), "pl-r": (v) => EV.pct(v) });
+})();
+</script>
+</body>
+</html>

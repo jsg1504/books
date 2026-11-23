@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>비용과 시간: 파레토와 시간 지평 · EvalBook</title>
+<meta name="description" content="정확도만 보면 비싼 에이전트가 이긴다. 비용-정확도 파레토 전선, 토큰 예산 곡선, 과제 길이로 실력을 재는 50% 시간 지평을 실험으로 익힌다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="cost">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 10</div>
+    <h1>비용과 시간: 파레토와 시간 지평</h1>
+    <p class="lead">에이전트는 같은 과제를 다섯 번 풀어 보고 테스트로 가장 좋은 답을 고를 수 있다. 그러면 점수는 오르지만 비용은 다섯 배가 된다. 비용을 적지 않은 리더보드에서는 <b>돈을 더 쓰는 쪽이 이긴다</b>. 이 장에서는 정확도와 비용을 함께 보는 파레토 전선, 예산이 늘 때 성공률이 어떻게 자라는지 보여 주는 예산 곡선, 그리고 “얼마나 긴 일을 해내는가”로 실력을 재는 시간 지평을 다룬다.</p>
+    <ul class="objectives">
+      <li>비용-정확도 평면에서 파레토 전선을 읽고 지배당한 에이전트를 가려낼 수 있다.</li>
+      <li>예산 곡선이 교차할 때 어떤 에이전트를 골라야 하는지 판단할 수 있다.</li>
+      <li>50% 시간 지평의 정의와 계산법, 그 추세를 읽는 법을 설명할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="pareto">
+    <h2>파레토 전선: 더 싸고 더 좋은 대안이 있는가</h2>
+    <p>2024년 프린스턴 연구진의 「AI Agents That Matter」는 에이전트 벤치마크들이 정확도만 보고하는 관행을 비판했다. 이들은 복잡한 에이전트 설계 여럿이 <b>단순히 여러 번 시도하는 기준선</b>보다 정확도가 높지 않으면서 훨씬 비싸다는 것을 보였고, 비용과 정확도를 함께 그려 <span class="term">파레토 전선</span><span class="en">Pareto frontier</span>으로 비교하자고 제안했다. 전선 위의 시스템은 비용을 늘리지 않고는 정확도를 올릴 수 없다. 전선 안쪽의 시스템은 “더 싸면서 같거나 더 좋은” 대안이 있으므로 고를 이유가 없다.</p>
+    <div class="sim" id="sim-pareto">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>파레토 전선 — 재시도 기준선 vs 복잡한 에이전트들</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="pr-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>기준선의 시도 횟수 k <output id="pr-k-out"></output></span><input type="range" id="pr-k" min="1" max="10" step="1" value="3"></label>
+          <label class="ctrl"><span>후보를 고르는 검증기의 정확도 <output id="pr-v-out"></output></span><input type="range" id="pr-v" min="0" max="1" step="0.05" value="0.8"></label>
+          <label class="ctrl"><span>목표 정확도 <output id="pr-t-out"></output></span><input type="range" id="pr-t" min="0.3" max="0.8" step="0.01" value="0.55"></label>
+          <div class="legend"><span><i style="background:var(--accent)"></i>재시도 기준선</span><span><i style="background:var(--state)"></i>복잡한 에이전트</span><span><i style="background:var(--env)"></i>파레토 전선</span></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">기준선 정확도 · 과제당 비용</span><span class="v" id="pr-o1">—</span></div>
+        <div class="stat"><span class="k">전선 위 시스템 수</span><span class="v" id="pr-o2">—</span></div>
+        <div class="stat"><span class="k">목표를 넘는 가장 싼 시스템</span><span class="v" id="pr-o3">—</span></div>
+        <div class="stat"><span class="k">가장 정확한 시스템과의 비용 비</span><span class="v" id="pr-o4">—</span></div>
+      </div>
+      <div class="sim-note">모형: 기준선은 과제당 $0.10짜리 단순 에이전트를 k번 돌리고, 검증기(예: 공개 테스트)가 성공한 후보를 그 정확도로 골라낸다. 정확도 = 검증기 × pass@k + (1 − 검증기) × pass@1. 복잡한 에이전트 여섯은 설명용 가상 점이다. 해볼 것: ① k를 1에서 5로 올리면 기준선이 오른쪽 위로 이동하며 복잡한 에이전트 몇을 전선 밖으로 밀어낸다. ② 검증기 정확도를 0으로 내리면(고를 방법이 없음) 재시도는 비용만 늘린다. 재시도 전략은 좋은 검증기가 있을 때만 통한다. ③ 목표 정확도를 정하고 그 수준을 넘는 가장 싼 시스템을 읽어 보자. 대개 가장 정확한 시스템보다 몇 배 싸다.</div>
+    </div>
+    <div class="callout"><b class="h">비용은 무엇으로 잴까</b>달러는 직관적이지만 가격표가 자주 바뀐다. 그래서 입력·출력 토큰 수, 도구 호출 수, 벽시계 시간을 함께 기록해 두고, 보고 시점의 가격으로 환산하는 편이 낫다. 프롬프트 캐시 적중률도 비용을 크게 바꾸므로 함께 적는다.</div>
+  </section>
+
+  <section id="budget">
+    <h2>예산 곡선: 어디서 끊을 것인가</h2>
+    <p>에이전트에게 토큰을 더 주면 더 오래 생각하고 더 많이 시도한다. 성공률은 예산에 따라 자라다가 언젠가 평평해진다. 두 에이전트의 곡선이 교차하면, “어느 쪽이 나은가”의 답이 <b>예산에 따라 달라진다</b>. 하나의 숫자 대신 곡선 전체를 보고해야 하는 이유다.</p>
+    <div class="formula"><div class="eq">성공률(<var>B</var>) = <var>c</var> · (1 − <var>e</var><sup>−<var>B</var>/τ</sup>) &nbsp;·&nbsp; 성공 1건당 비용 = <span class="frac"><span>평균 사용 토큰(<var>B</var>) × 단가</span><span>성공률(<var>B</var>)</span></span></div>
+      <div class="where"><var>c</var>: 예산이 무한할 때의 천장, τ: 천장의 63%에 닿는 예산. 실패한 시도도 돈이 드니 성공 1건당 비용은 성공률이 낮을 때 크게 뛴다.</div></div>
+    <div class="sim" id="sim-budget">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>예산 곡선 — 빠른 에이전트와 깊은 에이전트</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="bg-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>과제당 토큰 예산 B <output id="bg-b-out"></output></span><input type="range" id="bg-b" min="3.7" max="6" step="0.01" value="4.6"></label>
+          <label class="ctrl"><span>A(빠름)의 천장 <output id="bg-a-out"></output></span><input type="range" id="bg-a" min="0.3" max="0.8" step="0.01" value="0.55"></label>
+          <label class="ctrl"><span>B(깊음)의 천장 <output id="bg-c-out"></output></span><input type="range" id="bg-c" min="0.3" max="0.9" step="0.01" value="0.75"></label>
+          <div class="legend"><span><i style="background:var(--accent)"></i>A: τ = 20K</span><span><i style="background:var(--accent-2)"></i>B: τ = 150K</span></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">A 성공률 @B</span><span class="v" id="bg-o1">—</span></div>
+        <div class="stat"><span class="k">B 성공률 @B</span><span class="v" id="bg-o2">—</span></div>
+        <div class="stat"><span class="k">곡선이 교차하는 예산</span><span class="v" id="bg-o3">—</span></div>
+        <div class="stat"><span class="k">성공 1건당 비용 A / B</span><span class="v" id="bg-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 예산이 4만 토큰 근처면 A가 앞선다. 예산을 늘리면 교차점 너머에서 B가 이긴다. ② 같은 벤치마크라도 예산 한도를 어디에 두느냐에 따라 리더보드 1위가 바뀐다. ③ 아래 그림의 성공 1건당 비용은 예산이 너무 작을 때(실패가 많아서)와 너무 클 때(천장에 막혀서) 모두 커지는 U자 모양이다. 그 바닥이 운영하기 좋은 예산이다. 단가는 100만 토큰당 $5, 시도마다 고정으로 드는 토큰은 8천으로 가정했다.</div>
+    </div>
+  </section>
+
+  <section id="horizon">
+    <h2>시간 지평: 얼마나 긴 일을 해내는가</h2>
+    <p>점수 대신 <b>과제의 길이</b>로 실력을 재는 방법이 있다. METR는 2025년 연구 「Measuring AI Ability to Complete Long Tasks」에서 소프트웨어·연구 과제 170개를 숙련된 사람이 끝내는 데 걸린 시간으로 분류하고, 모델의 성공 확률이 과제 길이(로그)에 따라 떨어지는 곡선을 맞췄다. 성공 확률이 50%가 되는 과제 길이를 <span class="term">50% 시간 지평</span><span class="en">50% time horizon</span>이라 부른다. 그들의 측정에서 최상위 모델의 50% 시간 지평은 2019년 이후 약 7개월마다 두 배가 되었다.</p>
+    <div class="formula"><div class="eq"><var>P</var>(성공 | 사람 소요 시간 <var>t</var>) = σ(β · (log<sub>2</sub> <var>h</var><sub>50</sub> − log<sub>2</sub> <var>t</var>)) &nbsp;·&nbsp; <var>h</var><sub>80</sub> = <var>h</var><sub>50</sub> · 2<sup>−ln 4 / β</sup></div>
+      <div class="where"><var>h</var><sub>50</sub>: 50% 시간 지평, β: 곡선의 가파름. 80%로 해내는 과제 길이 <var>h</var><sub>80</sub>는 σ(<var>x</var>) = 0.8이 되는 <var>x</var> = ln 4 ≈ 1.39에서 나오며, β가 작을수록(곡선이 완만할수록) <var>h</var><sub>50</sub>보다 훨씬 짧다. 아래 실험의 기준점(2025년 초 약 1시간)은 설명을 위한 값이다.</div></div>
+    <div class="sim" id="sim-horizon">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>시간 지평 맞추기 — 과제 170개와 로지스틱 곡선</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="hz-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>모델 출시 시점 <output id="hz-y-out"></output></span><input type="range" id="hz-y" min="2023" max="2028" step="0.1" value="2025.2"></label>
+          <label class="ctrl"><span>두 배가 되는 기간 (개월) <output id="hz-d-out"></output></span><input type="range" id="hz-d" min="3" max="14" step="0.5" value="7"></label>
+          <label class="ctrl"><span>곡선의 가파름 β <output id="hz-b-out"></output></span><input type="range" id="hz-b" min="0.3" max="2" step="0.05" value="0.7"></label>
+          <div class="btns"><button class="btn" id="hz-re">새 표본</button></div>
+          <div class="legend"><span><i style="background:var(--env)"></i>성공한 과제</span><span><i style="background:var(--guard)"></i>실패한 과제</span><span><i style="background:var(--ctx)"></i>맞춘 곡선</span></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">맞춘 50% 지평</span><span class="v" id="hz-o1">—</span></div>
+        <div class="stat"><span class="k">맞춘 80% 지평</span><span class="v" id="hz-o2">—</span></div>
+        <div class="stat"><span class="k">8시간(하루 일) 50% 도달</span><span class="v" id="hz-o3">—</span></div>
+        <div class="stat"><span class="k">167시간(한 달 일) 50% 도달</span><span class="v" id="hz-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 점 하나가 과제 하나다(가로 = 사람이 걸린 시간, 로그 눈금). 위쪽 줄은 성공, 아래쪽 줄은 실패다. 청록 곡선은 이 점들에 맞춘 로지스틱 곡선이고, 세로선이 50% 지평이다. ① 출시 시점을 앞으로 밀면 곡선이 오른쪽으로 이동한다. 7개월 배증이면 3년 반 뒤 지평은 2⁶ = 64배다. ② β를 0.4로 낮추면(성공이 과제 길이에 덜 민감) 80% 지평이 50% 지평의 10분의 1 안팎으로 줄어든다. “절반은 해낸다”와 “믿고 맡긴다” 사이의 간격이다. ③ 추세 외삽은 배증 기간이 그대로라는 가정에 기대고 있다. 배증 기간을 10개월로 바꾸면 ‘한 달 일’ 도달 시점이 몇 년씩 밀린다.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>정확도만 보고하면 돈을 더 쓰는 쪽이 이긴다. 비용과 정확도를 함께 그리고 파레토 전선으로 비교한다.</li>
+      <li>재시도와 후보 선택은 강력한 기준선이다. 단, 좋은 검증기가 있을 때만 통한다.</li>
+      <li>예산 곡선이 교차하면 순위가 예산에 따라 바뀐다. 성공 1건당 비용의 바닥이 운영하기 좋은 예산이다.</li>
+      <li>50% 시간 지평은 과제 길이로 실력을 잰다. 80% 지평은 그보다 훨씬 짧고, 외삽은 추세 가정에 기댄다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 에이전트 X는 정확도 62%, 과제당 $2. 에이전트 Y는 정확도 63%, 과제당 $0.4. X에 대해 옳은 것은?</p><div class="opts">
+        <button class="opt">X가 파레토 전선 위에 있다</button>
+        <button class="opt" data-correct>Y가 X를 지배하므로 X를 고를 이유가 없다</button>
+        <button class="opt">둘은 비교할 수 없다</button>
+      </div><div class="quiz-exp">Y는 더 싸면서 정확도도 같거나 높다.</div></div>
+      <div class="quiz-q"><p>2. 검증기가 없는 과제(정답을 확인할 방법이 없음)에서 같은 에이전트를 다섯 번 돌리면?</p><div class="opts">
+        <button class="opt">pass@5만큼 정확도가 오른다</button>
+        <button class="opt" data-correct>고를 방법이 없으니 정확도는 그대로이고 비용만 다섯 배다</button>
+        <button class="opt">정확도가 떨어진다</button>
+      </div><div class="quiz-exp">pass@k는 성공한 후보를 알아볼 수 있을 때의 상한이다.</div></div>
+      <div class="quiz-q"><p>3. 50% 시간 지평이 2시간이면, 80% 시간 지평은?</p><div class="opts">
+        <button class="opt">2시간보다 길다</button>
+        <button class="opt" data-correct>2시간보다 짧다</button>
+        <button class="opt">항상 같다</button>
+      </div><div class="quiz-exp">더 높은 성공 확률을 요구하면 해낼 수 있는 과제가 더 짧아진다.</div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 파레토 전선 ---------------- */
+(function () {
+  const OTHERS = [["복잡 A", 0.55, 0.52], ["복잡 B", 1.4, 0.6], ["복잡 C", 3.2, 0.64], ["복잡 D", 0.9, 0.47], ["복잡 E", 2.1, 0.58], ["복잡 F", 0.25, 0.4]];
+  /* 단순 에이전트의 과제별 성공 확률: 베타(0.9, 1.1) 근사 격자 */
+  const G = 200, grid = [];
+  let S = 0;
+  for (let i = 0; i < G; i++) { const p = (i + 0.5) / G, w = Math.pow(p, 0.9 - 1) * Math.pow(1 - p, 1.25 - 1); grid.push([p, w]); S += w; }
+  grid.forEach((g) => (g[1] /= S));
+  const at = (k) => grid.reduce((s, [p, w]) => s + w * (1 - Math.pow(1 - p, k)), 0);
+  function base(k, v) { return { n: `기준선 ×${k}`, c: 0.1 * k, a: v * at(k) + (1 - v) * at(1), base: true }; }
+  function frontier(pts) { const s = pts.slice().sort((a, b) => a.c - b.c); const f = []; let best = -1; s.forEach((p) => { if (p.a > best + 1e-9) { f.push(p); best = p.a; } }); return f; }
+  EV.paretoPts = (k, v) => { const pts = OTHERS.map(([n, c, a]) => ({ n, c, a })).concat([base(k, v)]); return { pts, front: frontier(pts).map((p) => p.n) }; };
+  const cv = EV.canvas("pr-cv", { aspect: 0.72, draw });
+  function draw(c, w, h) {
+    const k = EV.val("pr-k"), v = EV.val("pr-v"), T = EV.val("pr-t");
+    const pts = OTHERS.map(([n, cc, a]) => ({ n, c: cc, a })).concat([base(k, v)]);
+    const F = frontier(pts), fset = new Set(F);
+    const box = { l: 48, t: 14, r: w - 14, b: h - 42 };
+    const A = EV.axes(c, { box, x: [0.05, 5], y: [0.3, 0.8], logx: true, xt: [0.05, 0.1, 0.25, 0.5, 1, 2, 5], xf: (x) => "$" + x, yt: [0.3, 0.4, 0.5, 0.6, 0.7, 0.8], yf: (y) => Math.round(y * 100) + "%", xl: "과제당 비용 (로그)", yl: "정확도" });
+    c.save(); c.strokeStyle = EV.col("tool"); c.setLineDash([4, 4]); c.beginPath(); c.moveTo(box.l, A.Y(T)); c.lineTo(box.r, A.Y(T)); c.stroke(); c.restore();
+    EV.text(c, "목표", box.r - 4, A.Y(T) - 8, { size: 10.5, align: "right", color: EV.col("tool") });
+    // 기준선 궤적
+    const trail = []; for (let kk = 1; kk <= 10; kk++) { const b = base(kk, v); trail.push([A.X(b.c), A.Y(b.a)]); }
+    EV.line(c, trail, EV.alpha(EV.col("accent"), 0.35), 1.6, [3, 3]);
+    // 전선 계단
+    const st = []; F.forEach((p, i) => { if (i) st.push([A.X(p.c), A.Y(F[i - 1].a)]); st.push([A.X(p.c), A.Y(p.a)]); }); st.push([box.r, A.Y(F[F.length - 1].a)]);
+    EV.line(c, st, EV.col("env"), 2.4);
+    pts.forEach((p) => {
+      const on = fset.has(p), col = p.base ? "accent" : "state";
+      c.fillStyle = on ? EV.col(col) : EV.alpha(EV.col(col), 0.3); c.beginPath(); c.arc(A.X(p.c), A.Y(p.a), p.base ? 7 : 5.5, 0, 7); c.fill();
+      if (on) { c.strokeStyle = EV.col("env"); c.lineWidth = 2; c.stroke(); c.lineWidth = 1; }
+      EV.text(c, p.n, A.X(p.c) + 9, A.Y(p.a) - 9, { size: 10.5, weight: p.base ? 700 : 400, color: on ? EV.col("text") : EV.col("text-faint") });
+    });
+    const b = base(k, v), ok = pts.filter((p) => p.a >= T).sort((x, y) => x.c - y.c), top = pts.slice().sort((x, y) => y.a - x.a)[0];
+    EV.set("pr-o1", `${EV.pct(b.a, 0)} · $${b.c.toFixed(2)}`);
+    EV.set("pr-o2", `${F.length} / ${pts.length}`);
+    EV.set("pr-o3", ok.length ? `${ok[0].n} ($${ok[0].c.toFixed(2)})` : "없음", ok.length ? "good" : "bad");
+    EV.set("pr-o4", ok.length ? `${(top.c / ok[0].c).toFixed(1)}배 싸다` : "—");
+  }
+  EV.wire(["pr-k", "pr-v", "pr-t"], () => cv.redraw(), { "pr-v": (x) => EV.pct(x), "pr-t": (x) => EV.pct(x) });
+})();
+
+/* ---------------- 2. 예산 곡선 ---------------- */
+(function () {
+  const TA = 20000, TB = 150000, PRICE = 5 / 1e6;
+  const sr = (cap, tau, B) => cap * (1 - Math.exp(-B / tau));
+  /* 사용 토큰: 성공한 시도는 일찍 끝나므로 예산보다 적게 쓴다 */
+  const OVER = 8000; // 시도마다 드는 고정 토큰(시스템 프롬프트, 환경 설명)
+  const used = (cap, tau, B) => OVER + B * (1 - 0.5 * sr(cap, tau, B));
+  const Bof = (v) => Math.round(Math.pow(10, v));
+  function cross(ca, cb) { for (let v = 3.7; v <= 6; v += 0.002) { const B = Math.pow(10, v); if (sr(cb, TB, B) > sr(ca, TA, B)) return B; } return NaN; }
+  EV.budgetCross = cross;
+  const cv = EV.canvas("bg-cv", { aspect: 0.8, draw });
+  function draw(c, w, h) {
+    const B = Bof(EV.val("bg-b")), ca = EV.val("bg-a"), cb = EV.val("bg-c");
+    const box = { l: 48, t: 14, r: w - 14, b: h * 0.55 };
+    const A = EV.axes(c, { box, x: [5000, 1000000], y: [0, 1], logx: true, xt: [5000, 20000, 100000, 1000000], xf: (x) => EV.si(x), yt: [0, 0.25, 0.5, 0.75, 1], yf: (y) => Math.round(y * 100) + "%", yl: "성공률" });
+    const L = (cap, tau) => { const p = []; for (let v = 3.7; v <= 6.001; v += 0.02) { const x = Math.pow(10, v); p.push([A.X(x), A.Y(sr(cap, tau, x))]); } return p; };
+    EV.line(c, L(ca, TA), EV.col("accent"), 2.6); EV.line(c, L(cb, TB), EV.col("accent-2"), 2.6);
+    const X = cross(ca, cb);
+    if (isFinite(X)) { c.fillStyle = EV.col("text"); c.beginPath(); c.arc(A.X(X), A.Y(sr(ca, TA, X)), 4, 0, 7); c.fill(); EV.text(c, "교차 " + EV.si(X), A.X(X) + 6, A.Y(sr(ca, TA, X)) + 12, { size: 10.5, weight: 700 }); }
+    c.save(); c.strokeStyle = EV.col("text-dim"); c.setLineDash([3, 4]); c.beginPath(); c.moveTo(A.X(B), box.t); c.lineTo(A.X(B), h - 34); c.stroke(); c.restore();
+    // 아래: 성공 1건당 비용
+    const b2 = { l: 48, t: h * 0.55 + 30, r: w - 14, b: h - 34 };
+    const cps = (cap, tau, x) => (used(cap, tau, x) * PRICE) / Math.max(1e-4, sr(cap, tau, x));
+    const A2 = EV.axes(c, { box: b2, x: [5000, 1000000], y: [0.01, 10], logx: true, logy: true, xt: [5000, 20000, 100000, 1000000], xf: (x) => EV.si(x), yt: [0.01, 0.1, 1, 10], yf: (y) => "$" + y, xl: "과제당 토큰 예산 (로그)", yl: "성공당 비용" });
+    const L2 = (cap, tau) => { const p = []; for (let v = 3.7; v <= 6.001; v += 0.02) { const x = Math.pow(10, v); p.push([A2.X(x), A2.Y(EV.clamp(cps(cap, tau, x), 0.01, 10))]); } return p; };
+    EV.line(c, L2(ca, TA), EV.col("accent"), 2.2); EV.line(c, L2(cb, TB), EV.col("accent-2"), 2.2);
+    const a1 = sr(ca, TA, B), b1 = sr(cb, TB, B);
+    EV.set("bg-o1", EV.pct(a1, 0), a1 > b1 ? "good" : "");
+    EV.set("bg-o2", EV.pct(b1, 0), b1 > a1 ? "good" : "");
+    EV.set("bg-o3", isFinite(X) ? EV.si(X) + " 토큰" : "교차 없음");
+    EV.set("bg-o4", `$${cps(ca, TA, B).toFixed(2)} / $${cps(cb, TB, B).toFixed(2)}`);
+  }
+  EV.wire(["bg-b", "bg-a", "bg-c"], () => cv.redraw(), { "bg-b": (v) => EV.si(Bof(v)), "bg-a": (v) => EV.pct(v), "bg-c": (v) => EV.pct(v) });
+})();
+
+/* ---------------- 3. 시간 지평 ---------------- */
+(function () {
+  const NT = 170, Y0 = 2025.2, H0 = 60; // 기준: 2025년 초 50% 지평 60분 (설명용)
+  let seed = 2;
+  const r0 = EV.rng(8);
+  const times = Array.from({ length: NT }, () => Math.pow(2, -1 + r0() * 12)); // 0.5분 ~ 약 34시간
+  function trueH(y, dbl) { return H0 * Math.pow(2, ((y - Y0) * 12) / dbl); }
+  function fit(xs0, ys) {
+    // 로지스틱 회귀: 가운데로 옮긴 x에서 뉴턴법 + 단계 반감(발산 방지)
+    const mx = EV.mean(xs0), xs = xs0.map((x) => x - mx);
+    const ll = (a, b) => xs.reduce((s, x, i) => { const p = EV.clamp(EV.sigmoid(a + b * x), 1e-9, 1 - 1e-9); return s + (ys[i] ? Math.log(p) : Math.log(1 - p)); }, 0) - 1e-3 * (a * a + b * b);
+    let a = 0, b = 0;
+    for (let it = 0; it < 60; it++) {
+      let g0 = -2e-3 * a, g1 = -2e-3 * b, h00 = 2e-3, h01 = 0, h11 = 2e-3;
+      xs.forEach((x, i) => { const p = EV.sigmoid(a + b * x), wv = p * (1 - p), e = ys[i] - p; g0 += e; g1 += e * x; h00 += wv; h01 += wv * x; h11 += wv * x * x; });
+      const det = h00 * h11 - h01 * h01; if (Math.abs(det) < 1e-12) break;
+      const da = (h11 * g0 - h01 * g1) / det, db = (-h01 * g0 + h00 * g1) / det;
+      let t = 1; const l0 = ll(a, b);
+      while (t > 1e-4 && ll(a + t * da, b + t * db) < l0) t /= 2;
+      a += t * da; b += t * db;
+      if (Math.abs(t * da) + Math.abs(t * db) < 1e-7) break;
+    }
+    return { a: a - b * mx, b };
+  }
+  function run() {
+    const y = EV.val("hz-y"), dbl = EV.val("hz-d"), beta = EV.val("hz-b"), r = EV.rng(seed * 13);
+    const H = trueH(y, dbl);
+    const xs = times.map((t) => Math.log2(t)), ys = times.map((t) => (r() < EV.sigmoid(beta * (Math.log2(H) - Math.log2(t))) ? 1 : 0));
+    const F = fit(xs, ys);
+    const h50 = F.b < 0 ? Math.pow(2, -F.a / F.b) : NaN;
+    const h80 = F.b < 0 ? Math.pow(2, (Math.log(4) - F.a) / F.b) : NaN;
+    const reach = (mins) => y + (Math.log2(mins / H) * dbl) / 12;
+    return { xs, ys, F, h50, h80, H, reach };
+  }
+  EV.horizonRun = run;
+  const fmtT = (m) => (!isFinite(m) ? "—" : m < 1 ? Math.round(m * 60) + "초" : m < 60 ? m.toFixed(m < 10 ? 1 : 0) + "분" : m < 60 * 48 ? (m / 60).toFixed(1) + "시간" : (m / 60 / 24).toFixed(1) + "일");
+  const fmtY = (y) => { const yy = Math.floor(y), mm = Math.round((y - yy) * 12); return mm >= 12 ? `${yy + 1}년 1월` : `${yy}년 ${mm + 1}월`; };
+  const cv = EV.canvas("hz-cv", { aspect: 0.72, draw });
+  function draw(c, w, h) {
+    const R = run();
+    const box = { l: 48, t: 14, r: w - 14, b: h - 42 };
+    const A = EV.axes(c, { box, x: [0.5, 2048], y: [-0.15, 1.15], logx: true, xt: [1, 4, 15, 60, 240, 960], xf: (m) => fmtT(m), yt: [0, 0.5, 1], yf: (v) => Math.round(v * 100) + "%", xl: "숙련된 사람이 걸리는 시간 (로그)", yl: "성공 확률" });
+    const jr = EV.rng(4);
+    R.xs.forEach((x, i) => { const t = Math.pow(2, x), y = R.ys[i] ? 1.05 - jr() * 0.08 : -0.05 + jr() * 0.08; c.fillStyle = EV.alpha(EV.col(R.ys[i] ? "env" : "guard"), 0.65); c.beginPath(); c.arc(A.X(t), A.Y(y), 3, 0, 7); c.fill(); });
+    const pts = []; for (let lx = -1; lx <= 11.001; lx += 0.1) pts.push([A.X(Math.pow(2, lx)), A.Y(EV.sigmoid(R.F.a + R.F.b * lx))]);
+    EV.line(c, pts, EV.col("ctx"), 2.8);
+    if (isFinite(R.h50) && R.h50 < 2048) { c.save(); c.strokeStyle = EV.col("ctx"); c.setLineDash([4, 4]); c.beginPath(); c.moveTo(A.X(R.h50), box.t); c.lineTo(A.X(R.h50), box.b); c.stroke(); c.restore(); EV.text(c, "50% · " + fmtT(R.h50), A.X(R.h50) + 5, A.Y(0.56), { size: 11, weight: 700, color: EV.col("ctx") }); }
+    if (isFinite(R.h80) && R.h80 > 0.5 && R.h80 < 2048) { c.fillStyle = EV.col("env"); c.beginPath(); c.arc(A.X(R.h80), A.Y(0.8), 4.5, 0, 7); c.fill(); EV.text(c, "80% · " + fmtT(R.h80), A.X(R.h80) + 6, A.Y(0.8) - 10, { size: 10.5, weight: 700, color: EV.col("env") }); }
+    EV.set("hz-o1", fmtT(R.h50));
+    EV.set("hz-o2", fmtT(R.h80));
+    EV.set("hz-o3", fmtY(R.reach(8 * 60)));
+    EV.set("hz-o4", fmtY(R.reach(167 * 60)));
+  }
+  EV.wire(["hz-y", "hz-d", "hz-b"], () => cv.redraw(), { "hz-y": (v) => fmtY(v), "hz-d": (v) => v + "개월", "hz-b": (v) => v.toFixed(2) });
+  EV.el("hz-re").addEventListener("click", () => { seed++; cv.redraw(); });
+})();
+</script>
+</body>
+</html>

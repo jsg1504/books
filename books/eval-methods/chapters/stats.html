@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>통계: 오차 막대와 과제 수 · EvalBook</title>
+<meta name="description" content="표준오차와 신뢰구간, 쌍대 비교, 군집 표준오차, 검정력과 필요한 과제 수를 신뢰구간 애니메이션과 계산기로 익힌다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="stats">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 06</div>
+    <h1>통계: 오차 막대와 과제 수</h1>
+    <p class="lead">벤치마크는 실험이고, 과제 묶음은 가능한 모든 과제에서 뽑은 <b>표본</b>이다. 그러니 점수에는 표본 오차가 따른다. 과제 100개로 잰 62%는 “참 실력이 62% 근처 어딘가”라는 뜻이지, 62%라는 뜻이 아니다. 그런데 많은 리더보드가 오차 막대 없이 소수점 첫째 자리까지 순위를 매긴다. 이 장에서는 <b>점수에 오차 막대를 붙이는 법</b>, 두 시스템을 같은 과제에서 짝지어 비교해 오차를 줄이는 법, 그리고 원하는 차이를 찾으려면 과제가 몇 개 필요한지 계산하는 법을 다룬다.</p>
+    <ul class="objectives">
+      <li>성공률의 표준오차와 95% 신뢰구간을 계산하고 해석할 수 있다.</li>
+      <li>쌍대 비교가 왜 독립 비교보다 정밀한지 설명하고, 짝지은 차이의 오차를 계산할 수 있다.</li>
+      <li>원하는 효과 크기와 검정력에서 필요한 과제 수를 구하고, 반복 실행의 효과를 따질 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="se">
+    <h2>점수에 오차 막대 붙이기</h2>
+    <p>과제 <var>n</var>개에서 <var>x</var>개를 성공했다면 점수는 <var>p̂</var> = <var>x</var>/<var>n</var>이다. 과제를 새로 뽑아 다시 재면 이 값은 흔들린다. 그 흔들림의 크기가 <span class="term">표준오차</span><span class="en">standard error, SE</span>다. 중심극한정리에 따라 과제가 수십 개를 넘으면 점수는 대략 정규분포를 따르고, 점수 ± 1.96 SE가 95% <span class="term">신뢰구간</span><span class="en">confidence interval</span>이 된다.</p>
+    <div class="formula"><div class="eq">SE = √<span style="text-decoration:overline"><var>p̂</var>(1 − <var>p̂</var>) / <var>n</var></span> &nbsp;·&nbsp; 95% 구간 = <var>p̂</var> ± 1.96 · SE &nbsp;·&nbsp; <var>n</var> = 100, <var>p̂</var> = 0.5 ⇒ ± 9.8%p</div>
+      <div class="where">과제 수를 네 배로 늘려야 구간 폭이 절반이 된다. 과제가 적거나 점수가 0이나 1에 가까우면 정규 근사가 나빠지므로 <b>윌슨 구간</b>을 쓴다. 과제마다 점수가 0~1 사이 실수(부분점수, 여러 번 실행의 평균)라면 √(<var>s</var>²/<var>n</var>)을 쓴다. <var>s</var>²은 과제 점수의 표본 분산이다.</div></div>
+    <p>“95% 신뢰구간”은 무슨 뜻일까? 같은 방식으로 과제를 뽑아 평가를 100번 반복하면, 그렇게 만든 구간 100개 중 약 95개가 참값을 포함한다는 뜻이다. 아래 애니메이션은 그 100번을 실제로 해 본다.</p>
+    <div class="sim" id="sim-ci">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>신뢰구간의 춤 — 평가를 100번 다시 하면</h3></div>
+      <div class="sim-body">
+        <div class="sim-view"><canvas id="ci-cv"></canvas></div>
+        <div class="sim-controls row">
+          <label class="ctrl" style="flex:1;min-width:150px"><span>과제 수 n <output id="ci-n-out"></output></span><input type="range" id="ci-n" min="10" max="1000" step="10" value="100"></label>
+          <label class="ctrl" style="flex:1;min-width:150px"><span>참 성공률 p <output id="ci-p-out"></output></span><input type="range" id="ci-p" min="0.02" max="0.98" step="0.01" value="0.62"></label>
+          <div class="ctrl"><span>구간 방식</span><div class="seg" id="ci-m"><button data-v="wald" class="on">정규 근사</button><button data-v="wilson">윌슨</button></div></div>
+          <div class="btns"><button class="btn primary" id="ci-play">▶ 재생</button><button class="btn" id="ci-all">100번 한 번에</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">구간 반폭 (평균)</span><span class="v" id="ci-o1">—</span></div>
+        <div class="stat"><span class="k">평가 횟수</span><span class="v" id="ci-o2">0</span></div>
+        <div class="stat"><span class="k">참값을 놓친 구간</span><span class="v" id="ci-o3">0</span></div>
+        <div class="stat"><span class="k">포함률</span><span class="v" id="ci-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 가로줄 하나가 평가 한 번의 신뢰구간이고, 가운데 점이 그때의 점수다. 세로 점선이 참값이다. 참값을 놓친 구간은 빨강이다. ① n = 100, p = 0.62에서 100번을 돌리면 빨간 줄이 다섯 개 안팎이다. ② n을 10, p를 0.05로 바꾸고 정규 근사로 돌리면 놓치는 구간이 크게 늘어 포함률이 95%에 한참 못 미친다. 윌슨으로 바꾸면 회복된다. ③ n을 1,000으로 올리면 구간이 확 좁아진다. 리더보드에서 1~2%p 차이를 가르려면 이 정도 규모가 필요하다.</div>
+    </div>
+  </section>
+
+  <section id="paired">
+    <h2>쌍대 비교: 같은 과제에서 짝지어 보기</h2>
+    <p>두 에이전트 A, B를 비교할 때 각각의 신뢰구간을 그려 겹치는지 보는 것은 너무 보수적이다. 두 에이전트는 <b>같은 과제</b>를 풀었다. 어려운 과제는 둘 다 실패하고 쉬운 과제는 둘 다 성공하는 경향이 있다. 이렇게 함께 움직이는 부분은 차이에 아무 정보도 주지 않는다. 과제마다 차이 <var>d</var><sub>i</sub> = <var>x</var><sub>A,i</sub> − <var>x</var><sub>B,i</sub>를 구해 그 평균과 표준오차를 보면, 과제 난이도의 흔들림이 지워진다.</p>
+    <div class="formula"><div class="eq">SE<sub>독립</sub>(Δ) = √<span style="text-decoration:overline">(σ<sub>A</sub>² + σ<sub>B</sub>²) / <var>n</var></span> &nbsp;·&nbsp; SE<sub>쌍대</sub>(Δ) = √<span style="text-decoration:overline">(σ<sub>A</sub>² + σ<sub>B</sub>² − 2 Cov(<var>x</var><sub>A</sub>, <var>x</var><sub>B</sub>)) / <var>n</var></span></div>
+      <div class="where">두 에이전트의 과제별 결과가 양의 상관을 가질수록(같은 과제를 함께 어려워할수록) 공분산이 커지고 쌍대 표준오차가 작아진다. 성공·실패만 있을 때 차이를 만드는 것은 한쪽만 성공한 과제(불일치 칸)뿐이다. 이를 검정하는 방법이 맥니마 검정이다.</div></div>
+    <div class="sim" id="sim-paired">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>쌍대 vs 독립 — 같은 데이터, 다른 오차 막대</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="pa-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>참 차이 Δ (A − B) <output id="pa-d-out"></output></span><input type="range" id="pa-d" min="0" max="0.15" step="0.005" value="0.055"></label>
+          <label class="ctrl"><span>과제 난이도 퍼짐 (공통 요인) <output id="pa-s-out"></output></span><input type="range" id="pa-s" min="0" max="3" step="0.1" value="3"></label>
+          <label class="ctrl"><span>과제 수 n <output id="pa-n-out"></output></span><input type="range" id="pa-n" min="50" max="2000" step="50" value="500"></label>
+          <div class="btns"><button class="btn" id="pa-re">새 표본 뽑기</button></div>
+          <div class="legend"><span><i style="background:var(--user)"></i>독립 구간</span><span><i style="background:var(--ctx)"></i>쌍대 구간</span></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">독립 SE</span><span class="v" id="pa-o1">—</span></div>
+        <div class="stat"><span class="k">쌍대 SE</span><span class="v" id="pa-o2">—</span></div>
+        <div class="stat"><span class="k">같은 정밀도에 필요한 과제 수</span><span class="v" id="pa-o3">—</span></div>
+        <div class="stat"><span class="k">이 표본의 판정 (독립 / 쌍대)</span><span class="v" id="pa-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 위의 네 칸은 이번 표본의 과제를 결과별로 나눈 것이다. 둘 다 성공·둘 다 실패한 칸은 차이에 기여하지 않는다. 아래 두 줄은 Δ의 95% 구간이다. 0을 포함하지 않으면 “차이 있음”이다. ① 기본값에서 ‘새 표본 뽑기’를 여러 번 눌러 보자. 참 차이 5.5%p를 찾아내는 비율이 독립 구간은 열에 네 번 가까이, 쌍대 구간은 열에 일곱 번 남짓이다. 같은 데이터인데 분석만 바꿔 검정력이 크게 오른다. ② 난이도 퍼짐을 0으로 내리면(모든 과제가 비슷한 난이도) 공통 요인이 사라져 두 SE가 같아진다. ③ 퍼짐 3에서는 쌍대 비교가 같은 정밀도를 과제 수의 절반 이하로 얻는다. 과제 하나를 실행하는 비용이 큰 에이전트 평가에서는 공짜로 얻는 정밀도다.</div>
+    </div>
+    <div class="callout"><b class="h">군집 표준오차: 과제가 서로 독립이 아닐 때</b>같은 저장소에서 나온 과제 여러 개, 같은 웹사이트에서 나온 과제 여러 개는 함께 쉽거나 함께 어렵다. 이런 묶음이 있으면 과제가 <var>n</var>개라도 실제 정보는 그보다 적고, 위의 공식은 오차를 <b>과소추정</b>한다. 묶음 크기 <var>m</var>, 묶음 안 상관 ICC일 때 분산은 대략 1 + (<var>m</var> − 1)·ICC배로 커진다(설계 효과). 과제 10개짜리 묶음에서 ICC = 0.3이면 분산이 3.7배, 표준오차가 약 1.9배다. 이때는 묶음 단위로 계산하는 <span class="term">군집 표준오차</span><span class="en">clustered standard error</span>를 보고해야 한다. Anthropic의 연구 노트 「Adding Error Bars to Evals」(2024)는 표준오차 보고, 군집 보정, 쌍대 비교, 검정력 분석을 평가 보고의 기본으로 권한다.</div>
+  </section>
+
+  <section id="power">
+    <h2>검정력: 과제가 몇 개 필요한가</h2>
+    <p>평가를 시작하기 전에 물어야 할 질문이 있다. <b>“내가 찾고 싶은 차이는 얼마이고, 그 차이를 찾으려면 과제가 몇 개 필요한가?”</b> 실제로 차이가 있을 때 그것을 통계적으로 찾아낼 확률을 <span class="term">검정력</span><span class="en">power</span>이라 한다. 관례는 유의수준 5%, 검정력 80%다.</p>
+    <div class="formula"><div class="eq"><var>n</var> = <span class="frac"><span>(<var>z</var><sub>1−α/2</sub> + <var>z</var><sub>1−β</sub>)² · σ<sub>Δ</sub>²</span><span>Δ²</span></span> &nbsp;·&nbsp; σ<sub>Δ</sub>² = 2<var>p</var>(1 − <var>p</var>) · [(1 − <var>w</var>)(1 − ρ) + <var>w</var>/<var>K</var>]</div>
+      <div class="where"><var>z</var><sub>0.975</sub> = 1.96, <var>z</var><sub>0.8</sub> = 0.84. <var>p</var>: 기준 점수, Δ: 찾고 싶은 차이, ρ: 두 시스템 결과의 과제 간 상관(쌍대 비교의 이득, 독립 비교면 0), <var>w</var>: 과제 점수의 분산 중 “같은 과제를 다시 돌리면 바뀌는” 몫, <var>K</var>: 과제당 반복 실행 수. 반복 실행은 <var>w</var> 부분만 줄인다. 독립 비교, <var>K</var> = 1, <var>p</var> = 0.5, Δ = 0.05면 <var>n</var> ≈ 1,570이다.</div></div>
+    <div class="sim" id="sim-power">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>과제 수 계산기 — 찾고 싶은 차이에서 거꾸로</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="pw-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>기준 점수 p <output id="pw-p-out"></output></span><input type="range" id="pw-p" min="0.05" max="0.95" step="0.01" value="0.5"></label>
+          <label class="ctrl"><span>찾고 싶은 차이 Δ <output id="pw-d-out"></output></span><input type="range" id="pw-d" min="0.01" max="0.2" step="0.005" value="0.05"></label>
+          <label class="ctrl"><span>쌍대 상관 ρ <output id="pw-r-out"></output></span><input type="range" id="pw-r" min="0" max="0.9" step="0.05" value="0.5"></label>
+          <label class="ctrl"><span>실행 간 흔들림의 몫 w <output id="pw-w-out"></output></span><input type="range" id="pw-w" min="0" max="1" step="0.05" value="0.3"></label>
+          <label class="ctrl"><span>과제당 반복 K <output id="pw-k-out"></output></span><input type="range" id="pw-k" min="1" max="10" step="1" value="3"></label>
+          <label class="ctrl"><span>검정력 <output id="pw-b-out"></output></span><input type="range" id="pw-b" min="0.5" max="0.95" step="0.05" value="0.8"></label>
+          <div class="legend"><span><i style="background:var(--user)"></i>독립, K=1</span><span><i style="background:var(--ctx)"></i>쌍대, K=1</span><span><i style="background:var(--env)"></i>쌍대, K회 반복</span></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">독립 비교 · 1회</span><span class="v" id="pw-o1">—</span></div>
+        <div class="stat"><span class="k">쌍대 비교 · 1회</span><span class="v" id="pw-o2">—</span></div>
+        <div class="stat"><span class="k">쌍대 · K회 반복 (실행 수)</span><span class="v" id="pw-o3">—</span></div>
+        <div class="stat"><span class="k">과제 500개로 찾을 수 있는 최소 차이</span><span class="v" id="pw-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① ρ = 0, w = 0, K = 1, p = 0.5, Δ = 0.05로 두면 독립 비교 1,570개 남짓이 나온다. ② Δ를 0.02로 줄이면 필요한 과제가 6.25배로 늘어 1만 개에 가까워진다. 차이를 절반으로 줄이면 과제는 네 배가 든다. ③ ρ를 0.5로 올리면 쌍대 비교만으로 필요한 과제가 크게 준다. ④ w가 클 때(에이전트가 같은 과제에서 자주 결과가 뒤집힐 때) K를 늘리면 과제 수가 줄지만, 실행 수(과제 × K)는 늘 수 있다. 과제를 새로 만드는 비용과 실행 비용 중 무엇이 비싼지에 따라 고른다. ⑤ 오른쪽 아래 값은 과제 500개짜리 벤치마크(SWE-bench Verified 규모)가 현재 설정에서 80% 검정력으로 구별할 수 있는 최소 차이다.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>점수는 표본 추정치다. 표준오차 √(p(1−p)/n)과 95% 구간을 함께 보고한다. 과제 100개면 ± 10%p 가까이 된다.</li>
+      <li>두 시스템은 같은 과제에서 짝지어 비교한다. 공통 난이도를 지워 오차가 크게 준다.</li>
+      <li>과제가 묶음으로 뽑혔으면 군집 표준오차로 오차를 키워 잡는다.</li>
+      <li>평가 전에 찾고 싶은 차이를 정하고 필요한 과제 수를 계산한다. 차이를 절반으로 줄이면 과제는 네 배가 든다. 반복 실행은 실행 간 흔들림만 줄인다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 과제 400개에서 점수 50%. 95% 신뢰구간의 반폭은 대략?</p><div class="opts">
+        <button class="opt">± 2.5%p</button>
+        <button class="opt" data-correct>± 4.9%p</button>
+        <button class="opt">± 9.8%p</button>
+      </div><div class="quiz-exp">1.96 × √(0.25/400) = 1.96 × 0.025 ≈ 0.049.</div></div>
+      <div class="quiz-q"><p>2. A와 B의 95% 구간이 조금 겹친다. 옳은 결론은?</p><div class="opts">
+        <button class="opt">차이가 없다고 확정한다</button>
+        <button class="opt" data-correct>같은 과제에서 짝지은 차이의 구간을 따로 계산해 봐야 한다</button>
+        <button class="opt">A가 확실히 낫다</button>
+      </div><div class="quiz-exp">구간 겹침은 보수적인 기준이다. 쌍대 차이의 구간은 0을 비켜 갈 수 있다.</div></div>
+      <div class="quiz-q"><p>3. 3%p 차이를 찾으려 계산했더니 과제 2,000개가 필요하다. 1.5%p 차이를 찾으려면?</p><div class="opts">
+        <button class="opt">4,000개</button>
+        <button class="opt" data-correct>약 8,000개</button>
+        <button class="opt">2,000개면 충분</button>
+      </div><div class="quiz-exp">필요한 과제 수는 1/Δ²에 비례한다. Δ가 절반이면 네 배.</div></div>
+      <div class="quiz-q"><p>4. 같은 저장소에서 나온 과제가 10개씩 묶여 있다. 단순 표준오차의 문제는?</p><div class="opts">
+        <button class="opt">오차를 과대추정한다</button>
+        <button class="opt" data-correct>과제들이 독립이 아니라 오차를 과소추정한다</button>
+        <button class="opt">문제없다</button>
+      </div><div class="quiz-exp">묶음 안 상관이 있으면 실제 정보량이 과제 수보다 적다. 군집 표준오차를 쓴다.</div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 신뢰구간의 춤 ---------------- */
+(function () {
+  const MAX = 100;
+  let ivs = [], acc = 0, r = EV.rng(77);
+  const meth = EV.seg("ci-m", () => { ivs = []; cv.redraw(); });
+  function one() {
+    const n = EV.val("ci-n"), p = EV.val("ci-p"), x = EV.binomDraw(r, n, p), ph = x / n;
+    let lo, hi;
+    if (meth() === "wald") { const h = 1.96 * EV.se(ph, n); lo = ph - h; hi = ph + h; } else [lo, hi] = EV.wilson(x, n);
+    ivs.push({ ph, lo, hi, miss: p < lo || p > hi });
+  }
+  EV.ciCoverage = (n, p, m, T = 4000) => { EV.el("ci-n").value = n; EV.el("ci-p").value = p; EV.$$("#ci-m button").find((b) => b.dataset.v === m).click(); ivs = []; const rr = EV.rng(5); let miss = 0, hw = 0; for (let t = 0; t < T; t++) { const x = EV.binomDraw(rr, n, p), ph = x / n; let lo, hi; if (m === "wald") { const h = 1.96 * EV.se(ph, n); lo = ph - h; hi = ph + h; } else [lo, hi] = EV.wilson(x, n); if (p < lo || p > hi) miss++; hw += (hi - lo) / 2; } return { cover: 1 - miss / T, hw: hw / T }; };
+  const cv = EV.canvas("ci-cv", { aspect: 0.6, draw });
+  function draw(c, w, h) {
+    const p = EV.val("ci-p");
+    const box = { l: 30, t: 10, r: w - 14, b: h - 34 };
+    const A = EV.axes(c, { box, x: [0, 1], y: [0, MAX], xt: [0, 0.25, 0.5, 0.75, 1], xf: (v) => Math.round(v * 100) + "%", xl: "점수와 95% 신뢰구간" });
+    const rowH = (box.b - box.t) / MAX;
+    ivs.forEach((iv, i) => {
+      const y = box.t + (i + 0.5) * rowH, col = iv.miss ? EV.col("guard") : EV.alpha(EV.col("ctx"), 0.75);
+      c.strokeStyle = col; c.lineWidth = Math.max(1, rowH * 0.55); c.beginPath(); c.moveTo(A.X(Math.max(0, iv.lo)), y); c.lineTo(A.X(Math.min(1, iv.hi)), y); c.stroke();
+      c.fillStyle = iv.miss ? EV.col("guard") : EV.col("accent"); c.fillRect(A.X(iv.ph) - 1.5, y - rowH * 0.4, 3, rowH * 0.8);
+    });
+    c.lineWidth = 1;
+    c.save(); c.strokeStyle = EV.col("text"); c.setLineDash([4, 4]); c.beginPath(); c.moveTo(A.X(p), box.t); c.lineTo(A.X(p), box.b); c.stroke(); c.restore();
+    const miss = ivs.filter((v) => v.miss).length;
+    EV.set("ci-o1", ivs.length ? "± " + (EV.mean(ivs.map((v) => (v.hi - v.lo) / 2)) * 100).toFixed(1) + "%p" : "—");
+    EV.set("ci-o2", `${ivs.length} / ${MAX}`);
+    EV.set("ci-o3", String(miss), miss > 0.08 * Math.max(1, ivs.length) && ivs.length >= 30 ? "bad" : "");
+    EV.set("ci-o4", ivs.length ? EV.pct(1 - miss / ivs.length, 0) : "—", ivs.length >= 50 ? (1 - miss / ivs.length >= 0.92 ? "good" : "bad") : "");
+  }
+  EV.wire(["ci-n", "ci-p"], () => { ivs = []; for (let i = 0; i < 30; i++) one(); cv.redraw(); }, { "ci-p": (v) => v.toFixed(2) });
+  EV.el("ci-all").addEventListener("click", () => { ivs = []; for (let i = 0; i < MAX; i++) one(); cv.redraw(); });
+  EV.player("ci-play", EV.el("sim-ci"), (dt) => { if (ivs.length >= MAX) ivs = []; acc += dt * 12; while (acc >= 1 && ivs.length < MAX) { one(); acc -= 1; } cv.redraw(); if (ivs.length >= MAX) return false; });
+})();
+
+/* ---------------- 2. 쌍대 vs 독립 ---------------- */
+(function () {
+  const Q = 300;
+  const zq = Array.from({ length: Q }, (_, k) => EV.ninv((k + 0.5) / Q));
+  let seed = 1, sample = null;
+  /* θ를 정해 평균 점수가 약 0.55 + Δ/2, 0.55 − Δ/2가 되게 한다 */
+  function thetaFor(target, s) { let lo = -8, hi = 8; for (let it = 0; it < 50; it++) { const m = (lo + hi) / 2; const v = EV.mean(zq.map((z) => EV.sigmoid(m - s * z))); if (v < target) lo = m; else hi = m; } return (lo + hi) / 2; }
+  function model() {
+    const d = EV.val("pa-d"), s = EV.val("pa-s"), n = EV.val("pa-n");
+    const tA = thetaFor(0.55 + d / 2, s), tB = thetaFor(0.55 - d / 2, s);
+    let ea = 0, eb = 0, eab = 0;
+    zq.forEach((z) => { const a = EV.sigmoid(tA - s * z), b = EV.sigmoid(tB - s * z); ea += a; eb += b; eab += a * b; });
+    ea /= Q; eb /= Q; eab /= Q;
+    const vInd = ea * (1 - ea) + eb * (1 - eb);
+    const vD = ea + eb - 2 * eab - (ea - eb) ** 2;
+    return { d, s, n, tA, tB, seInd: Math.sqrt(vInd / n), sePair: Math.sqrt(vD / n), ratio: vD / vInd };
+  }
+  EV.pairModel = model;
+  function draw1() {
+    const M = model(), r = EV.rng(seed * 101 + 7);
+    let both = 0, aOnly = 0, bOnly = 0, none = 0, xa = 0, xb = 0;
+    for (let i = 0; i < M.n; i++) { const z = EV.normal(r); const a = r() < EV.sigmoid(M.tA - M.s * z), b = r() < EV.sigmoid(M.tB - M.s * z); if (a && b) both++; else if (a) aOnly++; else if (b) bOnly++; else none++; if (a) xa++; if (b) xb++; }
+    const pa = xa / M.n, pb = xb / M.n, dh = pa - pb;
+    const seI = Math.sqrt((pa * (1 - pa) + pb * (1 - pb)) / M.n);
+    const seP = Math.sqrt(((aOnly + bOnly) / M.n - dh * dh) / M.n);
+    sample = { both, aOnly, bOnly, none, dh, seI, seP, n: M.n };
+  }
+  const cv = EV.canvas("pa-cv", { aspect: 0.7, draw });
+  function draw(c, w, h) {
+    const M = model(), S = sample;
+    const cw = Math.min(150, (w - 60) / 2), chh = Math.min(70, h * 0.2), x0 = w / 2 - cw, y0 = 34;
+    EV.text(c, "B 성공", x0 + cw / 2, 14, { size: 11, align: "center", color: EV.col("accent-2"), weight: 700 }); EV.text(c, "B 실패", x0 + cw * 1.5, 14, { size: 11, align: "center", color: EV.col("accent-2"), weight: 700 });
+    EV.text(c, "A 성공", x0 - 8, y0 + chh / 2, { size: 11, align: "right", color: EV.col("accent"), weight: 700 }); EV.text(c, "A 실패", x0 - 8, y0 + chh * 1.5 + 4, { size: 11, align: "right", color: EV.col("accent"), weight: 700 });
+    const cells = [[S.both, 0, 0, false], [S.aOnly, 1, 0, true], [S.bOnly, 0, 1, true], [S.none, 1, 1, false]];
+    cells.forEach(([v, cx, cy, disc]) => {
+      const x = x0 + cx * cw, y = y0 + cy * (chh + 4);
+      c.fillStyle = disc ? EV.alpha(EV.col("ctx"), 0.22) : EV.col("surface"); EV.rrect(c, x + 2, y, cw - 4, chh, 8); c.fill();
+      if (disc) { c.strokeStyle = EV.col("ctx"); c.lineWidth = 1.6; c.stroke(); c.lineWidth = 1; }
+      EV.text(c, String(v), x + cw / 2, y + chh / 2 - 6, { size: 18, weight: 800, align: "center", mono: true });
+      EV.text(c, disc ? "차이를 만드는 칸" : "차이에 기여 없음", x + cw / 2, y + chh / 2 + 14, { size: 10, align: "center", color: disc ? EV.col("ctx") : EV.col("text-faint") });
+    });
+    const box = { l: 70, t: y0 + chh * 2 + 44, r: w - 16, b: h - 30 };
+    const lim = Math.max(0.12, Math.abs(S.dh) + 2.4 * S.seI);
+    const A = EV.axes(c, { box, x: [-lim, lim], y: [0, 2], xt: [-lim, -lim / 2, 0, lim / 2, lim].map((v) => +v.toFixed(3)), xf: (v) => (v * 100).toFixed(0) + "%p", xl: "A − B 차이의 95% 구간" });
+    c.save(); c.strokeStyle = EV.col("guard"); c.setLineDash([3, 3]); c.beginPath(); c.moveTo(A.X(0), box.t); c.lineTo(A.X(0), box.b); c.stroke(); c.restore();
+    c.save(); c.strokeStyle = EV.col("text-faint"); c.setLineDash([1, 4]); c.beginPath(); c.moveTo(A.X(M.d), box.t); c.lineTo(A.X(M.d), box.b); c.stroke(); c.restore();
+    [["독립", S.seI, "user", 1.45], ["쌍대", S.seP, "ctx", 0.55]].forEach(([lb, se, col, yy]) => {
+      const y = A.Y(yy), lo = S.dh - 1.96 * se, hi = S.dh + 1.96 * se;
+      EV.text(c, lb, box.l - 8, y, { size: 12, align: "right", weight: 700, color: EV.col(col) });
+      c.strokeStyle = EV.col(col); c.lineWidth = 4; c.beginPath(); c.moveTo(A.X(lo), y); c.lineTo(A.X(hi), y); c.stroke(); c.lineWidth = 1;
+      c.fillStyle = EV.col("accent"); c.beginPath(); c.arc(A.X(S.dh), y, 5, 0, 7); c.fill();
+    });
+    EV.set("pa-o1", (M.seInd * 100).toFixed(2) + "%p");
+    EV.set("pa-o2", (M.sePair * 100).toFixed(2) + "%p", M.ratio < 0.7 ? "good" : "");
+    EV.set("pa-o3", `독립 ${M.n} → 쌍대 ${Math.round(M.n * M.ratio)}`, M.ratio < 0.7 ? "good" : "");
+    const sigI = Math.abs(S.dh) > 1.96 * S.seI, sigP = Math.abs(S.dh) > 1.96 * S.seP;
+    EV.set("pa-o4", `${sigI ? "차이" : "불명"} / ${sigP ? "차이" : "불명"}`, sigP && !sigI ? "good" : "");
+  }
+  EV.wire(["pa-d", "pa-s", "pa-n"], () => { draw1(); cv.redraw(); }, { "pa-d": (v) => (v * 100).toFixed(1) + "%p", "pa-s": (v) => v.toFixed(1) });
+  EV.el("pa-re").addEventListener("click", () => { seed++; draw1(); cv.redraw(); });
+  EV.pairSigRate = (T = 300) => { let si = 0, sp = 0; const s0 = seed; for (let t = 0; t < T; t++) { seed = 1000 + t; draw1(); if (Math.abs(sample.dh) > 1.96 * sample.seI) si++; if (Math.abs(sample.dh) > 1.96 * sample.seP) sp++; } seed = s0; draw1(); cv.redraw(); return { indep: si / T, paired: sp / T }; };
+})();
+
+/* ---------------- 3. 과제 수 계산기 ---------------- */
+(function () {
+  function need(p, d, rho, w, K, pw) {
+    const z = 1.96 + EV.ninv(pw);
+    const v = 2 * p * (1 - p) * ((1 - w) * (1 - rho) + w / K);
+    return Math.ceil((z * z * v) / (d * d));
+  }
+  function mde(p, rho, w, K, pw, N) { const z = 1.96 + EV.ninv(pw); return z * Math.sqrt((2 * p * (1 - p) * ((1 - w) * (1 - rho) + w / K)) / N); }
+  EV.need = need;
+  const cv = EV.canvas("pw-cv", { aspect: 0.78, draw });
+  function draw(c, w, h) {
+    const p = EV.val("pw-p"), d = EV.val("pw-d"), rho = EV.val("pw-r"), ww = EV.val("pw-w"), K = EV.val("pw-k"), pw = EV.val("pw-b");
+    const box = { l: 56, t: 14, r: w - 14, b: h - 42 };
+    const A = EV.axes(c, { box, x: [0.01, 0.2], y: [10, 100000], logy: true, xt: [0.01, 0.05, 0.1, 0.15, 0.2], xf: (v) => Math.round(v * 100) + "%p", yt: [10, 100, 1000, 10000, 100000], yf: (v) => EV.si(v), xl: "찾고 싶은 차이 Δ", yl: "필요한 과제 수 (로그)" });
+    const cfgs = [[0, 1, "user"], [rho, 1, "ctx"], [rho, K, "env"]];
+    cfgs.forEach(([r, k, col], j) => {
+      const pts = [];
+      for (let dd = 0.01; dd <= 0.2001; dd += 0.0025) { const n = EV.clamp(need(p, dd, r, j === 0 ? ww : ww, k, pw), 10, 100000); pts.push([A.X(dd), A.Y(n)]); }
+      EV.line(c, pts, EV.col(col), j === 2 ? 2.8 : 2.4, j === 0 ? [5, 4] : null);
+      const n0 = EV.clamp(need(p, d, r, ww, k, pw), 10, 100000);
+      c.fillStyle = EV.col(col); c.beginPath(); c.arc(A.X(d), A.Y(n0), 5, 0, 7); c.fill();
+    });
+    [500, 2294].forEach((N) => { c.save(); c.strokeStyle = EV.col("text-faint"); c.setLineDash([2, 4]); c.beginPath(); c.moveTo(box.l, A.Y(N)); c.lineTo(box.r, A.Y(N)); c.stroke(); c.restore(); EV.text(c, N === 500 ? "500개" : "2,294개", box.r - 4, A.Y(N) - 8, { size: 10, align: "right", color: EV.col("text-faint") }); });
+    const nI = need(p, d, 0, ww, 1, pw), nP = need(p, d, rho, ww, 1, pw), nK = need(p, d, rho, ww, K, pw);
+    EV.set("pw-o1", nI.toLocaleString("ko-KR") + "개");
+    EV.set("pw-o2", nP.toLocaleString("ko-KR") + "개", nP < nI ? "good" : "");
+    EV.set("pw-o3", `${nK.toLocaleString("ko-KR")}개 (${(nK * K).toLocaleString("ko-KR")}회)`, nK < nP ? "good" : "");
+    EV.set("pw-o4", (mde(p, rho, ww, K, pw, 500) * 100).toFixed(1) + "%p");
+  }
+  EV.wire(["pw-p", "pw-d", "pw-r", "pw-w", "pw-k", "pw-b"], () => cv.redraw(), { "pw-p": (v) => v.toFixed(2), "pw-d": (v) => (v * 100).toFixed(1) + "%p", "pw-r": (v) => v.toFixed(2), "pw-w": (v) => v.toFixed(2), "pw-b": (v) => EV.pct(v) });
+})();
+</script>
+</body>
+</html>

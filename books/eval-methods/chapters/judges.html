@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM 심판, 사람, 아레나 · EvalBook</title>
+<meta name="description" content="LLM 심판의 위치·길이 편향과 순서 바꾸기, 사람과의 일치도를 재는 코헨의 카파, 쌍대 비교로 순위를 매기는 엘로와 브래들리-테리 모형을 실험으로 익힌다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="judges">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 09</div>
+    <h1>LLM 심판, 사람, 아레나</h1>
+    <p class="lead">보고서의 품질, 답장의 어조, 계획의 타당성처럼 정답이 하나가 아닌 결과물은 테스트로 채점할 수 없다. 사람이 읽으면 가장 좋지만 비싸고 느리다. 그래서 다른 언어 모델에게 채점을 맡기는 <span class="term">LLM 심판</span><span class="en">LLM-as-a-judge</span>이 널리 쓰인다. 심판은 빠르고 싸지만, 고유한 버릇이 있다. 이 장에서는 <b>심판의 편향을 재고 줄이는 법</b>, 심판이 사람과 얼마나 일치하는지 <b>우연을 빼고</b> 재는 법, 그리고 점수 대신 “둘 중 무엇이 낫나”를 모아 순위를 매기는 <b>아레나 방식</b>을 다룬다.</p>
+    <ul class="objectives">
+      <li>위치 편향, 길이 편향, 자기 선호 편향을 설명하고 순서 바꾸기로 줄일 수 있다.</li>
+      <li>코헨의 카파로 심판과 사람의 일치도를 계산하고, 정확도와의 차이를 설명할 수 있다.</li>
+      <li>쌍대 비교 결과에서 엘로와 브래들리-테리 점수를 계산하고 그 한계를 말할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="bias">
+    <h2>심판의 버릇</h2>
+    <p>2023년 MT-Bench와 챗봇 아레나를 소개한 연구(Zheng 외)는 강한 LLM 심판이 사람 평가자들끼리의 일치도에 버금가는 수준으로 사람과 일치한다고 보고하면서, 동시에 세 가지 편향을 정리했다. <b>위치 편향</b>(먼저 혹은 나중에 나온 답을 선호), <b>길이 편향</b>(더 길고 자세한 답을 선호), <b>자기 선호 편향</b>(자기와 같은 모델이 쓴 답을 선호)이다. 위치 편향은 가장 다루기 쉽다. 두 답의 순서를 바꿔 한 번 더 물어보고, 두 판정이 엇갈리면 무승부로 처리한다.</p>
+    <div class="formula"><div class="eq">P(첫째 답 선택) = σ(<var>k</var> · (<var>q</var><sub>1</sub> − <var>q</var><sub>2</sub>) + β<sub>위치</sub> + β<sub>길이</sub> · (ℓ<sub>1</sub> − ℓ<sub>2</sub>))</div>
+      <div class="where"><var>q</var>: 사람이 본 참 품질, ℓ: 답의 길이(표준화), β: 편향의 세기. 순서를 바꿔 물으면 β<sub>위치</sub>의 부호만 뒤집히므로 두 판정을 합치면 위치 편향이 상쇄된다. 길이 편향은 순서를 바꿔도 남는다. 길이를 맞추라고 지시하거나, 길이를 통계적으로 보정해야 한다.</div></div>
+    <div class="sim" id="sim-bias">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>심판 편향 — 답 쌍 400개를 사람 판정과 비교</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="bs-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>위치 편향 β<sub>위치</sub> <output id="bs-p-out"></output></span><input type="range" id="bs-p" min="0" max="2" step="0.05" value="0.8"></label>
+          <label class="ctrl"><span>길이 편향 β<sub>길이</sub> <output id="bs-l-out"></output></span><input type="range" id="bs-l" min="0" max="1.5" step="0.05" value="0.5"></label>
+          <label class="ctrl"><span>심판의 눈 k (품질 민감도) <output id="bs-k-out"></output></span><input type="range" id="bs-k" min="0.5" max="6" step="0.1" value="3"></label>
+          <label class="ctrl"><span>길이와 품질의 상관 <output id="bs-c-out"></output></span><input type="range" id="bs-c" min="-0.5" max="0.8" step="0.05" value="0.2"></label>
+          <div class="legend"><span><i style="background:var(--user)"></i>한 번 판정</span><span><i style="background:var(--ctx)"></i>순서 바꿔 두 번</span><span><i style="background:var(--env)"></i>+ 길이 보정</span></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">한 번 판정: 사람과 일치</span><span class="v" id="bs-o1">—</span></div>
+        <div class="stat"><span class="k">순서를 바꾸면 판정이 뒤집힘</span><span class="v" id="bs-o2">—</span></div>
+        <div class="stat"><span class="k">두 번 판정: 일치 (무승부 제외)</span><span class="v" id="bs-o3">—</span></div>
+        <div class="stat"><span class="k">길이 보정까지</span><span class="v" id="bs-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 위 그림은 품질 차이(가로)별로 심판이 첫째 답을 고른 비율이다. 위치 편향이 있으면 곡선이 위로 떠서 “둘이 비슷할 때” 첫째 답을 고른다. 아래 막대는 세 방식의 사람 일치율이다. ① 기본값에서 순서를 바꾸면 판정이 뒤집히는 쌍이 꽤 많다. 이 비율 자체가 심판의 위치 편향을 재는 간단한 지표다. ② 순서를 바꿔 두 번 물으면 일치율이 오른다. ③ 길이와 품질의 상관을 −0.3으로 두면(장황한 답이 오히려 나쁜 과제) 길이 편향이 판정을 더 자주 틀리게 만들고, 순서를 바꿔도 그 오류는 남는다. 길이 보정의 효과가 커지는 경우다.</div>
+    </div>
+  </section>
+
+  <section id="kappa">
+    <h2>사람과 얼마나 일치하는가: 카파</h2>
+    <p>심판을 믿으려면 사람이 판정해 둔 골든 세트에서 일치도를 재야 한다. 그런데 단순 일치율(정확도)은 속기 쉽다. 사람이 90%를 통과로 판정한 묶음에서 “무조건 통과”라고 말하는 심판은 아무것도 보지 않고도 90% 일치한다. <span class="term">코헨의 카파</span><span class="en">Cohen's kappa</span>는 우연히 일치할 몫을 빼고 남은 일치를 잰다.</p>
+    <div class="formula"><div class="eq">κ = <span class="frac"><span><var>p</var><sub>o</sub> − <var>p</var><sub>e</sub></span><span>1 − <var>p</var><sub>e</sub></span></span> &nbsp;·&nbsp; <var>p</var><sub>e</sub> = <var>π</var><sub>사람</sub> · <var>π</var><sub>심판</sub> + (1 − <var>π</var><sub>사람</sub>)(1 − <var>π</var><sub>심판</sub>)</div>
+      <div class="where"><var>p</var><sub>o</sub>: 실제 일치율, <var>p</var><sub>e</sub>: 두 평가자가 각자의 통과 비율 <var>π</var>로 무작위로 판정했을 때의 기대 일치율. κ = 1은 완전 일치, 0은 우연 수준이다. 흔히 쓰는 해석 기준(랜디스-코흐)은 0.4~0.6 보통, 0.6~0.8 상당, 0.8 이상 거의 완전이다. 사람 평가자끼리의 카파도 함께 재서 상한으로 삼는다.</div></div>
+    <div class="sim" id="sim-kappa">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>카파 계산기 — 정확도 90%가 별것 아닐 때</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="kp-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>사람이 통과로 본 비율 <output id="kp-b-out"></output></span><input type="range" id="kp-b" min="0.05" max="0.95" step="0.01" value="0.85"></label>
+          <label class="ctrl"><span>심판의 민감도 (사람 통과 → 통과) <output id="kp-s-out"></output></span><input type="range" id="kp-s" min="0.5" max="1" step="0.01" value="0.97"></label>
+          <label class="ctrl"><span>심판의 특이도 (사람 실패 → 실패) <output id="kp-t-out"></output></span><input type="range" id="kp-t" min="0" max="1" step="0.01" value="0.4"></label>
+          <label class="ctrl"><span>골든 세트 크기 <output id="kp-n-out"></output></span><input type="range" id="kp-n" min="50" max="1000" step="50" value="200"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">정확도 p<sub>o</sub></span><span class="v" id="kp-o1">—</span></div>
+        <div class="stat"><span class="k">우연 일치 p<sub>e</sub></span><span class="v" id="kp-o2">—</span></div>
+        <div class="stat"><span class="k">카파 κ</span><span class="v" id="kp-o3">—</span></div>
+        <div class="stat"><span class="k">해석</span><span class="v" id="kp-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 기본값은 정확도가 88%를 넘지만 κ는 0.45 안팎의 ‘보통’이다. 심판이 사람이 떨어뜨린 답의 60%를 통과시키는데, 실패 답이 드물어 정확도에 잘 드러나지 않는다. ② 특이도를 0.9로 올리면 정확도는 몇 %p 오르는 데 그치지만 κ는 크게 오른다. ③ 사람 통과 비율을 0.5로 맞추면 정확도와 κ가 비슷한 이야기를 한다. 통과·실패가 한쪽으로 쏠린 평가일수록 카파와 혼동 행렬을 함께 봐야 한다. 이 심판으로 점수를 매기면 4장의 거짓 통과처럼 점수가 부풀려진다.</div>
+    </div>
+  </section>
+
+  <section id="arena">
+    <h2>쌍대 비교와 아레나</h2>
+    <p>절대 점수를 매기기 어려운 일도 “둘 중 무엇이 나은가”는 비교적 쉽게 답한다. 챗봇 아레나는 사용자가 익명의 두 모델에게 같은 질문을 하고 더 나은 답에 투표하게 해, 수많은 쌍대 비교로 순위를 매겼다. 처음에는 체스의 <b>엘로 점수</b>를 썼고, 이후 투표 전체를 한꺼번에 맞추는 <span class="term">브래들리-테리 모형</span><span class="en">Bradley–Terry model</span>으로 옮겼다. 엘로는 경기 순서에 따라 결과가 흔들리지만, 브래들리-테리는 순서와 무관하게 모든 결과를 한 번에 설명하는 강도를 찾는다.</p>
+    <div class="formula"><div class="eq">P(<var>i</var>가 <var>j</var>를 이김) = <span class="frac"><span>1</span><span>1 + 10<sup>(<var>R</var><sub>j</sub> − <var>R</var><sub>i</sub>)/400</sup></span></span> &nbsp;·&nbsp; 엘로 갱신: <var>R</var><sub>i</sub> ← <var>R</var><sub>i</sub> + <var>K</var> · (<var>S</var> − <var>E</var>)</div>
+      <div class="where"><var>S</var>: 실제 결과(이기면 1), <var>E</var>: 위 식의 기대 승률, <var>K</var>: 한 경기의 반영 폭. 브래들리-테리는 같은 꼴의 승률 식에서 모든 경기 결과의 우도를 최대화하는 <var>R</var>을 구한다. 400점 차이는 기대 승률 약 91%에 해당한다.</div></div>
+    <div class="sim" id="sim-arena">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>아레나 — 에이전트 여섯의 쌍대 대결</h3></div>
+      <div class="sim-body">
+        <div class="sim-view"><canvas id="ar-cv"></canvas></div>
+        <div class="sim-controls row">
+          <label class="ctrl" style="flex:1;min-width:150px"><span>엘로 K <output id="ar-k-out"></output></span><input type="range" id="ar-k" min="4" max="64" step="2" value="32"></label>
+          <label class="ctrl" style="flex:1;min-width:150px"><span>투표 잡음 (무작위로 찍는 비율) <output id="ar-z-out"></output></span><input type="range" id="ar-z" min="0" max="0.6" step="0.05" value="0.2"></label>
+          <div class="ctrl"><span>대진 방식</span><div class="seg" id="ar-m"><button data-v="uni" class="on">무작위</button><button data-v="top">상위 위주</button></div></div>
+          <div class="btns"><button class="btn primary" id="ar-play">▶ 재생</button><button class="btn" id="ar-reset">처음으로</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">경기 수</span><span class="v" id="ar-o1">0</span></div>
+        <div class="stat"><span class="k">엘로 순위 일치 (켄달 τ)</span><span class="v" id="ar-o2">—</span></div>
+        <div class="stat"><span class="k">브래들리-테리 순위 일치</span><span class="v" id="ar-o3">—</span></div>
+        <div class="stat"><span class="k">엘로 최근 100경기 흔들림</span><span class="v" id="ar-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 선 하나가 에이전트 하나의 엘로 점수 궤적이다. 오른쪽 끝의 점은 지금까지의 모든 경기로 맞춘 브래들리-테리 점수(엘로와 같은 눈금), 작은 가로 눈금은 참 실력이다. ① K를 64로 올리면 엘로가 빨리 움직이지만 끝까지 크게 출렁인다. 4로 내리면 매끄럽지만 수백 경기가 지나도 참값에 못 닿는다. ② 브래들리-테리는 같은 경기 기록으로 더 안정된 순위를 낸다. ③ 투표 잡음을 0.5로 올리면 점수 간격이 눌려 모두 가운데로 모이고, 순위를 가르는 데 훨씬 많은 경기가 필요하다. ④ ‘상위 위주’ 대진은 비슷한 상대끼리 붙여 상위권 순위를 빨리 가른다. 실제 아레나도 표본 배분을 조절한다.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>LLM 심판은 싸고 빠르지만 위치, 길이, 자기 선호 편향이 있다. 순서를 바꿔 두 번 묻고, 엇갈리면 무승부로 둔다.</li>
+      <li>심판은 사람이 판정한 골든 세트로 보정한다. 정확도 대신 카파와 혼동 행렬을 본다.</li>
+      <li>쌍대 비교는 절대 점수보다 쉽고 안정적이다. 엘로는 순서에 흔들리고, 브래들리-테리는 전체 기록을 한 번에 맞춘다.</li>
+      <li>투표 잡음이 크면 점수 간격이 눌리고, 순위를 가르는 데 경기가 훨씬 많이 든다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 순서를 바꿔 다시 물었더니 판정이 뒤집혔다. 가장 알맞은 처리는?</p><div class="opts">
+        <button class="opt">첫 판정을 쓴다</button>
+        <button class="opt" data-correct>무승부로 처리한다</button>
+        <button class="opt">긴 답의 승리로 처리한다</button>
+      </div><div class="quiz-exp">엇갈린 판정은 품질 차이가 위치 편향보다 작다는 신호다.</div></div>
+      <div class="quiz-q"><p>2. 사람 통과 비율 95%인 데이터에서 심판 정확도 95%. 카파는?</p><div class="opts">
+        <button class="opt">0.95</button>
+        <button class="opt" data-correct>심판이 늘 통과만 말했다면 0일 수 있다</button>
+        <button class="opt">항상 0.9 이상</button>
+      </div><div class="quiz-exp">늘 통과라 말하면 p<sub>o</sub> = p<sub>e</sub> = 0.95, κ = 0이다.</div></div>
+      <div class="quiz-q"><p>3. 엘로 점수 차이 400점은 기대 승률 몇 %에 해당하나?</p><div class="opts">
+        <button class="opt">약 64%</button>
+        <button class="opt">약 76%</button>
+        <button class="opt" data-correct>약 91%</button>
+      </div><div class="quiz-exp">1/(1 + 10<sup>−1</sup>) = 1/1.1 ≈ 0.909.</div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 심판 편향 ---------------- */
+(function () {
+  const NP = 400, r0 = EV.rng(55);
+  const base = Array.from({ length: NP }, () => ({ dq: EV.normal(r0) * 0.6, e: EV.normal(r0), u1: r0(), u2: r0() }));
+  function run() {
+    const bp = EV.val("bs-p"), bl = EV.val("bs-l"), k = EV.val("bs-k"), cc = EV.val("bs-c");
+    let one = 0, flips = 0, two = 0, twoN = 0, adj = 0, adjN = 0;
+    const curve = [];
+    base.forEach((b) => {
+      const dl = cc * b.dq / 0.6 + Math.sqrt(1 - cc * cc) * b.e; // 길이 차(표준화), 품질 차와 상관
+      const truth = b.dq > 0; // 사람: 답1이 낫다
+      const p1 = EV.sigmoid(k * b.dq + bp + bl * dl); // 답1을 먼저 보였을 때 답1 선택
+      const p2 = EV.sigmoid(k * -b.dq + bp + bl * -dl); // 답2를 먼저 보였을 때 답2 선택
+      const v1 = b.u1 < p1, v2 = !(b.u2 < p2); // v2: 두 번째 판정에서 답1이 이겼는가
+      if (v1 === truth) one++;
+      if (v1 !== v2) flips++; else { twoN++; if (v1 === truth) two++; }
+      const pa1 = EV.sigmoid(k * b.dq + bp), pa2 = EV.sigmoid(-k * b.dq + bp); // 길이 영향 제거
+      const a1 = b.u1 < pa1, a2 = !(b.u2 < pa2);
+      if (a1 === a2) { adjN++; if (a1 === truth) adj++; }
+    });
+    for (let x = -1.5; x <= 1.501; x += 0.05) curve.push([x, EV.sigmoid(k * x + bp)]);
+    return { one: one / NP, flip: flips / NP, two: twoN ? two / twoN : NaN, adj: adjN ? adj / adjN : NaN, curve };
+  }
+  EV.biasRun = run;
+  const cv = EV.canvas("bs-cv", { aspect: 0.75, draw });
+  function draw(c, w, h) {
+    const R = run();
+    const box = { l: 44, t: 14, r: w - 14, b: h * 0.52 };
+    const A = EV.axes(c, { box, x: [-1.5, 1.5], y: [0, 1], xt: [-1.5, 0, 1.5], xf: (v) => (v === 0 ? "같음" : v > 0 ? "첫째가 나음" : "둘째가 나음"), yt: [0, 0.5, 1], yf: (v) => Math.round(v * 100) + "%", yl: "첫째 선택" });
+    EV.line(c, [[A.X(-1.5), A.Y(0.5)], [A.X(1.5), A.Y(0.5)]], EV.col("grid"), 1);
+    EV.line(c, R.curve.map(([x, y]) => [A.X(x), A.Y(y)]), EV.col("accent-2"), 2.6);
+    const ideal = []; for (let x = -1.5; x <= 1.501; x += 0.05) ideal.push([A.X(x), A.Y(EV.sigmoid(EV.val("bs-k") * x))]);
+    EV.line(c, ideal, EV.col("text-faint"), 1.6, [4, 4]);
+    EV.text(c, "편향 없는 심판", A.X(0.35), A.Y(0.2), { size: 10.5, color: EV.col("text-faint") });
+    const b2 = { l: 44, t: h * 0.52 + 44, r: w - 14, b: h - 14 };
+    const bars = [["한 번", R.one, "user"], ["순서 바꿔 두 번", R.two, "ctx"], ["+ 길이 보정", R.adj, "env"]];
+    const bh = (b2.b - b2.t) / 3 - 8;
+    bars.forEach(([lb, v, col], i) => {
+      const y = b2.t + i * (bh + 8);
+      EV.text(c, lb, b2.l + 4, y - 6, { size: 11, color: EV.col("text-dim") });
+      EV.hbar(c, b2.l + 110, y - 6 - bh / 4, b2.r - b2.l - 170, Math.min(14, bh / 2), (v - 0.5) / 0.5, EV.col(col), { label: EV.pct(v, 0) });
+    });
+    EV.text(c, "사람과 일치율 (50% = 동전 던지기)", b2.l + 110, b2.t - 22, { size: 10, color: EV.col("text-faint") });
+    EV.set("bs-o1", EV.pct(R.one, 0));
+    EV.set("bs-o2", EV.pct(R.flip, 0), R.flip > 0.2 ? "bad" : R.flip > 0.1 ? "warn" : "good");
+    EV.set("bs-o3", EV.pct(R.two, 0), R.two > R.one ? "good" : "");
+    EV.set("bs-o4", EV.pct(R.adj, 0), R.adj > R.two + 0.01 ? "good" : "");
+  }
+  EV.wire(["bs-p", "bs-l", "bs-k", "bs-c"], () => cv.redraw(), { "bs-p": (v) => v.toFixed(2), "bs-l": (v) => v.toFixed(2), "bs-k": (v) => v.toFixed(1), "bs-c": (v) => v.toFixed(2) });
+})();
+
+/* ---------------- 2. 카파 계산기 ---------------- */
+(function () {
+  function model() {
+    const b = EV.val("kp-b"), s = EV.val("kp-s"), t = EV.val("kp-t"), n = EV.val("kp-n");
+    const TP = b * s, FN = b * (1 - s), TN = (1 - b) * t, FP = (1 - b) * (1 - t);
+    const po = TP + TN, pj = TP + FP, pe = b * pj + (1 - b) * (1 - pj), k = (po - pe) / (1 - pe || 1);
+    const se = Math.sqrt((po * (1 - po)) / (n * (1 - pe) ** 2));
+    return { TP, FN, TN, FP, po, pe, k, se, n };
+  }
+  EV.kappaModel = model;
+  const band = (k) => (k < 0.2 ? "미미" : k < 0.4 ? "약함" : k < 0.6 ? "보통" : k < 0.8 ? "상당" : "거의 완전");
+  const cv = EV.canvas("kp-cv", { aspect: 0.75, draw });
+  function draw(c, w, h) {
+    const M = model();
+    const s = Math.min((w - 120) / 2, (h - 100) / 2), x0 = 100, y0 = 40;
+    EV.text(c, "심판: 통과", x0 + s / 2, y0 - 14, { size: 11.5, align: "center", weight: 700, color: EV.col("ctx") });
+    EV.text(c, "심판: 실패", x0 + s * 1.5, y0 - 14, { size: 11.5, align: "center", weight: 700, color: EV.col("ctx") });
+    EV.text(c, "사람: 통과", x0 - 8, y0 + s / 2, { size: 11.5, align: "right", weight: 700, color: EV.col("accent-2") });
+    EV.text(c, "사람: 실패", x0 - 8, y0 + s * 1.5, { size: 11.5, align: "right", weight: 700, color: EV.col("accent-2") });
+    const cells = [[M.TP, 0, 0, "env", "일치"], [M.FN, 1, 0, "tool", "거짓 실패"], [M.FP, 0, 1, "guard", "거짓 통과"], [M.TN, 1, 1, "env", "일치"]];
+    cells.forEach(([v, cx, cy, col, lb]) => {
+      const x = x0 + cx * s, y = y0 + cy * s;
+      c.fillStyle = EV.col("surface"); c.fillRect(x + 2, y + 2, s - 4, s - 4);
+      const a = Math.sqrt(v), ss = (s - 8) * a;
+      c.fillStyle = EV.alpha(EV.col(col), 0.7); c.fillRect(x + s / 2 - ss / 2, y + s / 2 - ss / 2, ss, ss);
+      EV.text(c, Math.round(v * M.n).toString(), x + s / 2, y + s / 2 - 4, { size: 18, weight: 800, align: "center", mono: true });
+      EV.text(c, lb, x + s / 2, y + s / 2 + 16, { size: 10.5, align: "center", color: EV.col("text-dim") });
+    });
+    const yb = y0 + 2 * s + 30, bw = w - 140;
+    EV.text(c, "κ", 100 - 8, yb, { size: 13, weight: 700, align: "right" });
+    c.fillStyle = EV.col("surface-2"); EV.rrect(c, 100, yb - 6, bw, 12, 6); c.fill();
+    [[0.2], [0.4], [0.6], [0.8]].forEach(([v]) => { c.fillStyle = EV.col("bg-elev"); c.fillRect(100 + v * bw - 1, yb - 6, 2, 12); });
+    const kk = EV.clamp(M.k, 0, 1);
+    c.fillStyle = EV.col(M.k >= 0.6 ? "env" : M.k >= 0.4 ? "tool" : "guard"); EV.rrect(c, 100, yb - 6, Math.max(12, kk * bw), 12, 6); c.fill();
+    c.strokeStyle = EV.col("text"); c.lineWidth = 2; c.beginPath(); c.moveTo(100 + EV.clamp(M.k - 1.96 * M.se, 0, 1) * bw, yb + 12); c.lineTo(100 + EV.clamp(M.k + 1.96 * M.se, 0, 1) * bw, yb + 12); c.stroke(); c.lineWidth = 1;
+    EV.text(c, "정확도 " + EV.pct(M.po, 0), 100 + bw, yb - 18, { size: 11, align: "right", mono: true, color: EV.col("text-dim") });
+    EV.set("kp-o1", EV.pct(M.po, 1));
+    EV.set("kp-o2", EV.pct(M.pe, 1));
+    EV.set("kp-o3", `${M.k.toFixed(2)} ± ${(1.96 * M.se).toFixed(2)}`, M.k >= 0.6 ? "good" : M.k >= 0.4 ? "warn" : "bad");
+    EV.set("kp-o4", band(M.k));
+  }
+  EV.wire(["kp-b", "kp-s", "kp-t", "kp-n"], () => cv.redraw(), { "kp-b": (v) => EV.pct(v), "kp-s": (v) => EV.pct(v), "kp-t": (v) => EV.pct(v) });
+})();
+
+/* ---------------- 3. 아레나 ---------------- */
+(function () {
+  const NA = 6, TRUE = [1250, 1200, 1170, 1100, 1060, 980], NM = ["가", "나", "다", "라", "마", "바"], COLS = ["accent", "accent-2", "env", "state", "tool", "ctx"];
+  const mode = EV.seg("ar-m", () => reset());
+  let elo, hist, wins, games, nG, acc = 0, r = EV.rng(3);
+  const pWin = (a, b) => 1 / (1 + Math.pow(10, (b - a) / 400));
+  function reset() { elo = new Array(NA).fill(1100); hist = [elo.slice()]; wins = Array.from({ length: NA }, () => new Array(NA).fill(0)); games = Array.from({ length: NA }, () => new Array(NA).fill(0)); nG = 0; r = EV.rng(3); if (cv) cv.redraw(); }
+  function pick() {
+    if (mode() === "top" && nG > 60) { const ord = elo.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]); const j = Math.floor(r() * (NA - 1)); return [ord[j][1], ord[j + 1][1]]; }
+    const i = Math.floor(r() * NA); let j = Math.floor(r() * (NA - 1)); if (j >= i) j++; return [i, j];
+  }
+  function battle() {
+    const [i, j] = pick(), z = EV.val("ar-z"), K = EV.val("ar-k");
+    const iWins = r() < z ? r() < 0.5 : r() < pWin(TRUE[i], TRUE[j]);
+    const w = iWins ? i : j, l = iWins ? j : i;
+    wins[w][l]++; games[i][j]++; games[j][i]++;
+    const E = pWin(elo[i], elo[j]), S = iWins ? 1 : 0;
+    elo[i] += K * (S - E); elo[j] -= K * (S - E);
+    nG++; if (nG % 4 === 0) hist.push(elo.slice());
+    if (hist.length > 400) hist = hist.filter((_, k) => k % 2 === 0);
+  }
+  function bt() {
+    let p = new Array(NA).fill(1);
+    for (let it = 0; it < 200; it++) {
+      const np = p.map((pi, i) => { let W = 0, D = 0; for (let j = 0; j < NA; j++) { if (j === i) continue; W += wins[i][j]; if (games[i][j]) D += games[i][j] / (pi + p[j]); } return D ? Math.max(1e-6, (W + 0.5) / D) : pi; });
+      const g = Math.exp(EV.mean(np.map(Math.log))); p = np.map((v) => v / g);
+    }
+    const R = p.map((v) => 400 * Math.log10(v));
+    const m = EV.mean(R);
+    return R.map((v) => v - m + 1100);
+  }
+  const tau = (s) => { let cnc = 0, tot = 0; for (let i = 0; i < NA; i++) for (let j = i + 1; j < NA; j++) { tot++; if ((s[i] - s[j]) * (TRUE[i] - TRUE[j]) > 0) cnc++; else cnc--; } return cnc / tot; };
+  EV.arenaRun = (N, z, K) => { EV.el("ar-z").value = z; EV.el("ar-k").value = K; reset(); for (let t = 0; t < N; t++) battle(); const B = bt(); cv.redraw(); return { elo: tau(elo), bt: tau(B) }; };
+  const cv = EV.canvas("ar-cv", { aspect: 0.56, draw });
+  function draw(c, w, h) {
+    const box = { l: 50, t: 14, r: w - 70, b: h - 34 };
+    const A = EV.axes(c, { box, x: [0, Math.max(1, hist.length - 1)], y: [900, 1350], yt: [900, 1000, 1100, 1200, 1300], xl: "경기 →", yl: "점수" });
+    hist[0] && COLS.forEach((col, i) => EV.line(c, hist.map((hh, k) => [A.X(k), A.Y(EV.clamp(hh[i], 900, 1350))]), EV.alpha(EV.col(col), 0.85), 2));
+    const B = nG > 10 ? bt() : null;
+    COLS.forEach((col, i) => {
+      const y = A.Y(TRUE[i]);
+      c.strokeStyle = EV.col(col); c.lineWidth = 2; c.beginPath(); c.moveTo(box.r + 8, y); c.lineTo(box.r + 18, y); c.stroke(); c.lineWidth = 1;
+      if (B) { c.fillStyle = EV.col(col); c.beginPath(); c.arc(box.r + 32, A.Y(EV.clamp(B[i], 900, 1350)), 4.5, 0, 7); c.fill(); }
+      EV.text(c, NM[i], box.r + 44, A.Y(EV.clamp(B ? B[i] : TRUE[i], 900, 1350)), { size: 10.5, weight: 700, color: EV.col(col) });
+    });
+    EV.text(c, "참 · BT", box.r + 8, box.t, { size: 9.5, color: EV.col("text-faint") });
+    EV.set("ar-o1", String(nG));
+    EV.set("ar-o2", nG > 10 ? tau(elo).toFixed(2) : "—", nG > 10 && tau(elo) > 0.85 ? "good" : "");
+    EV.set("ar-o3", B ? tau(B).toFixed(2) : "—", B && tau(B) > 0.85 ? "good" : "");
+    if (hist.length > 26) { const last = hist.slice(-25); const sw = EV.mean(COLS.map((_, i) => EV.sd(last.map((hh) => hh[i])))); EV.set("ar-o4", "± " + sw.toFixed(0) + "점", sw > 30 ? "warn" : ""); } else EV.set("ar-o4", "—");
+  }
+  EV.wire(["ar-k", "ar-z"], () => {}, { "ar-z": (v) => EV.pct(v) });
+  reset();
+  EV.el("ar-reset").addEventListener("click", reset);
+  EV.player("ar-play", EV.el("sim-arena"), (dt) => { if (nG >= 3000) reset(); acc += dt * 60; while (acc >= 1) { battle(); acc -= 1; } cv.redraw(); if (nG >= 3000) return false; });
+  for (let t = 0; t < 200; t++) battle(); cv.redraw();
+})();
+</script>
+</body>
+</html>

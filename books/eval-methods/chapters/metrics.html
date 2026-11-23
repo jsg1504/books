@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>지표: pass@k, pass^k, 부분점수 · EvalBook</title>
+<meta name="description" content="한 번 성공, k번 중 한 번 성공, k번 모두 성공. pass@k와 pass^k 곡선, pass@k의 불편 추정량, 부분점수와 가중치가 순위를 바꾸는 방식을 실험으로 익힌다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="metrics">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 05</div>
+    <h1>지표: pass@k, pass^k, 부분점수</h1>
+    <p class="lead">같은 실행 기록이라도 무엇을 “성공”으로 세느냐에 따라 숫자가 달라진다. 열 번 중 한 번만 맞혀도 성공인가, 열 번 모두 맞혀야 성공인가? 반쯤 끝낸 일은 0점인가, 0.5점인가? 지표는 <b>평가가 대답하려는 질문</b>을 정한다. 코드 후보를 여러 개 뽑아 사람이 고르는 도구라면 pass@k가, 고객 상담을 매번 맡겨야 하는 에이전트라면 pass^k가 맞는 질문이다. 이 장에서는 지표의 정의와 계산법, 그리고 지표가 순위를 바꾸는 장면을 직접 본다.</p>
+    <ul class="objectives">
+      <li>pass@1, pass@k, pass^k의 정의와 용도를 구분할 수 있다.</li>
+      <li>pass@k를 n번 시도에서 불편하게 추정하는 공식을 쓸 수 있다.</li>
+      <li>부분점수와 가중치, 비용 기준이 순위를 어떻게 바꾸는지 설명할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="defs">
+    <h2>한 번, k번 중 한 번, k번 모두</h2>
+    <p>과제 <var>i</var>에서 에이전트가 한 번 시도해 성공할 확률을 <var>p</var><sub>i</sub>라 하자. 세 지표는 이 확률을 서로 다른 방식으로 묶는다.</p>
+    <div class="formula"><div class="eq">pass@1 = 평균<sub>i</sub> <var>p</var><sub>i</sub> &nbsp;·&nbsp; pass@<var>k</var> = 평균<sub>i</sub> [1 − (1 − <var>p</var><sub>i</sub>)<sup><var>k</var></sup>] &nbsp;·&nbsp; pass^<var>k</var> = 평균<sub>i</sub> <var>p</var><sub>i</sub><sup><var>k</var></sup></div>
+      <div class="where"><b>pass@k</b>는 k번 시도 중 <b>한 번이라도</b> 성공하면 그 과제를 통과로 본다. HumanEval 같은 코드 생성 평가에서 “후보 k개를 뽑아 테스트로 고를 수 있다면”이라는 상황을 잰다. <b>pass^k</b>(“pass 캐럿 k”)는 k번 시도가 <b>모두</b> 성공해야 통과로 본다. τ-bench가 제안한 지표로, 같은 일을 매번 믿고 맡길 수 있는지, 즉 일관성을 잰다. k = 1이면 셋이 같다.</div></div>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 780 250" role="img" aria-label="과제 다섯 개를 네 번씩 시도한 결과 격자와, pass@1, pass@4, pass^4가 각각 어떤 과제를 통과로 세는지 보여 주는 그림">
+        <text x="20" y="28" class="t-b">과제 × 시도 4번</text>
+        <g transform="translate(20,40)" font-family="var(--mono)">
+          <text x="0" y="18" class="t-mono">과제 1</text><text x="0" y="52" class="t-mono">과제 2</text><text x="0" y="86" class="t-mono">과제 3</text><text x="0" y="120" class="t-mono">과제 4</text><text x="0" y="154" class="t-mono">과제 5</text>
+          <g transform="translate(60,0)">
+            <rect x="0" y="4" width="26" height="22" rx="4" class="c-env"/><rect x="32" y="4" width="26" height="22" rx="4" class="c-env"/><rect x="64" y="4" width="26" height="22" rx="4" class="c-env"/><rect x="96" y="4" width="26" height="22" rx="4" class="c-env"/>
+            <rect x="0" y="38" width="26" height="22" rx="4" class="c-env"/><rect x="32" y="38" width="26" height="22" rx="4" class="c-guard"/><rect x="64" y="38" width="26" height="22" rx="4" class="c-env"/><rect x="96" y="38" width="26" height="22" rx="4" class="c-env"/>
+            <rect x="0" y="72" width="26" height="22" rx="4" class="c-guard"/><rect x="32" y="72" width="26" height="22" rx="4" class="c-guard"/><rect x="64" y="72" width="26" height="22" rx="4" class="c-env"/><rect x="96" y="72" width="26" height="22" rx="4" class="c-guard"/>
+            <rect x="0" y="106" width="26" height="22" rx="4" class="c-guard"/><rect x="32" y="106" width="26" height="22" rx="4" class="c-guard"/><rect x="64" y="106" width="26" height="22" rx="4" class="c-guard"/><rect x="96" y="106" width="26" height="22" rx="4" class="c-guard"/>
+            <rect x="0" y="140" width="26" height="22" rx="4" class="c-env"/><rect x="32" y="140" width="26" height="22" rx="4" class="c-env"/><rect x="64" y="140" width="26" height="22" rx="4" class="c-guard"/><rect x="96" y="140" width="26" height="22" rx="4" class="c-env"/>
+          </g>
+        </g>
+        <g transform="translate(240,40)">
+          <rect width="160" height="170" rx="10" class="soft-ctx"/><text x="80" y="22" text-anchor="middle" class="t-b">pass@1 (첫 시도)</text>
+          <text x="80" y="58" text-anchor="middle" class="t-mono">1 ✓ · 2 ✓ · 3 ✗</text><text x="80" y="78" text-anchor="middle" class="t-mono">4 ✗ · 5 ✓</text>
+          <text x="80" y="122" text-anchor="middle" class="t" style="font-size:22px;font-weight:800">3/5</text><text x="80" y="148" text-anchor="middle" class="t-mono" style="font-size:9.5px">평균 성공 확률을 잰다</text>
+        </g>
+        <g transform="translate(420,40)">
+          <rect width="160" height="170" rx="10" class="soft-env"/><text x="80" y="22" text-anchor="middle" class="t-b">pass@4 (한 번이라도)</text>
+          <text x="80" y="58" text-anchor="middle" class="t-mono">1 ✓ · 2 ✓ · 3 ✓</text><text x="80" y="78" text-anchor="middle" class="t-mono">4 ✗ · 5 ✓</text>
+          <text x="80" y="122" text-anchor="middle" class="t" style="font-size:22px;font-weight:800">4/5</text><text x="80" y="148" text-anchor="middle" class="t-mono" style="font-size:9.5px">탐색의 폭, 상한을 잰다</text>
+        </g>
+        <g transform="translate(600,40)">
+          <rect width="160" height="170" rx="10" class="soft-guard"/><text x="80" y="22" text-anchor="middle" class="t-b">pass^4 (모두)</text>
+          <text x="80" y="58" text-anchor="middle" class="t-mono">1 ✓ · 2 ✗ · 3 ✗</text><text x="80" y="78" text-anchor="middle" class="t-mono">4 ✗ · 5 ✗</text>
+          <text x="80" y="122" text-anchor="middle" class="t" style="font-size:22px;font-weight:800">1/5</text><text x="80" y="148" text-anchor="middle" class="t-mono" style="font-size:9.5px">일관성, 신뢰성을 잰다</text>
+        </g>
+        <text x="390" y="238" text-anchor="middle" class="t-dim">같은 20번의 시도 기록에서 세 지표는 60%, 80%, 20%를 낸다</text>
+      </svg>
+      <figcaption><b>그림 5-1.</b> 같은 기록, 세 가지 셈법. 과제 2와 5는 대체로 성공하지만 가끔 실패한다. 과제 3은 대체로 실패하지만 가끔 성공한다. pass@k는 이런 “가끔 성공”을 끌어올리고, pass^k는 “가끔 실패”를 끌어내린다.</figcaption>
+    </figure>
+    <p>pass@1이 같은 두 에이전트도 <b>성공 확률이 과제마다 어떻게 퍼져 있는가</b>에 따라 pass@k와 pass^k가 크게 다르다. 과제를 확실히 풀거나 확실히 못 푸는 에이전트는 k를 늘려도 두 지표가 거의 변하지 않는다. 모든 과제를 반반의 확률로 푸는 에이전트는 pass@k가 빠르게 오르고 pass^k는 빠르게 무너진다.</p>
+    <div class="sim" id="sim-curves">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>pass@k와 pass^k 곡선 — pass@1이 같은 두 에이전트</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="cu-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>두 에이전트의 pass@1 <output id="cu-m-out"></output></span><input type="range" id="cu-m" min="0.1" max="0.9" step="0.01" value="0.6"></label>
+          <label class="ctrl"><span>A의 일관성 (과제별 확률이 0·1에 몰림) <output id="cu-a-out"></output></span><input type="range" id="cu-a" min="0" max="1" step="0.05" value="0.85"></label>
+          <label class="ctrl"><span>B의 일관성 <output id="cu-b-out"></output></span><input type="range" id="cu-b" min="0" max="1" step="0.05" value="0.15"></label>
+          <label class="ctrl"><span>읽을 k <output id="cu-k-out"></output></span><input type="range" id="cu-k" min="1" max="16" step="1" value="8"></label>
+          <div class="legend"><span><i style="background:var(--accent)"></i>A</span><span><i style="background:var(--accent-2)"></i>B</span><span>실선 pass@k · 점선 pass^k</span></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">A pass@k / pass^k</span><span class="v" id="cu-o1">—</span></div>
+        <div class="stat"><span class="k">B pass@k / pass^k</span><span class="v" id="cu-o2">—</span></div>
+        <div class="stat"><span class="k">pass@k 우승</span><span class="v" id="cu-o3">—</span></div>
+        <div class="stat"><span class="k">pass^k 우승</span><span class="v" id="cu-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 아래 작은 띠는 과제별 성공 확률의 분포다. 일관성이 높은 A는 양 끝에, 낮은 B는 가운데에 몰린다. ① 기본값에서 k = 8을 읽으면 pass@k는 B가, pass^k는 A가 이긴다. 같은 pass@1, 같은 기록 수인데 지표만 바꾸면 우승자가 바뀐다. ② 두 일관성을 같게 맞추면 두 곡선이 겹친다. ③ pass@1을 0.9로 올려도 B의 pass^8은 0.46 안팎에 그친다. 거의 모든 과제에서 확률이 0.9 근처라 0.9의 8제곱(0.43)과 비슷해진다. 고객 상담처럼 매번 맡겨야 하는 일에는 pass@1만 보면 안 되는 이유다.</div>
+    </div>
+  </section>
+
+  <section id="estimator">
+    <h2>pass@k를 제대로 추정하기</h2>
+    <p>pass@k를 재는 가장 단순한 방법은 과제마다 정확히 k번 시도해 한 번이라도 성공했는지 보는 것이다. 하지만 이 값은 시도마다 크게 흔들린다. 더 나은 방법은 과제마다 <var>n</var> ≥ <var>k</var>번 시도해 성공 <var>c</var>번을 센 뒤, “이 <var>n</var>개 중 <var>k</var>개를 무작위로 골랐을 때 하나라도 성공이 섞일 확률”을 계산하는 것이다. HumanEval 논문(Chen 외, 2021)이 쓴 공식이다.</p>
+    <div class="formula"><div class="eq">pass@<var>k</var> 추정 = 1 − <span class="frac"><span>C(<var>n</var> − <var>c</var>, <var>k</var>)</span><span>C(<var>n</var>, <var>k</var>)</span></span> &nbsp;&nbsp; (불편 추정량) &nbsp;&nbsp; vs &nbsp;&nbsp; 1 − (1 − <var>c</var>/<var>n</var>)<sup><var>k</var></sup> &nbsp;&nbsp; (대입 추정량)</div>
+      <div class="where">대입 추정량은 성공률 추정치 <var>c</var>/<var>n</var>을 공식에 그냥 넣은 것이다. 함수 1 − (1 − <var>x</var>)<sup><var>k</var></sup>가 오목하기 때문에(젠센 부등식) 평균적으로 참값보다 <b>낮게</b> 나온다. 불편 추정량은 평균이 정확히 참값이다. 큰 수의 조합을 직접 계산하면 넘치므로 1 − Π<sub><var>j</var>=<var>n</var>−<var>c</var>+1</sub><sup><var>n</var></sup> (1 − <var>k</var>/<var>j</var>)로 계산한다.</div></div>
+    <div class="sim" id="sim-est">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>추정량 비교 — 같은 과제를 2,000번 다시 평가하면</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="es-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>참 성공 확률 p <output id="es-p-out"></output></span><input type="range" id="es-p" min="0.02" max="0.6" step="0.01" value="0.1"></label>
+          <label class="ctrl"><span>시도 수 n <output id="es-n-out"></output></span><input type="range" id="es-n" min="5" max="100" step="1" value="20"></label>
+          <label class="ctrl"><span>k <output id="es-k-out"></output></span><input type="range" id="es-k" min="1" max="20" step="1" value="10"></label>
+          <div class="legend"><span><i style="background:var(--tool)"></i>k번 직접 시도</span><span><i style="background:var(--guard)"></i>대입 추정</span><span><i style="background:var(--env)"></i>불편 추정</span></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">참 pass@k</span><span class="v" id="es-o1">—</span></div>
+        <div class="stat"><span class="k">대입 추정 평균 (편향)</span><span class="v" id="es-o2">—</span></div>
+        <div class="stat"><span class="k">불편 추정 평균 (편향)</span><span class="v" id="es-o3">—</span></div>
+        <div class="stat"><span class="k">표준편차: 직접 / 불편</span><span class="v" id="es-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 세 줄은 같은 과제를 2,000번 다시 평가했을 때 각 방법이 낸 추정값의 분포다. 세로 점선이 참값이다. ① 기본값(p = 0.1, n = 20, k = 10)에서 대입 추정은 참값 0.65보다 평균 0.08쯤 낮다. ② n을 100으로 늘리면 대입 추정의 편향이 줄지만 사라지지는 않는다. ③ ‘k번 직접 시도’는 평균은 맞지만 0 아니면 1이라 표준편차가 크다. 불편 추정량은 같은 평균에 훨씬 작은 흩어짐을 준다. 시도 n번을 모두 정보로 쓰기 때문이다. k는 n을 넘을 수 없다.</div>
+    </div>
+  </section>
+
+  <section id="partial">
+    <h2>부분점수, 가중치, 비용: 순위가 바뀌는 순간</h2>
+    <p>성공·실패의 이분법은 단순하지만 정보를 버린다. 테스트 20개 중 19개를 통과한 패치와 하나도 통과하지 못한 패치가 같은 0점이다. 그래서 일부 벤치마크는 <span class="term">부분점수</span><span class="en">partial credit</span>를 준다. 어려운 과제에 가중치를 주기도 하고, 비용으로 나누기도 한다. 어느 쪽이 옳다기보다 <b>질문이 다르다</b>. 문제는 지표를 바꾸면 순위가 바뀐다는 것, 그리고 발표하는 쪽이 자기에게 유리한 지표를 고를 수 있다는 것이다.</p>
+    <div class="sim" id="sim-rank">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>지표 바꾸기 — 가상 에이전트 넷의 순위 변동</h3></div>
+      <div class="sim-body">
+        <div class="sim-view"><canvas id="rk-cv"></canvas></div>
+        <div class="sim-controls row">
+          <label class="ctrl" style="flex:1;min-width:240px"><span>부분점수 비중 w (0 = 완전 성공만, 1 = 부분점수만) <output id="rk-w-out"></output></span><input type="range" id="rk-w" min="0" max="1" step="0.01" value="0.3"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">완전 성공 1위</span><span class="v" id="rk-o1">—</span></div>
+        <div class="stat"><span class="k">부분점수 1위</span><span class="v" id="rk-o2">—</span></div>
+        <div class="stat"><span class="k">pass^3 1위</span><span class="v" id="rk-o3">—</span></div>
+        <div class="stat"><span class="k">혼합 지표(w) 1위</span><span class="v" id="rk-o4">—</span></div>
+      </div>
+      <div class="sim-note">에이전트 성격: <b>A 완벽주의</b>는 끝내거나 거의 손대지 못한다. <b>B 부분 완성</b>은 대부분을 해 놓지만 마무리가 약하다. <b>C 알뜰·일관</b>은 싸고 결과가 일정하다. <b>D 들쭉날쭉</b>은 비싸고 가끔 크게 성공한다. 위 그림은 지표 다섯 개에서의 순위(1위가 위), 아래는 완전 성공과 부분점수를 w로 섞은 점수다. ① 지표를 왼쪽에서 오른쪽으로 읽으면 1위가 세 번 바뀌고, 네 에이전트가 모두 한 번씩은 1위를 한다. ② w를 0에서 1로 움직이면 0.48 근처에서 B의 선이 D를 넘으며 1위가 D에서 B로 넘어간다. 부분점수를 얼마나 쳐 주느냐 하나로 우승자가 바뀐다. ③ 결론: 지표는 평가 전에 정하고, 왜 그 지표인지 적어야 한다.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>pass@1은 평균 성공 확률, pass@k는 k번 중 한 번이라도(탐색의 상한), pass^k는 k번 모두(일관성)를 잰다.</li>
+      <li>pass@1이 같아도 과제별 확률의 분포에 따라 pass@k와 pass^k는 정반대 순위를 낼 수 있다.</li>
+      <li>pass@k는 n ≥ k번 시도의 불편 추정량 1 − C(n−c,k)/C(n,k)로 계산한다. 대입 추정은 낮게 치우친다.</li>
+      <li>부분점수, 가중치, 비용 기준은 순위를 바꾼다. 지표는 평가 전에 정하고 이유를 적는다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 항공 예약 변경을 매번 맡길 에이전트를 고른다. 가장 알맞은 지표는?</p><div class="opts">
+        <button class="opt">pass@10</button>
+        <button class="opt" data-correct>pass^k (여러 번 모두 성공)</button>
+        <button class="opt">부분점수</button>
+      </div><div class="quiz-exp">사용자는 매번 한 번의 시도만 본다. 가끔 실패하는 에이전트는 신뢰할 수 없다.</div></div>
+      <div class="quiz-q"><p>2. n = 10번 시도 중 c = 2번 성공했다. pass@1의 불편 추정값은?</p><div class="opts">
+        <button class="opt" data-correct>0.2</button>
+        <button class="opt">0.5</button>
+        <button class="opt">1 − 0.8<sup>10</sup></button>
+      </div><div class="quiz-exp">k = 1이면 1 − C(8,1)/C(10,1) = 1 − 8/10 = 0.2. 성공 비율 그대로다.</div></div>
+      <div class="quiz-q"><p>3. 대입 추정량 1 − (1 − c/n)<sup>k</sup>이 pass@k를 평균적으로 어떻게 추정하는가?</p><div class="opts">
+        <button class="opt">높게</button>
+        <button class="opt" data-correct>낮게</button>
+        <button class="opt">정확하게</button>
+      </div><div class="quiz-exp">1 − (1 − x)<sup>k</sup>는 오목 함수라 젠센 부등식에 따라 추정치의 평균이 참값보다 작다.</div></div>
+      <div class="quiz-q"><p>4. 성공률 0.9인 에이전트의 pass^8은 대략?</p><div class="opts">
+        <button class="opt">0.9</button>
+        <button class="opt">0.72</button>
+        <button class="opt" data-correct>0.43</button>
+      </div><div class="quiz-exp">0.9<sup>8</sup> ≈ 0.43. 모든 과제에서 확률이 0.9로 같다는 가정에서의 값이다.</div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. pass@k / pass^k 곡선 ---------------- */
+(function () {
+  const BINS = 200;
+  /* 평균 m, 일관성 c → 베타 분포 집중도 κ. c=1이면 0·1에 몰리고, c=0이면 m 근처에 몰린다 */
+  function dist(m, c) {
+    const kappa = Math.pow(10, 2.2 - 3.4 * c), a = m * kappa, b = (1 - m) * kappa;
+    const w = [], ps = [];
+    let S = 0;
+    for (let i = 0; i < BINS; i++) { const p = (i + 0.5) / BINS; const v = Math.exp((a - 1) * Math.log(p) + (b - 1) * Math.log(1 - p)); ps.push(p); w.push(v); S += v; }
+    // 평균을 정확히 m으로 맞춘다(구간화 오차 보정)
+    const W = w.map((v) => v / S); const mu = W.reduce((s, v, i) => s + v * ps[i], 0);
+    const sh = m - mu;
+    return ps.map((p, i) => [EV.clamp(p + sh, 0, 1), W[i]]);
+  }
+  const at = (D, k) => D.reduce((s, [p, w]) => s + w * (1 - Math.pow(1 - p, k)), 0);
+  const hat = (D, k) => D.reduce((s, [p, w]) => s + w * Math.pow(p, k), 0);
+  EV.curves = (m, ca, cb, k) => { const A = dist(m, ca), B = dist(m, cb); return { aAt: at(A, k), aHat: hat(A, k), bAt: at(B, k), bHat: hat(B, k) }; };
+  const cv = EV.canvas("cu-cv", { aspect: 0.72, draw });
+  function draw(c, w, h) {
+    const m = EV.val("cu-m"), A = dist(m, EV.val("cu-a")), B = dist(m, EV.val("cu-b")), K = EV.val("cu-k");
+    const box = { l: 44, t: 14, r: w - 14, b: h * 0.7 };
+    const Ax = EV.axes(c, { box, x: [1, 16], y: [0, 1], xt: [1, 2, 4, 8, 12, 16], yt: [0, 0.25, 0.5, 0.75, 1], yf: (v) => Math.round(v * 100) + "%", xl: "k" });
+    [[A, "accent"], [B, "accent-2"]].forEach(([D, col]) => {
+      const p1 = [], p2 = [];
+      for (let k = 1; k <= 16; k++) { p1.push([Ax.X(k), Ax.Y(at(D, k))]); p2.push([Ax.X(k), Ax.Y(hat(D, k))]); }
+      EV.line(c, p1, EV.col(col), 2.6); EV.line(c, p2, EV.col(col), 2.4, [6, 4]);
+      [[at(D, K)], [hat(D, K)]].forEach(([v]) => { c.fillStyle = EV.col(col); c.beginPath(); c.arc(Ax.X(K), Ax.Y(v), 4, 0, 7); c.fill(); });
+    });
+    c.save(); c.strokeStyle = EV.col("text-faint"); c.setLineDash([3, 4]); c.beginPath(); c.moveTo(Ax.X(K), box.t); c.lineTo(Ax.X(K), box.b); c.stroke(); c.restore();
+    // 분포 띠
+    const y0 = box.b + 38, hh = h - y0 - 8;
+    [[A, "accent", "A"], [B, "accent-2", "B"]].forEach(([D, col, lb], j) => {
+      const yy = y0 + j * (hh / 2), mx = Math.max(...D.map((d) => d[1]));
+      EV.text(c, lb, 14, yy + hh / 4, { size: 11, weight: 700, color: EV.col(col) });
+      const x0 = 30, x1 = w - 14, bw = (x1 - x0) / 40;
+      for (let g = 0; g < 40; g++) { let s = 0; D.forEach(([p, ww]) => { if (Math.min(39, Math.floor(p * 40)) === g) s += ww; }); const v = Math.min(1, s / Math.max(0.0001, mx * 5)); c.fillStyle = EV.alpha(EV.col(col), 0.15 + 0.8 * Math.sqrt(v)); c.fillRect(x0 + g * bw, yy + 2, bw - 1, hh / 2 - 6); }
+    });
+    EV.text(c, "과제별 성공 확률 0 → 1", w - 14, y0 - 8, { size: 10, align: "right", color: EV.col("text-faint") });
+    const a1 = at(A, K), a2 = hat(A, K), b1 = at(B, K), b2 = hat(B, K);
+    EV.set("cu-o1", `${EV.pct(a1, 0)} / ${EV.pct(a2, 0)}`);
+    EV.set("cu-o2", `${EV.pct(b1, 0)} / ${EV.pct(b2, 0)}`);
+    EV.set("cu-o3", Math.abs(a1 - b1) < 0.005 ? "동률" : a1 > b1 ? "A" : "B");
+    EV.set("cu-o4", Math.abs(a2 - b2) < 0.005 ? "동률" : a2 > b2 ? "A" : "B");
+  }
+  EV.wire(["cu-m", "cu-a", "cu-b", "cu-k"], () => cv.redraw(), { "cu-m": (v) => EV.pct(v), "cu-a": (v) => v.toFixed(2), "cu-b": (v) => v.toFixed(2) });
+})();
+
+/* ---------------- 2. 추정량 비교 ---------------- */
+(function () {
+  const R = 2000;
+  function sim(p, n, k) {
+    const r = EV.rng(1234 + Math.round(p * 1000) + n * 7 + k);
+    const direct = [], plug = [], unb = [];
+    for (let t = 0; t < R; t++) {
+      const cc = EV.binomDraw(r, n, p);
+      plug.push(1 - Math.pow(1 - cc / n, k));
+      unb.push(EV.passAtK(n, cc, k));
+      direct.push(EV.binomDraw(r, k, p) > 0 ? 1 : 0);
+    }
+    return { truth: 1 - Math.pow(1 - p, k), direct, plug, unb };
+  }
+  EV.estSim = (p, n, k) => { const S = sim(p, n, k); return { truth: S.truth, plug: EV.mean(S.plug), unb: EV.mean(S.unb), sdD: EV.sd(S.direct), sdU: EV.sd(S.unb) }; };
+  const cv = EV.canvas("es-cv", { aspect: 0.66, draw });
+  function draw(c, w, h) {
+    const n = EV.val("es-n");
+    const kIn = EV.el("es-k"); if (+kIn.value > n) { kIn.value = n; EV.el("es-k-out").textContent = n; }
+    const p = EV.val("es-p"), k = EV.val("es-k");
+    const S = sim(p, n, k);
+    const box = { l: 90, t: 12, r: w - 14, b: h - 36 };
+    const A = EV.axes(c, { box, x: [0, 1], y: [0, 3], xt: [0, 0.25, 0.5, 0.75, 1], xf: (v) => v.toFixed(2), xl: "pass@k 추정값" });
+    const rows = [["k번 직접", S.direct, "tool"], ["대입 추정", S.plug, "guard"], ["불편 추정", S.unb, "env"]];
+    rows.forEach(([lb, arr, col], j) => {
+      const yc = A.Y(2.5 - j), hh = (box.b - box.t) / 3 - 14;
+      EV.text(c, lb, box.l - 8, yc, { size: 11.5, align: "right", color: EV.col(col), weight: 700 });
+      const NB = 50, hist = new Array(NB).fill(0);
+      arr.forEach((v) => hist[Math.min(NB - 1, Math.floor(v * NB))]++);
+      const mx = Math.max(...hist);
+      hist.forEach((v, b) => { const bh = (v / mx) * hh; c.fillStyle = EV.alpha(EV.col(col), 0.7); c.fillRect(A.X(b / NB) + 0.5, yc + hh / 2 - bh, (box.r - box.l) / NB - 1, bh); });
+      const mu = EV.mean(arr);
+      c.strokeStyle = EV.col(col); c.lineWidth = 2; c.beginPath(); c.moveTo(A.X(mu), yc + hh / 2 + 2); c.lineTo(A.X(mu), yc + hh / 2 + 9); c.stroke(); c.lineWidth = 1;
+    });
+    c.save(); c.strokeStyle = EV.col("text"); c.setLineDash([4, 4]); c.beginPath(); c.moveTo(A.X(S.truth), box.t); c.lineTo(A.X(S.truth), box.b); c.stroke(); c.restore();
+    EV.text(c, "참값", A.X(S.truth) + 4, box.t + 6, { size: 10.5, weight: 700 });
+    const mp = EV.mean(S.plug), mu = EV.mean(S.unb);
+    EV.set("es-o1", S.truth.toFixed(3));
+    EV.set("es-o2", `${mp.toFixed(3)} (${(mp - S.truth >= 0 ? "+" : "") + (mp - S.truth).toFixed(3)})`, Math.abs(mp - S.truth) > 0.02 ? "bad" : "");
+    EV.set("es-o3", `${mu.toFixed(3)} (${(mu - S.truth >= 0 ? "+" : "") + (mu - S.truth).toFixed(3)})`, "good");
+    EV.set("es-o4", `${EV.sd(S.direct).toFixed(2)} / ${EV.sd(S.unb).toFixed(2)}`);
+  }
+  EV.wire(["es-p", "es-n", "es-k"], () => cv.redraw(), { "es-p": (v) => v.toFixed(2) });
+})();
+
+/* ---------------- 3. 지표 바꾸기 ---------------- */
+(function () {
+  const AG = [
+    { n: "A 완벽주의", col: "accent", full: 0.5, part: 0.55, hard: 0.49, hat3: 0.45, cost: 1.2 },
+    { n: "B 부분 완성", col: "accent-2", full: 0.4, part: 0.82, hard: 0.3, hat3: 0.22, cost: 0.6 },
+    { n: "C 알뜰·일관", col: "env", full: 0.45, part: 0.615, hard: 0.35, hat3: 0.42, cost: 0.3 },
+    { n: "D 들쭉날쭉", col: "tool", full: 0.52, part: 0.688, hard: 0.44, hat3: 0.18, cost: 2.0 },
+  ];
+  const MET = [["완전 성공", (a) => a.full], ["부분점수", (a) => a.part], ["어려운 과제 가중", (a) => a.hard], ["pass^3", (a) => a.hat3], ["성공 / 달러", (a) => a.full / a.cost]];
+  const rankOf = (f) => { const s = AG.map((a, i) => [f(a), i]).sort((x, y) => y[0] - x[0]); const r = []; s.forEach(([, i], k) => (r[i] = k)); return r; };
+  const top = (f) => AG[rankOf(f).indexOf(0)].n;
+  const mix = (a, w) => (1 - w) * a.full + w * a.part;
+  EV.rankTops = () => MET.map(([, f]) => top(f));
+  EV.mixTop = (w) => top((a) => mix(a, w));
+  const cv = EV.canvas("rk-cv", { aspect: 0.72, draw });
+  function draw(c, w, h) {
+    const W = EV.val("rk-w");
+    const narrow = w < 520;
+    const bx = { l: narrow ? 14 : 90, r: w - (narrow ? 14 : 90), t: 34, b: h * 0.46 };
+    const X = (j) => bx.l + (j / (MET.length - 1)) * (bx.r - bx.l), Y = (r) => bx.t + (r / 3) * (bx.b - bx.t);
+    MET.forEach(([lb], j) => EV.text(c, lb, X(j), 14, { size: narrow ? 9.5 : 11, align: "center", weight: 700, color: EV.col("text-dim") }));
+    const ranks = MET.map(([, f]) => rankOf(f));
+    AG.forEach((a, i) => {
+      const pts = MET.map((_, j) => [X(j), Y(ranks[j][i])]);
+      EV.line(c, pts, EV.alpha(EV.col(a.col), 0.85), 3);
+      pts.forEach(([x, y]) => { c.fillStyle = EV.col("bg-elev"); c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); c.strokeStyle = EV.col(a.col); c.lineWidth = 2.4; c.stroke(); });
+      pts.forEach(([x, y], j) => EV.text(c, String(ranks[j][i] + 1), x, y + 0.5, { size: 10, weight: 700, align: "center", mono: true }));
+      if (!narrow) { EV.text(c, a.n, X(0) - 16, Y(ranks[0][i]), { size: 11, align: "right", weight: 700, color: EV.col(a.col) }); EV.text(c, a.n, X(MET.length - 1) + 16, Y(ranks[MET.length - 1][i]), { size: 11, weight: 700, color: EV.col(a.col) }); }
+    });
+    if (narrow) EV.text(c, AG.map((a) => a.n).join(" · "), w / 2, bx.b + 16, { size: 9.5, align: "center", color: EV.col("text-faint") });
+    // 아래: w에 따른 혼합 점수
+    const box = { l: 44, t: h * 0.46 + 40, r: w - 14, b: h - 32 };
+    const A2 = EV.axes(c, { box, x: [0, 1], y: [0.35, 0.85], xt: [0, 0.25, 0.5, 0.75, 1], yt: [0.4, 0.6, 0.8], yf: (v) => Math.round(v * 100) + "%", xl: "부분점수 비중 w" });
+    AG.forEach((a) => { EV.line(c, [[A2.X(0), A2.Y(mix(a, 0))], [A2.X(1), A2.Y(mix(a, 1))]], EV.col(a.col), 2.4); c.fillStyle = EV.col(a.col); c.beginPath(); c.arc(A2.X(W), A2.Y(mix(a, W)), 4.5, 0, 7); c.fill(); });
+    c.save(); c.strokeStyle = EV.col("text-faint"); c.setLineDash([3, 4]); c.beginPath(); c.moveTo(A2.X(W), box.t); c.lineTo(A2.X(W), box.b); c.stroke(); c.restore();
+    EV.set("rk-o1", top(MET[0][1]));
+    EV.set("rk-o2", top(MET[1][1]));
+    EV.set("rk-o3", top(MET[3][1]));
+    EV.set("rk-o4", top((a) => mix(a, W)));
+  }
+  EV.wire(["rk-w"], () => cv.redraw(), { "rk-w": (v) => v.toFixed(2) });
+})();
+</script>
+</body>
+</html>

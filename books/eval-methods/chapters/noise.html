@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>비결정성과 재현성 · EvalBook</title>
+<meta name="description" content="같은 평가를 다시 돌리면 점수가 바뀌는 이유. 인프라 오류 처리 정책, 리더보드 순위의 흔들림, 재현에 필요한 보고 항목을 실험으로 익힌다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="noise">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 07</div>
+    <h1>비결정성과 재현성</h1>
+    <p class="lead">6장의 오차는 “과제를 다시 뽑으면”의 흔들림이었다. 에이전트 평가에는 흔들림이 하나 더 있다. <b>같은 과제를 다시 돌리면</b> 결과가 바뀐다. 모델은 확률적으로 토큰을 뽑고, 웹 페이지는 느려지고, 컨테이너는 가끔 죽고, API는 속도 제한을 건다. 이 장에서는 흔들림의 원천을 나눠 보고, 인프라 오류를 어떻게 처리하느냐가 점수를 얼마나 치우치게 하는지, 비슷한 실력의 리더보드 순위가 얼마나 우연에 좌우되는지, 그리고 남이 내 결과를 재현하려면 무엇을 적어야 하는지 다룬다.</p>
+    <ul class="objectives">
+      <li>점수 변동의 원천을 모델, 환경, 인프라, 버전, 채점으로 나눌 수 있다.</li>
+      <li>인프라 오류를 실패로 셀 때, 제외할 때, 재시도할 때의 편향을 비교할 수 있다.</li>
+      <li>재현에 필요한 보고 항목을 고르고, 빠진 항목이 재현 오차를 얼마나 키우는지 설명할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="sources">
+    <h2>흔들림은 어디서 오는가</h2>
+    <p>같은 에이전트, 같은 과제, 같은 설정으로 평가를 두 번 돌려 점수가 다르다면 원인은 여러 곳에 있을 수 있다. 일부는 줄일 수 있고(버전 고정, 재시도), 일부는 줄일 수 없어 반복 실행으로 평균을 내야 한다(모델 샘플링, 시뮬레이션 사용자).</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 780 270" role="img" aria-label="점수 변동의 원천을 나타낸 물고기뼈 그림: 모델 샘플링, 환경, 인프라, 버전 변화, 채점기, 시뮬레이션 사용자가 가운데 뼈로 모여 점수 변동이 된다.">
+        <defs><marker id="n1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--text-dim)"/></marker></defs>
+        <path d="M40 135 H640" stroke="var(--text-dim)" stroke-width="3" marker-end="url(#n1)"/>
+        <rect x="648" y="105" width="118" height="60" rx="12" class="soft-ctx"/><text x="707" y="132" text-anchor="middle" class="t-b">점수 변동</text><text x="707" y="151" text-anchor="middle" class="t-mono" style="font-size:9.5px">± 몇 %p</text>
+        <g class="t-mono" style="font-size:10px">
+          <path d="M120 40 L190 135" stroke="var(--accent)" stroke-width="2"/><text x="60" y="30" class="t-b" style="fill:var(--accent);font-size:12.5px">모델 샘플링</text><text x="60" y="48" class="t-mono" style="font-size:9.5px">온도, 병렬 추론의 미세 차이</text>
+          <path d="M320 40 L390 135" stroke="var(--state)" stroke-width="2"/><text x="260" y="30" class="t-b" style="fill:var(--state);font-size:12.5px">환경</text><text x="260" y="48" class="t-mono" style="font-size:9.5px">시간·날짜, 실제 웹의 변화</text>
+          <path d="M520 40 L590 135" stroke="var(--user)" stroke-width="2"/><text x="460" y="30" class="t-b" style="fill:var(--user);font-size:12.5px">인프라</text><text x="460" y="48" class="t-mono" style="font-size:9.5px">시간 초과, 속도 제한, 컨테이너 실패</text>
+          <path d="M120 230 L190 135" stroke="var(--tool)" stroke-width="2"/><text x="60" y="246" class="t-b" style="fill:var(--tool);font-size:12.5px">버전 변화</text><text x="60" y="262" class="t-mono" style="font-size:9.5px">같은 이름의 모델 API, 하네스 커밋</text>
+          <path d="M320 230 L390 135" stroke="var(--ctx)" stroke-width="2"/><text x="260" y="246" class="t-b" style="fill:var(--ctx);font-size:12.5px">채점기</text><text x="260" y="262" class="t-mono" style="font-size:9.5px">들쭉날쭉한 테스트, LLM 심판</text>
+          <path d="M520 230 L590 135" stroke="var(--accent-2)" stroke-width="2"/><text x="460" y="246" class="t-b" style="fill:var(--accent-2);font-size:12.5px">시뮬레이션 사용자</text><text x="460" y="262" class="t-mono" style="font-size:9.5px">사용자 모델도 확률적이다</text>
+        </g>
+        <g transform="translate(40,110)"><rect width="120" height="22" rx="11" class="soft-env"/><text x="60" y="15" text-anchor="middle" class="t-mono" style="font-size:9.5px;fill:var(--env)">고정할 수 있음</text></g>
+        <text x="190" y="160" class="t-mono" style="font-size:9.5px">반복으로 평균</text>
+        <text x="390" y="160" class="t-mono" style="font-size:9.5px">스냅숏·가짜 시계</text>
+        <text x="590" y="160" class="t-mono" style="font-size:9.5px">재시도·분리 기록</text>
+      </svg>
+      <figcaption><b>그림 7-1.</b> 점수 변동의 원천. 버전 고정, 환경 스냅숏, 가짜 시계, 재시도로 줄일 수 있는 것과, 반복 실행으로 평균을 내야만 줄어드는 것(모델 샘플링, 시뮬레이션 사용자)이 있다. 온도 0으로 두어도 병렬 추론과 하드웨어 차이 때문에 출력이 완전히 같지 않은 경우가 많다.</figcaption>
+    </figure>
+  </section>
+
+  <section id="infra">
+    <h2>인프라 오류를 어떻게 셀 것인가</h2>
+    <p>에이전트가 아니라 평가 장치 때문에 생긴 실패를 <span class="term">인프라 오류</span><span class="en">infrastructure error</span>라 한다. 이를 처리하는 방법은 셋이다. ① 그냥 실패로 센다. ② 오류 난 과제를 빼고 계산한다. ③ 오류가 나면 다시 돌린다. 셋 다 흔히 쓰이는데, 오류가 무작위로 생기지 않을 때 서로 다른 방향으로 치우친다. 시간 초과는 대개 <b>긴 과제</b>, 즉 어려운 과제에서 더 잘 난다.</p>
+    <div class="sim" id="sim-infra">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>오류 처리 정책 — 실패로 세기, 빼기, 다시 돌리기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="if-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>평균 인프라 오류율 <output id="if-e-out"></output></span><input type="range" id="if-e" min="0" max="0.3" step="0.01" value="0.1"></label>
+          <label class="ctrl"><span>긴 과제에 몰리는 정도 <output id="if-c-out"></output></span><input type="range" id="if-c" min="0" max="1.5" step="0.05" value="0.9"></label>
+          <label class="ctrl"><span>재시도 횟수 <output id="if-r-out"></output></span><input type="range" id="if-r" min="0" max="5" step="1" value="2"></label>
+          <div class="legend"><span><i style="background:var(--ctx)"></i>참 점수</span><span><i style="background:var(--guard)"></i>아래로 치우침</span><span><i style="background:var(--tool)"></i>위로 치우침</span></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">참 점수</span><span class="v" id="if-o1">—</span></div>
+        <div class="stat"><span class="k">① 실패로 세기</span><span class="v" id="if-o2">—</span></div>
+        <div class="stat"><span class="k">② 오류 과제 빼기</span><span class="v" id="if-o3">—</span></div>
+        <div class="stat"><span class="k">③ 재시도</span><span class="v" id="if-o4">—</span></div>
+      </div>
+      <div class="sim-note">모형: 과제 400개의 길이는 제각각이고, 긴 과제일수록 성공 확률이 낮다. 인프라 오류 확률은 ‘몰리는 정도’만큼 긴 과제에 집중된다. 해볼 것: ① 기본값에서 ‘실패로 세기’는 참 점수보다 낮고, ‘빼기’는 오히려 높다. 어려운 과제가 주로 빠지기 때문이다. ② 몰리는 정도를 0으로 하면(오류가 무작위) ‘빼기’는 편향이 사라진다. ③ 재시도를 늘리면 세 정책 중 재시도가 참값에 가장 가깝다. 단, 재시도는 오류가 났다는 기록과 함께 보고해야 하고, 에이전트가 원인인 시간 초과(무한 루프)까지 재시도해 주면 안 된다.</div>
+    </div>
+  </section>
+
+  <section id="lottery">
+    <h2>리더보드 복권</h2>
+    <p>상위권 에이전트들의 참 실력이 1~2%p 안에 몰려 있다면, 한 번의 평가로 매긴 순위는 상당 부분 우연이다. 아래 실험은 참 실력이 촘촘한 에이전트 여덟 개를 같은 과제 묶음으로 반복 평가하고, 각 에이전트가 몇 위에 몇 번 올랐는지 센다.</p>
+    <div class="sim" id="sim-lottery">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>순위 복권 — 여덟 에이전트를 500번 다시 평가하면</h3></div>
+      <div class="sim-body">
+        <div class="sim-view"><canvas id="lt-cv"></canvas></div>
+        <div class="sim-controls row">
+          <label class="ctrl" style="flex:1;min-width:160px"><span>이웃 간 참 실력 차 <output id="lt-g-out"></output></span><input type="range" id="lt-g" min="0" max="0.05" step="0.0025" value="0.01"></label>
+          <label class="ctrl" style="flex:1;min-width:160px"><span>과제 수 n <output id="lt-n-out"></output></span><input type="range" id="lt-n" min="50" max="2000" step="50" value="500"></label>
+          <label class="ctrl" style="flex:1;min-width:140px"><span>에이전트당 실행 횟수 K <output id="lt-k-out"></output></span><input type="range" id="lt-k" min="1" max="8" step="1" value="1"></label>
+          <div class="btns"><button class="btn primary" id="lt-play">▶ 재생</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">참 1위가 1위에 오른 비율</span><span class="v" id="lt-o1">—</span></div>
+        <div class="stat"><span class="k">평균 순위 오차</span><span class="v" id="lt-o2">—</span></div>
+        <div class="stat"><span class="k">참 8위가 1위에 오른 비율</span><span class="v" id="lt-o3">—</span></div>
+        <div class="stat"><span class="k">재평가 횟수</span><span class="v" id="lt-o4">0</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 왼쪽은 이번 재평가의 리더보드와 95% 구간, 오른쪽은 누적 순위 빈도표다(행 = 참 실력 순서, 열 = 관측 순위, 진할수록 자주). 대각선만 진하면 순위가 믿을 만하다. 모형은 에이전트마다 오차가 독립이라고 가정한다. 같은 과제를 쓰는 데서 생기는 상관을 무시하므로 쌍대 비교보다 보수적인 그림이다. ① 기본값(이웃 차 1%p, 과제 500개, 1회)에서 참 1위가 1위에 오르는 비율은 절반이 채 안 된다. 열(1위)을 보면 여러 에이전트가 1위를 나눠 가진다. ② 과제를 2,000개로 늘려도 참 1위가 1위에 오르는 비율은 70%에 못 미친다. 실행 K를 늘리는 것은 과제 자체의 표본 오차를 줄이지 못하므로 효과가 더 작다. ③ 이웃 차를 3%p로 벌리면 대각선이 또렷해진다. 촘촘한 상위권의 순위는 구간과 함께, 또는 “통계적으로 구별되지 않는 그룹”으로 보고하자.</div>
+    </div>
+  </section>
+
+  <section id="repro">
+    <h2>재현 가능한 보고서</h2>
+    <p>다른 사람이 내 결과를 다시 내려면 무엇이 필요할까? 실험 조건 하나가 빠질 때마다 재현하는 사람은 그 조건을 짐작해야 하고, 짐작이 틀린 만큼 점수가 어긋난다. 아래에서 보고서에 넣을 항목을 골라 보자. 빠진 항목마다 재현 오차가 커지고, 불필요한 항목은 보고서만 길게 만든다.</p>
+    <div class="sim" id="sim-check">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>보고서 조건표 만들기 — 무엇을 적어야 재현되나</h3></div>
+      <div class="sim-body">
+        <div class="checks" id="ck-list"></div>
+        <div class="verdict" id="ck-fb">보고서에 넣을 항목을 고르세요.</div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">필수 항목</span><span class="v" id="ck-o1">0 / 10</span></div>
+        <div class="stat"><span class="k">불필요 항목</span><span class="v" id="ck-o2">0</span></div>
+        <div class="stat"><span class="k">예상 재현 오차</span><span class="v" id="ck-o3">—</span></div>
+      </div>
+      <div class="sim-note">예상 재현 오차는 빠진 항목마다 재현자가 다르게 짐작해 생기는 점수 차이(설명용 가정값)를 제곱합의 제곱근으로 모은 것이다. 표본 오차는 따로 있다.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>같은 설정으로 다시 돌려도 점수는 바뀐다. 버전·환경은 고정하고, 샘플링과 사용자 시뮬레이션의 흔들림은 반복으로 평균한다.</li>
+      <li>인프라 오류를 실패로 세면 아래로, 빼면 (오류가 어려운 과제에 몰릴 때) 위로 치우친다. 재시도하고 오류율을 함께 보고한다.</li>
+      <li>참 실력이 촘촘한 상위권의 순위는 상당 부분 우연이다. 구간이나 구별되지 않는 그룹으로 보고한다.</li>
+      <li>재현에 필요한 조건표(버전, 하네스, 한도, 샘플링, 실행 수, 과제 목록, 채점기, 오류 처리, 오차)를 함께 공개한다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 시간 초과가 주로 긴 과제에서 난다. 시간 초과 과제를 빼고 점수를 계산하면?</p><div class="opts">
+        <button class="opt">편향이 없다</button>
+        <button class="opt" data-correct>어려운 과제가 주로 빠져 점수가 위로 치우친다</button>
+        <button class="opt">점수가 아래로 치우친다</button>
+      </div><div class="quiz-exp">빠지는 과제가 무작위가 아니면 남은 과제의 평균 난이도가 바뀐다.</div></div>
+      <div class="quiz-q"><p>2. 온도를 0으로 설정했다. 실행 간 흔들림은?</p><div class="opts">
+        <button class="opt">완전히 사라진다</button>
+        <button class="opt" data-correct>줄지만 환경, 인프라, 추론 하드웨어 차이 때문에 남을 수 있다</button>
+        <button class="opt">오히려 커진다</button>
+      </div><div class="quiz-exp">샘플링 외의 원천은 그대로이고, 온도 0에서도 출력이 완전히 같지 않은 경우가 많다.</div></div>
+      <div class="quiz-q"><p>3. 상위 다섯 에이전트의 점수가 1%p 안에 몰려 있다. 좋은 보고 방식은?</p><div class="opts">
+        <button class="opt">소수점 둘째 자리까지 순위를 매긴다</button>
+        <button class="opt" data-correct>구간을 함께 보이고 통계적으로 구별되지 않는 그룹으로 묶는다</button>
+        <button class="opt">점수를 반올림해 공동 1위로 한다</button>
+      </div><div class="quiz-exp">구간이 겹치는 차이는 재평가하면 뒤집힐 수 있다.</div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 오류 처리 정책 ---------------- */
+(function () {
+  const r = EV.rng(41), N = 400;
+  const z = Array.from({ length: N }, () => EV.normal(r));
+  const p = z.map((zz) => EV.sigmoid(0.6 - 1.1 * zz));
+  function model() {
+    const e = EV.val("if-e"), c = EV.val("if-c"), R = EV.val("if-r");
+    const raw = z.map((zz) => Math.exp(c * zz)), m = EV.mean(raw);
+    const er = raw.map((v) => Math.min(0.95, (e * v) / m));
+    const truth = EV.mean(p);
+    const fail = EV.mean(p.map((pp, i) => pp * (1 - er[i])));
+    const keepW = er.map((x) => 1 - x), drop = p.reduce((s, pp, i) => s + pp * keepW[i], 0) / keepW.reduce((s, v) => s + v, 0);
+    const retry = EV.mean(p.map((pp, i) => pp * (1 - Math.pow(er[i], R + 1))));
+    return { truth, fail, drop, retry, er };
+  }
+  EV.infraModel = model;
+  const cv = EV.canvas("if-cv", { aspect: 0.66, draw });
+  function draw(c, w, h) {
+    const M = model();
+    const box = { l: 50, t: 16, r: w - 14, b: h * 0.6 };
+    const lo = Math.max(0, M.truth - 0.15), hi = Math.min(1, M.truth + 0.12);
+    const A = EV.axes(c, { box, x: [0, 4], y: [lo, hi], yt: [lo, (lo + hi) / 2, hi].map((v) => +v.toFixed(2)), yf: (v) => Math.round(v * 100) + "%", yl: "점수" });
+    const items = [["참 점수", M.truth], ["실패로 세기", M.fail], ["빼기", M.drop], ["재시도", M.retry]];
+    const bw = (box.r - box.l) / 4 * 0.55;
+    items.forEach(([lb, v], i) => {
+      const x = A.X(i + 0.5) - bw / 2, d = v - M.truth, col = i === 0 ? "ctx" : Math.abs(d) < 0.005 ? "env" : d < 0 ? "guard" : "tool";
+      c.fillStyle = EV.alpha(EV.col(col), 0.8); EV.rrect(c, x, A.Y(v), bw, A.Y(lo) - A.Y(v), 4); c.fill();
+      EV.text(c, EV.pct(v, 1), x + bw / 2, A.Y(v) - 10, { size: 11.5, mono: true, align: "center", weight: 700 });
+      EV.text(c, lb, x + bw / 2, box.b + 14, { size: 11, align: "center", color: EV.col("text-dim") });
+    });
+    c.save(); c.strokeStyle = EV.col("ctx"); c.setLineDash([4, 4]); c.beginPath(); c.moveTo(box.l, A.Y(M.truth)); c.lineTo(box.r, A.Y(M.truth)); c.stroke(); c.restore();
+    // 아래: 과제 길이별 오류율
+    const b2 = { l: 50, t: h * 0.6 + 44, r: w - 14, b: h - 30 };
+    const A2 = EV.axes(c, { box: b2, x: [-2.5, 2.5], y: [0, 1], xt: [-2, 0, 2], xf: (v) => (v < 0 ? "짧음" : v > 0 ? "긺" : "보통"), yt: [0, 0.5, 1], yf: (v) => Math.round(v * 100) + "%", xl: "과제 길이" });
+    const ord = z.map((zz, i) => [zz, p[i], M.er[i]]).sort((a, b) => a[0] - b[0]);
+    WK_line(ord.map(([zz, pp]) => [A2.X(EV.clamp(zz, -2.5, 2.5)), A2.Y(pp)]), "env");
+    WK_line(ord.map(([zz, , ee]) => [A2.X(EV.clamp(zz, -2.5, 2.5)), A2.Y(ee)]), "user");
+    EV.text(c, "성공 확률", A2.X(-2.4), A2.Y(0.92), { size: 10.5, color: EV.col("env") });
+    EV.text(c, "오류 확률", A2.X(1.2), A2.Y(Math.min(0.9, ord[ord.length - 1][2]) ) - 10, { size: 10.5, color: EV.col("user") });
+    function WK_line(pts, col) { EV.line(c, pts, EV.col(col), 2.2); }
+    EV.set("if-o1", EV.pct(M.truth, 1));
+    const f = (v) => `${EV.pct(v, 1)} (${v - M.truth >= 0 ? "+" : "−"}${Math.abs((v - M.truth) * 100).toFixed(1)})`;
+    EV.set("if-o2", f(M.fail), M.fail < M.truth - 0.01 ? "bad" : "");
+    EV.set("if-o3", f(M.drop), M.drop > M.truth + 0.01 ? "warn" : "");
+    EV.set("if-o4", f(M.retry), Math.abs(M.retry - M.truth) < 0.01 ? "good" : "");
+  }
+  EV.wire(["if-e", "if-c", "if-r"], () => cv.redraw(), { "if-e": (v) => EV.pct(v), "if-c": (v) => v.toFixed(2), "if-r": (v) => v + "회" });
+})();
+
+/* ---------------- 2. 순위 복권 ---------------- */
+(function () {
+  const NA = 8, NM = ["가", "나", "다", "라", "마", "바", "사", "아"];
+  let freq, reps, last, rankErr, acc = 0, r = EV.rng(99);
+  function truths() { const g = EV.val("lt-g"); return Array.from({ length: NA }, (_, i) => 0.62 - i * g); }
+  function reset() { freq = Array.from({ length: NA }, () => new Array(NA).fill(0)); reps = 0; last = null; rankErr = 0; }
+  function once() {
+    const n = EV.val("lt-n"), K = EV.val("lt-k"), T = truths();
+    /* 과제 묶음을 새로 뽑는 오차 + 실행 오차: 과제 점수의 분산 중 실행 몫 w = 0.3 */
+    const obs = T.map((t) => { const vTask = t * (1 - t) * 0.7 / n, vRun = (t * (1 - t) * 0.3) / (n * K); return t + EV.normal(r) * Math.sqrt(vTask + vRun); });
+    const ord = obs.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]);
+    ord.forEach(([, i], rk) => { freq[i][rk]++; rankErr += Math.abs(rk - i); });
+    reps++; last = { obs, ord, n };
+  }
+  EV.lotteryStats = (g, n, K, T = 2000) => { EV.el("lt-g").value = g; EV.el("lt-n").value = n; EV.el("lt-k").value = K; ["lt-g", "lt-n", "lt-k"].forEach((id) => EV.el(id).dispatchEvent(new Event("input"))); for (let t = 0; t < T; t++) once(); const out = { top1: freq[0][0] / reps, last1: freq[NA - 1][0] / reps, err: rankErr / reps / NA }; cv.redraw(); return out; };
+  const cv = EV.canvas("lt-cv", { aspect: 0.56, draw });
+  function draw(c, w, h) {
+    const narrow = w < 560, lw = narrow ? w : w * 0.48;
+    // 왼쪽: 리더보드
+    if (last) {
+      const top = 22, rh = Math.min(26, (h * (narrow ? 0.5 : 1) - 40) / NA);
+      EV.text(c, "이번 재평가의 리더보드", 10, 10, { size: 11, weight: 700, color: EV.col("text-dim") });
+      const xs = (v) => 120 + ((v - 0.5) / 0.17) * (lw - 140);
+      last.ord.forEach(([v, i], rk) => {
+        const y = top + rk * rh + rh / 2, se = Math.sqrt(v * (1 - v) / last.n);
+        EV.text(c, `${rk + 1}. 에이전트 ${NM[i]}`, 10, y, { size: 11.5, weight: rk === 0 ? 700 : 400, color: i === 0 ? EV.col("accent") : EV.col("text") });
+        c.strokeStyle = EV.alpha(EV.col("ctx"), 0.8); c.lineWidth = 3; c.beginPath(); c.moveTo(xs(v - 1.96 * se), y); c.lineTo(xs(v + 1.96 * se), y); c.stroke(); c.lineWidth = 1;
+        c.fillStyle = EV.col("accent"); c.beginPath(); c.arc(xs(v), y, 3.5, 0, 7); c.fill();
+      });
+    }
+    // 오른쪽: 빈도표
+    const gx = narrow ? 40 : w * 0.56, gy = narrow ? h * 0.52 + 10 : 34, gs = Math.min((w - gx - 14) / NA, ((narrow ? h * 0.48 : h - 50)) / NA);
+    EV.text(c, "관측 순위 →", gx, gy - 14, { size: 10.5, color: EV.col("text-faint") });
+    for (let i = 0; i < NA; i++) {
+      EV.text(c, NM[i], gx - 8, gy + i * gs + gs / 2, { size: 10.5, align: "right", color: EV.col("text-dim") });
+      for (let j = 0; j < NA; j++) {
+        const v = reps ? freq[i][j] / reps : 0;
+        c.fillStyle = v ? EV.alpha(EV.col("accent"), 0.08 + 0.92 * Math.sqrt(v)) : EV.col("surface");
+        c.fillRect(gx + j * gs + 1, gy + i * gs + 1, gs - 2, gs - 2);
+        if (i === 0) EV.text(c, String(j + 1), gx + j * gs + gs / 2, gy - 4, { size: 9.5, align: "center", base: "bottom", color: EV.col("text-faint") });
+      }
+    }
+    EV.set("lt-o1", reps ? EV.pct(freq[0][0] / reps, 0) : "—", reps && freq[0][0] / reps < 0.6 ? "bad" : "good");
+    EV.set("lt-o2", reps ? (rankErr / reps / NA).toFixed(2) + "칸" : "—");
+    EV.set("lt-o3", reps ? EV.pct(freq[NA - 1][0] / reps, 1) : "—");
+    EV.set("lt-o4", String(reps));
+  }
+  EV.wire(["lt-g", "lt-n", "lt-k"], () => { reset(); for (let t = 0; t < 30; t++) once(); cv.redraw(); }, { "lt-g": (v) => (v * 100).toFixed(2) + "%p", "lt-k": (v) => v + "회" });
+  EV.player("lt-play", EV.el("sim-lottery"), (dt) => { if (reps >= 500) reset(); acc += dt * 40; while (acc >= 1 && reps < 500) { once(); acc -= 1; } cv.redraw(); if (reps >= 500) return false; });
+})();
+
+/* ---------------- 3. 보고서 조건표 ---------------- */
+(function () {
+  const ITEMS = [
+    ["모델 이름과 정확한 버전·날짜 스냅숏", 4, true],
+    ["하네스 이름과 커밋, 시스템 프롬프트 전문", 6, true],
+    ["단계·시간·토큰 한도", 5, true],
+    ["샘플링 설정 (온도, top-p, 최대 출력 길이)", 2, true],
+    ["과제당 실행 횟수와 집계 방법 (평균, pass@k)", 3, true],
+    ["사용한 과제 ID 목록 (부분집합이면 특히)", 4, true],
+    ["채점기 버전과 판정 규칙", 3, true],
+    ["인프라 오류율과 처리 정책", 2, true],
+    ["환경 이미지 다이제스트와 네트워크 설정", 3, true],
+    ["표준오차 또는 신뢰구간", 0, true],
+    ["평가를 돌린 GPU 서버의 위치(도시)", 0, false],
+    ["평가 담당자의 이름", 0, false],
+    ["보고서를 쓴 날의 요일", 0, false],
+  ];
+  const r = EV.rng(8);
+  const order = ITEMS.map((_, i) => i).sort(() => r() - 0.5);
+  const box = EV.el("ck-list");
+  box.innerHTML = order.map((i) => `<label style="--k:var(--ctx)"><input type="checkbox" data-i="${i}"><span>${EV.esc(ITEMS[i][0])}</span></label>`).join("");
+  function up() {
+    const on = new Set(EV.$$("input", box).filter((x) => x.checked).map((x) => +x.dataset.i));
+    let ess = 0, extra = 0, varSum = 0, missingCI = false;
+    ITEMS.forEach(([, v, need], i) => { if (need) { if (on.has(i)) ess++; else { varSum += v * v; if (v === 0) missingCI = true; } } else if (on.has(i)) extra++; });
+    const err = Math.sqrt(varSum);
+    EV.set("ck-o1", `${ess} / 10`, ess === 10 ? "good" : "");
+    EV.set("ck-o2", String(extra), extra ? "warn" : "good");
+    EV.set("ck-o3", "± " + err.toFixed(1) + "%p", err < 1 ? "good" : err > 6 ? "bad" : "warn");
+    const fb = EV.el("ck-fb");
+    if (ess === 10 && !extra) { fb.style.setProperty("--k", "var(--env)"); fb.innerHTML = "<b>재현 가능한 조건표입니다</b> — 다른 사람이 같은 조건으로 다시 돌려 표본 오차 안에서 같은 점수를 낼 수 있습니다."; }
+    else { fb.style.removeProperty("--k"); fb.innerHTML = (ess < 10 ? `빠진 필수 항목 ${10 - ess}개.` : "필수 항목은 다 넣었습니다.") + (missingCI ? " 신뢰구간이 없으면 재현 결과가 ‘같은지’ 판단할 기준도 없습니다." : "") + (extra ? ` 불필요한 항목 ${extra}개는 점수에 영향을 주지 않습니다.` : ""); }
+  }
+  box.addEventListener("change", up);
+  up();
+})();
+</script>
+</body>
+</html>
