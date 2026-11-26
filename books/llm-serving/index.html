@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ServeBook · LLM 서빙과 에이전트 교과서</title>
+<meta name="description" content="에이전트가 보낸 요청 하나가 vLLM 같은 서빙 엔진을 거쳐 GPU 위의 LLM에서 토큰이 되어 돌아오기까지. 채팅 템플릿, 프리필과 디코드, KV 캐시와 PagedAttention, 연속 배칭, 프리픽스 캐싱, API 형식, SSE 스트리밍, ReAct 루프의 API 흐름, 양자화와 추측 디코딩을 애니메이션 도해와 36개 실험으로 배운다.">
+<meta name="theme-color" content="#0c111d">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ServeBook · LLM 서빙과 에이전트 교과서">
+<meta property="og:description" content="에이전트에서 GPU까지, 요청 하나의 여행 — 슬라이더를 움직이며 배우는 LLM 서빙.">
+<meta property="og:image" content="cover.svg">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/common.js"></script>
+<style>
+  .chain svg { min-width: 900px; }
+  .chain a:hover rect, .chain a:hover circle { filter: brightness(1.06); stroke-width: 2.4; }
+  .chain a { cursor: pointer; }
+</style>
+</head>
+<body data-root="">
+
+<main>
+<section class="home-hero">
+  <div class="inner">
+    <div>
+      <div class="eyebrow">Interactive LLM Serving &amp; Agent Textbook</div>
+      <h1>에이전트에서 GPU까지,<br><span class="grad">요청 하나의 여행</span></h1>
+      <p>코딩 에이전트가 “테스트를 돌려 볼게요”라고 말하기 전까지, 그 뒤에서는 무슨 일이 일어날까? 에이전트는 JSON 요청을 HTTP로 보내고, 서빙 엔진은 그것을 특수 토큰이 박힌 한 줄의 텍스트로 렌더링해 토큰 ID로 바꾸고, 스케줄러는 다른 사람들의 요청과 한 배치에 태워 GPU로 보내고, 모델은 KV 캐시를 채우며 한 토큰씩 만들어 SSE 스트림으로 돌려보낸다. 도구 호출이 나오면 에이전트는 도구를 실행하고 같은 일을 다시 한다. 이 책은 <b>그 왕복 전체</b>를 층마다 열어 본다. 무엇이 오가고, 어디서 시간이 들고, 무엇이 캐시되는지 직접 숫자를 바꿔 가며 확인한다.</p>
+      <div class="cta">
+        <a class="primary" href="chapters/stack.html">1장부터 시작하기 →</a>
+        <a class="ghost" href="chapters/react.html#sim-react">ReAct 루프 API 따라가기</a>
+      </div>
+      <div class="hero-badges">
+        <span>12개 챕터</span><span>36개 인터랙티브 실험</span><span>애니메이션 도해</span><span>에이전트 개발자 · 인프라 엔지니어 · 학습자</span>
+      </div>
+    </div>
+    <div class="hero-viz" id="hero" aria-label="3D 서빙 엔진. 위쪽 고리의 파란 에이전트들이 요청 구슬을 쏘면 청록 스케줄러 고리에 줄을 서고, 아래쪽 보라색 GPU 판 위로 한 배치씩 내려간다. GPU 판의 노란 KV 캐시 블록은 요청마다 칸이 채워지고, 앞부분이 같은 요청은 초록으로 빛나는 공유 블록을 다시 쓴다. 만들어진 토큰은 작은 점이 되어 에이전트로 되돌아가고, 도구 호출이 나오면 주황 도구 상자에 다녀온다.">
+      <canvas></canvas>
+      <span class="hint">드래그해서 돌려 보세요 · 노랑 = 새로 채운 KV 블록 · 초록 = 다시 쓴 프리픽스</span>
+      <div class="term-log" aria-live="off"></div>
+    </div>
+  </div>
+</section>
+
+<section class="home-section">
+  <h2>요청 한 번의 왕복</h2>
+  <p class="sub">한 문장으로: <b>에이전트가 messages와 tools를 JSON으로 보내면, 서빙 엔진은 채팅 템플릿으로 렌더링해 토큰 ID로 바꾸고, 스케줄러가 다른 요청과 묶어 GPU에서 forward를 돌리며, 모델은 KV 캐시를 채우고 다음 토큰을 하나씩 뽑아 스트림으로 돌려보낸다. 도구 호출이면 에이전트가 실행하고 결과를 붙여 다시 보낸다.</b> 블록을 누르면 해당 장으로 이동합니다.</p>
+  <figure class="diagram chain">
+    <svg viewBox="0 0 1120 520" role="img" aria-label="요청 한 번의 왕복: 에이전트, HTTP API, 채팅 템플릿과 토크나이저, 스케줄러, KV 캐시, GPU 위의 모델, 샘플러와 디토크나이저. 결과는 SSE 스트림으로 에이전트에 돌아오고, 도구 호출이면 에이전트가 도구를 실행해 다시 요청한다.">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker>
+        <marker id="arrc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--ctx)"/></marker>
+        <marker id="arrs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--state)"/></marker>
+        <marker id="arrh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent-2)"/></marker>
+        <marker id="arru" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--user)"/></marker>
+        <marker id="arrt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--tool)"/></marker>
+      </defs>
+      <text x="560" y="512" text-anchor="middle" class="t-dim">파랑 = 에이전트 · 청록 = 서빙 엔진 · 보라 = 모델·GPU 연산 · 노랑 = KV 캐시·메모리 · 초록 = 캐시 적중 · 빨강 = 미스·오류 · 주황 = 도구·사람 · 회색 = 네트워크</text>
+      <!-- 위 띠: 사람과 도구 -->
+      <g transform="translate(14,18)">
+        <rect width="250" height="56" rx="12" class="f-acc2-soft"/>
+        <circle cx="30" cy="22" r="9" fill="none" stroke="var(--accent-2)" stroke-width="2.2"/><path d="M14 46 C 14 32, 46 32, 46 46" fill="none" stroke="var(--accent-2)" stroke-width="2.2"/>
+        <text x="62" y="25" class="t-b">사람: 일을 맡긴다</text>
+        <text x="62" y="44" class="t-mono" style="font-size:10px">“테스트 깨진 거 고쳐 줘”</text>
+      </g>
+      <a href="chapters/react.html"><g transform="translate(284,18)">
+        <rect width="300" height="56" rx="12" class="f-acc2-soft"/>
+        <rect x="14" y="14" width="28" height="28" rx="6" fill="none" stroke="var(--accent-2)" stroke-width="2.2"/><path d="M22 28 h12 M28 22 v12" stroke="var(--accent-2)" stroke-width="2.2"/>
+        <text x="54" y="25" class="t-b">도구: 셸 · 파일 · 웹 · 날씨 API</text>
+        <text x="54" y="44" class="t-mono" style="font-size:10px">tool_calls → 실행 → tool 결과 (Ch.10)</text>
+      </g></a>
+      <path d="M78 76 V112" stroke="var(--accent-2)" stroke-width="2" marker-end="url(#arrh)"/>
+      <path d="M118 112 C 118 92, 300 98, 330 78" fill="none" stroke="var(--accent-2)" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrh)"/>
+      <path d="M360 78 C 340 104, 170 100, 140 112" fill="none" stroke="var(--accent-2)" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrh)"/>
+      <!-- 1 에이전트 -->
+      <a href="chapters/react.html"><g transform="translate(14,116)">
+        <rect width="128" height="156" rx="12" class="f-acc-soft"/>
+        <text x="64" y="24" text-anchor="middle" class="t-b">에이전트</text>
+        <circle cx="64" cy="64" r="22" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-dasharray="6 4" class="flow"/>
+        <text x="64" y="68" text-anchor="middle" class="t-mono" style="font-size:9.5px;fill:var(--accent)">ReAct</text>
+        <text x="64" y="106" text-anchor="middle" class="t-mono" style="font-size:9.5px">messages[]</text>
+        <text x="64" y="120" text-anchor="middle" class="t-mono" style="font-size:9.5px">+ tools[]</text>
+        <text x="64" y="176" text-anchor="middle" class="t-mono">Ch.01 · 10</text>
+      </g></a>
+      <path d="M144 176 H164" stroke="var(--accent)" stroke-width="2" marker-end="url(#arr)"/>
+      <!-- 2 HTTP API -->
+      <a href="chapters/api.html"><g transform="translate(168,116)">
+        <rect width="150" height="156" rx="12" class="soft-ctx"/>
+        <text x="75" y="24" text-anchor="middle" class="t-b">HTTP API 서버</text>
+        <rect x="12" y="36" width="126" height="20" rx="5" class="f-elev"/>
+        <text x="75" y="50" text-anchor="middle" class="t-mono" style="font-size:9px">POST /v1/chat/completions</text>
+        <text x="75" y="76" text-anchor="middle" class="t-mono" style="font-size:9.5px">JSON 검증</text>
+        <text x="75" y="91" text-anchor="middle" class="t-mono" style="font-size:9.5px">인증 · 속도 제한</text>
+        <text x="75" y="106" text-anchor="middle" class="t-mono" style="font-size:9.5px">OpenAI · Anthropic</text>
+        <text x="75" y="120" text-anchor="middle" class="t-mono" style="font-size:9.5px">· Gemini 형식</text>
+        <text x="75" y="176" text-anchor="middle" class="t-mono">Ch.08</text>
+      </g></a>
+      <path d="M320 176 H338" stroke="var(--ctx)" stroke-width="2" marker-end="url(#arrc)"/>
+      <!-- 3 템플릿·토크나이저 -->
+      <a href="chapters/tokens.html"><g transform="translate(342,116)">
+        <rect width="140" height="156" rx="12" class="soft-ctx"/>
+        <text x="70" y="24" text-anchor="middle" class="t-b">템플릿 · 토크나이저</text>
+        <text x="70" y="48" text-anchor="middle" class="t-mono" style="font-size:9.5px;fill:var(--state)">&lt;|im_start|&gt;user</text>
+        <text x="70" y="62" text-anchor="middle" class="t-mono" style="font-size:9.5px">테스트 고쳐 줘</text>
+        <text x="70" y="76" text-anchor="middle" class="t-mono" style="font-size:9.5px;fill:var(--state)">&lt;|im_end|&gt;</text>
+        <g transform="translate(14,88)"><rect width="34" height="16" rx="3" class="soft-ctx"/><rect x="38" width="34" height="16" rx="3" class="soft-ctx"/><rect x="76" width="36" height="16" rx="3" class="soft-ctx"/></g>
+        <text x="70" y="124" text-anchor="middle" class="t-mono" style="font-size:9px">[151644, 872, 198…]</text>
+        <text x="70" y="176" text-anchor="middle" class="t-mono">Ch.02</text>
+      </g></a>
+      <path d="M484 176 H502" stroke="var(--ctx)" stroke-width="2" marker-end="url(#arrc)"/>
+      <!-- 4 스케줄러 -->
+      <a href="chapters/batching.html"><g transform="translate(506,116)">
+        <rect width="140" height="156" rx="12" class="soft-ctx"/>
+        <text x="70" y="24" text-anchor="middle" class="t-b">스케줄러</text>
+        <g transform="translate(16,36)">
+          <rect width="108" height="12" rx="3" fill="var(--accent)" opacity=".75"/>
+          <rect y="16" width="70" height="12" rx="3" fill="var(--accent)" opacity=".5"/><rect x="74" y="16" width="34" height="12" rx="3" fill="var(--accent-2)" opacity=".6"/>
+          <rect y="32" width="40" height="12" rx="3" fill="var(--accent)" opacity=".35"/><rect x="44" y="32" width="64" height="12" rx="3" fill="var(--state)" opacity=".55"/>
+          <rect y="48" width="96" height="12" rx="3" fill="var(--accent)" opacity=".6"/>
+        </g>
+        <text x="70" y="114" text-anchor="middle" class="t-mono" style="font-size:9.5px">연속 배칭</text>
+        <text x="70" y="128" text-anchor="middle" class="t-mono" style="font-size:9.5px">토큰 예산 · 선점</text>
+        <text x="70" y="176" text-anchor="middle" class="t-mono">Ch.06</text>
+      </g></a>
+      <path d="M648 176 H666" stroke="var(--ctx)" stroke-width="2" marker-end="url(#arrc)"/>
+      <!-- 5 KV 캐시 -->
+      <a href="chapters/kvcache.html"><g transform="translate(670,116)">
+        <rect width="140" height="156" rx="12" class="soft-tool"/>
+        <text x="70" y="24" text-anchor="middle" class="t-b">KV 캐시 블록</text>
+        <g transform="translate(22,36)">
+          <rect width="20" height="16" rx="3" class="soft-env"/><rect x="24" width="20" height="16" rx="3" class="soft-env"/><rect x="48" width="20" height="16" rx="3" class="soft-tool"/><rect x="72" width="20" height="16" rx="3" fill="none" stroke="var(--border)"/>
+          <rect y="20" width="20" height="16" rx="3" class="soft-tool"/><rect x="24" y="20" width="20" height="16" rx="3" fill="none" stroke="var(--border)"/><rect x="48" y="20" width="20" height="16" rx="3" class="soft-env"/><rect x="72" y="20" width="20" height="16" rx="3" class="soft-tool"/>
+          <rect y="40" width="20" height="16" rx="3" fill="none" stroke="var(--border)"/><rect x="24" y="40" width="20" height="16" rx="3" class="soft-tool"/><rect x="48" y="40" width="20" height="16" rx="3" fill="none" stroke="var(--border)"/><rect x="72" y="40" width="20" height="16" rx="3" class="soft-guard"/>
+        </g>
+        <text x="70" y="114" text-anchor="middle" class="t-mono" style="font-size:9.5px">PagedAttention</text>
+        <text x="70" y="128" text-anchor="middle" class="t-mono" style="font-size:9.5px;fill:var(--env)">프리픽스 적중</text>
+        <text x="70" y="176" text-anchor="middle" class="t-mono">Ch.05 · 07</text>
+      </g></a>
+      <path d="M812 176 H830" stroke="var(--tool)" stroke-width="2" marker-end="url(#arrt)"/>
+      <!-- 6 GPU · 모델 -->
+      <a href="chapters/phases.html"><g transform="translate(834,116)">
+        <rect width="140" height="156" rx="12" class="soft-state"/>
+        <text x="70" y="24" text-anchor="middle" class="t-b">GPU 위의 모델</text>
+        <g transform="translate(20,36)">
+          <rect width="100" height="10" rx="3" class="c-state" opacity=".3"/><rect y="13" width="100" height="10" rx="3" class="c-state" opacity=".45"/><rect y="26" width="100" height="10" rx="3" class="c-state" opacity=".6"/><rect y="39" width="100" height="10" rx="3" class="c-state" opacity=".8"/>
+        </g>
+        <text x="70" y="104" text-anchor="middle" class="t-mono" style="font-size:9.5px">프리필: 한꺼번에</text>
+        <text x="70" y="118" text-anchor="middle" class="t-mono" style="font-size:9.5px">디코드: 한 토큰씩</text>
+        <text x="70" y="176" text-anchor="middle" class="t-mono">Ch.03 · 04</text>
+      </g></a>
+      <path d="M976 176 H994" stroke="var(--state)" stroke-width="2" marker-end="url(#arrs)"/>
+      <!-- 7 샘플러 -->
+      <a href="chapters/model.html"><g transform="translate(998,116)">
+        <rect width="108" height="156" rx="12" class="soft-state"/>
+        <text x="54" y="24" text-anchor="middle" class="t-b">샘플러</text>
+        <g transform="translate(16,40)"><rect width="12" height="44" rx="2" class="c-state" opacity=".85"/><rect x="16" y="18" width="12" height="26" rx="2" class="c-state" opacity=".5"/><rect x="32" y="30" width="12" height="14" rx="2" class="c-state" opacity=".35"/><rect x="48" y="36" width="12" height="8" rx="2" class="c-state" opacity=".25"/><rect x="64" y="39" width="12" height="5" rx="2" class="c-state" opacity=".2"/></g>
+        <text x="54" y="104" text-anchor="middle" class="t-mono" style="font-size:9.5px">temperature</text>
+        <text x="54" y="118" text-anchor="middle" class="t-mono" style="font-size:9.5px">→ 토큰 → 글자</text>
+        <text x="54" y="176" text-anchor="middle" class="t-mono">Ch.03</text>
+      </g></a>
+      <!-- 되돌아오는 스트림 -->
+      <a href="chapters/streaming.html"><g>
+        <path d="M1052 276 V300 Q1052 316 1036 316 H94 Q78 316 78 300 V278" fill="none" stroke="var(--user)" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arru)"/>
+        <rect x="380" y="303" width="360" height="26" rx="13" class="f-elev"/><rect x="380" y="303" width="360" height="26" rx="13" class="soft-user"/>
+        <text x="560" y="321" text-anchor="middle" class="t" style="fill:var(--user);font-family:var(--mono);font-size:11.5px">SSE: data: {"delta":{"content":"테"}} … [DONE] (Ch.09)</text>
+      </g></a>
+      <!-- 하단 띠 -->
+      <g transform="translate(14,352)">
+        <rect width="1092" height="138" rx="14" class="f-surface"/>
+        <text x="16" y="26" class="t-b">더 깊이: 무엇이 시간을 쓰고, 무엇이 아껴지는가</text>
+        <a href="chapters/stack.html"><rect x="16" y="40" width="200" height="80" rx="10" class="soft-user"/><text x="116" y="66" text-anchor="middle" class="t-b">지연 분해</text><text x="116" y="88" text-anchor="middle" class="t-mono" style="font-size:10px">네트워크 · 대기 · 프리필</text><text x="116" y="104" text-anchor="middle" class="t-mono" style="font-size:10px">· 디코드 · 도구 Ch.01</text></a>
+        <a href="chapters/prefix.html"><rect x="230" y="40" width="200" height="80" rx="10" class="soft-env"/><text x="330" y="66" text-anchor="middle" class="t-b">프리픽스 · 프롬프트 캐시</text><text x="330" y="88" text-anchor="middle" class="t-mono" style="font-size:10px">같은 앞부분은 다시</text><text x="330" y="104" text-anchor="middle" class="t-mono" style="font-size:10px">계산하지 않는다 Ch.07</text></a>
+        <a href="chapters/api.html"><rect x="444" y="40" width="200" height="80" rx="10" class="soft-ctx"/><text x="544" y="66" text-anchor="middle" class="t-b">API 형식 · 스트리밍</text><text x="544" y="88" text-anchor="middle" class="t-mono" style="font-size:10px">같은 대화, 다섯 가지</text><text x="544" y="104" text-anchor="middle" class="t-mono" style="font-size:10px">적는 법 Ch.08 · 09</text></a>
+        <a href="chapters/speed.html"><rect x="658" y="40" width="200" height="80" rx="10" class="soft-state"/><text x="758" y="66" text-anchor="middle" class="t-b">양자화 · 추측 디코딩</text><text x="758" y="88" text-anchor="middle" class="t-mono" style="font-size:10px">더 빠르고 싸게,</text><text x="758" y="104" text-anchor="middle" class="t-mono" style="font-size:10px">그 대가는 Ch.11</text></a>
+        <a href="chapters/ops.html"><rect x="872" y="40" width="204" height="80" rx="10" class="soft-tool"/><text x="974" y="66" text-anchor="middle" class="t-b">라우팅 · 관측 · 설계</text><text x="974" y="88" text-anchor="middle" class="t-mono" style="font-size:10px">/metrics로 장애 읽기,</text><text x="974" y="104" text-anchor="middle" class="t-mono" style="font-size:10px">용어집 Ch.12</text></a>
+      </g>
+    </svg>
+    <figcaption><b>그림 0-1.</b> 요청 한 번의 왕복. 에이전트는 대화와 도구 목록을 JSON으로 보내고, 서빙 엔진은 그것을 모델이 학습한 형식의 텍스트로 렌더링한 뒤 토큰 ID로 바꾼다. 스케줄러는 매 단계 여러 요청을 한 배치로 묶고, GPU 위의 모델은 KV 캐시에 지난 토큰의 키·값을 쌓으며 다음 토큰의 확률을 내고, 샘플러가 하나를 골라 글자로 바꿔 스트림으로 보낸다. 응답이 도구 호출이면 에이전트가 도구를 실행하고 결과를 붙여 같은 왕복을 다시 시작한다. 이것이 ReAct 루프다.</figcaption>
+  </figure>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>이 책의 색 언어</h2>
+  <p class="sub">모든 그림과 실험에서 같은 색은 같은 역할을 뜻합니다. 표지 3D 그림의 색도 같습니다.</p>
+  <div class="colorlang">
+    <div style="--k:var(--accent)"><b>에이전트 · 클라이언트</b>요청을 만들고 응답을 읽는 쪽. messages, tools, ReAct 루프.</div>
+    <div style="--k:var(--ctx)"><b>서빙 엔진</b>API 서버, 템플릿과 토크나이저, 스케줄러, 도구 호출 파서.</div>
+    <div style="--k:var(--state)"><b>모델 · GPU 연산</b>가중치, forward, 어텐션, 로짓과 샘플링, 프리필과 디코드.</div>
+    <div style="--k:var(--tool)"><b>KV 캐시 · 메모리</b>KV 블록, GPU 메모리, 대역폭, 그리고 비용.</div>
+    <div style="--k:var(--env)"><b>캐시 적중 · 완료</b>재사용된 프리픽스 블록, 성공한 요청, 지켜진 지연 목표.</div>
+    <div style="--k:var(--guard)"><b>미스 · 오류 · 선점</b>캐시 미스, 메모리 부족, 형식 오류, 쫓겨난 요청.</div>
+    <div style="--k:var(--accent-2)"><b>도구 · 사람</b>도구 실행과 그 결과, 질문하는 사람, 바깥 세계.</div>
+    <div style="--k:var(--user)"><b>네트워크 · 대기</b>HTTP 왕복, 대기열, 스트림 위를 흐르는 바이트.</div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>숫자로 보는 LLM 서빙</h2>
+  <p class="sub">이 교과서를 끝내면 아래 숫자가 왜 중요한지, 서로 어떻게 얽혀 있는지 설명할 수 있게 됩니다.</p>
+  <div class="numbers">
+    <div><b>128 KiB</b><span>Llama 3.1 8B가 토큰 하나에 쓰는 KV 캐시(BF16, 32층 × KV 헤드 8 × 128차원 × 키·값). 3만 2천 토큰 대화 하나면 4 GiB다 (5장)</span></div>
+    <div><b>≈ 210 tok/s</b><span>H100(3.35 TB/s)에서 8B BF16 모델(16 GB)을 배치 1로 디코드할 때의 이론 상한. 토큰마다 가중치 전체를 읽어야 하기 때문이다 (4장)</span></div>
+    <div><b>&lt; 4%</b><span>PagedAttention 논문(2023)이 보고한 vLLM의 KV 메모리 낭비. 이전 시스템은 예약과 단편화로 60~80%를 버렸다 (5장)</span></div>
+    <div><b>0.1×</b><span>Anthropic 프롬프트 캐시를 읽을 때의 입력 토큰 가격 배율. 쓸 때는 1.25×. 에이전트 루프처럼 앞부분이 반복되면 입력 비용이 크게 준다 (7장)</span></div>
+    <div><b>≈ 295 FLOP/B</b><span>H100의 연산 대 대역폭 비. 디코드의 연산 강도는 대략 배치 크기와 같아서, 배치가 수백은 되어야 연산 천장에 닿는다 (4장)</span></div>
+    <div><b>2·N·T</b><span>파라미터 N개 모델이 토큰 T개를 처리하는 forward 연산량(FLOPs). 8B 모델이 2,000토큰 프롬프트를 읽는 데 약 32 TFLOP (3장)</span></div>
+    <div><b>(1−α<sup>k+1</sup>)/(1−α)</b><span>추측 디코딩에서 초안 k개를 큰 모델이 한 번 검증할 때 얻는 기대 토큰 수. α는 초안 하나가 받아들여질 확률 (11장)</span></div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>전체 챕터</h2>
+  <p class="sub">순서대로 읽어도 좋고, 관심 있는 장부터 골라 읽어도 됩니다. 각 장은 개념 → 그림 → 수식 → 실험 → 퀴즈 순서로 구성됩니다.</p>
+  <div class="ch-grid" id="chgrid"></div>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>추천 학습 경로</h2>
+  <p class="sub">목적에 따라 이렇게 읽어 보세요.</p>
+  <div class="paths">
+    <div class="path"><h3>에이전트를 만드는 개발자</h3><p>내 에이전트가 보내는 요청과 받는 응답, 캐시와 비용을 정확히 알고 싶다면.</p><div class="steps"><a href="chapters/stack.html">01</a><a href="chapters/api.html">08</a><a href="chapters/react.html">10</a><a href="chapters/prefix.html">07</a></div></div>
+    <div class="path"><h3>서빙 인프라 엔지니어</h3><p>vLLM이나 SGLang을 직접 띄우고 튜닝해야 한다면.</p><div class="steps"><a href="chapters/phases.html">04</a><a href="chapters/kvcache.html">05</a><a href="chapters/batching.html">06</a><a href="chapters/ops.html">12</a></div></div>
+    <div class="path"><h3>비용을 줄여야 하는 팀</h3><p>토큰 청구서와 GPU 시간을 줄이고 싶다면.</p><div class="steps"><a href="chapters/prefix.html">07</a><a href="chapters/speed.html">11</a><a href="chapters/batching.html">06</a><a href="chapters/ops.html">12</a></div></div>
+    <div class="path"><h3>모델 내부가 궁금한 학습자</h3><p>토큰이 어떻게 확률이 되고, 왜 메모리가 병목인지 그림으로 보고 싶다면.</p><div class="steps"><a href="chapters/tokens.html">02</a><a href="chapters/model.html">03</a><a href="chapters/phases.html">04</a><a href="chapters/kvcache.html">05</a></div></div>
+    <div class="path"><h3>함께 읽으면 좋은 책</h3><p>서빙 위에 올라가는 하네스와 에이전트를 더 깊게.</p><div class="steps"><a href="../agent-harness/">HarnessBook ↗</a><a href="../coding-agents/">LoopBook ↗</a><a href="../long-running/">MarathonBook ↗</a><a href="../agent-memory/">RecallBook ↗</a><a href="../eval-methods/">EvalBook ↗</a></div></div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:0;padding-bottom:20px">
+  <h2>이 사이트 사용법</h2>
+  <div class="flow">
+    <div><b>읽기</b>개념과 직관을 먼저. 영어 용어는 괄호로 병기합니다.</div>
+    <div><b>보기</b>SVG 도해와 애니메이션으로 요청, 토큰, 메모리 블록이 움직이는 모습을 그립니다.</div>
+    <div><b>만지기</b>실험의 슬라이더를 끝까지 움직여 보세요. 극단에서 배웁니다.</div>
+    <div><b>예측하기</b>버튼을 누르기 전에 결과를 먼저 짐작해 보세요.</div>
+    <div><b>확인하기</b>장마다 퀴즈, 마지막 장에서 종합 퀴즈로 마무리합니다.</div>
+  </div>
+</section>
+</main>
+
+<script src="js/hero.js"></script>
+<script>
+(function () {
+  const ICON = {
+    stack: '<circle cx="10" cy="27" r="7" fill="var(--accent)"/><path d="M18 27 H30" stroke="var(--accent)" stroke-width="2"/><rect x="30" y="17" width="14" height="20" rx="3" class="soft-ctx"/><path d="M44 27 H52" stroke="var(--ctx)" stroke-width="2"/><rect x="52" y="12" width="18" height="30" rx="3" class="soft-state"/><path d="M60 46 C 60 52, 10 52, 10 36" fill="none" stroke="var(--user)" stroke-width="1.8" stroke-dasharray="3 3"/>',
+    tokens: '<rect x="4" y="10" width="18" height="14" rx="3" class="soft-ctx"/><rect x="24" y="10" width="12" height="14" rx="3" class="soft-ctx"/><rect x="38" y="10" width="20" height="14" rx="3" class="soft-ctx"/><rect x="60" y="10" width="10" height="14" rx="3" class="soft-ctx"/><rect x="4" y="30" width="30" height="14" rx="3" fill="color-mix(in srgb, var(--state) 28%, transparent)" stroke="var(--state)"/><rect x="38" y="30" width="32" height="14" rx="3" class="soft-ctx"/>',
+    model: '<g fill="var(--state)"><rect x="8" y="6" width="58" height="7" rx="2" opacity=".3"/><rect x="8" y="16" width="58" height="7" rx="2" opacity=".45"/><rect x="8" y="26" width="58" height="7" rx="2" opacity=".6"/><rect x="8" y="36" width="58" height="7" rx="2" opacity=".8"/></g><path d="M37 50 V44" stroke="var(--accent)" stroke-width="3"/>',
+    phases: '<path d="M6 48 H70 M6 48 V4" stroke="var(--axis)" stroke-width="1.4"/><rect x="8" y="10" width="20" height="38" fill="color-mix(in srgb, var(--state) 40%, transparent)"/><g fill="var(--accent)"><rect x="32" y="36" width="4" height="12"/><rect x="39" y="36" width="4" height="12"/><rect x="46" y="36" width="4" height="12"/><rect x="53" y="36" width="4" height="12"/><rect x="60" y="36" width="4" height="12"/></g>',
+    kvcache: '<g><rect x="6" y="6" width="14" height="12" rx="2" class="soft-tool"/><rect x="22" y="6" width="14" height="12" rx="2" class="soft-tool"/><rect x="38" y="6" width="14" height="12" rx="2" fill="none" stroke="var(--border)"/><rect x="54" y="6" width="14" height="12" rx="2" class="soft-tool"/><rect x="6" y="22" width="14" height="12" rx="2" fill="none" stroke="var(--border)"/><rect x="22" y="22" width="14" height="12" rx="2" class="soft-env"/><rect x="38" y="22" width="14" height="12" rx="2" class="soft-tool"/><rect x="54" y="22" width="14" height="12" rx="2" fill="none" stroke="var(--border)"/><rect x="6" y="38" width="14" height="12" rx="2" class="soft-tool"/><rect x="22" y="38" width="14" height="12" rx="2" fill="none" stroke="var(--border)"/><rect x="38" y="38" width="14" height="12" rx="2" class="soft-env"/><rect x="54" y="38" width="14" height="12" rx="2" class="soft-tool"/></g>',
+    batching: '<g><rect x="4" y="6" width="46" height="9" rx="2" fill="var(--accent)" opacity=".7"/><rect x="52" y="6" width="18" height="9" rx="2" fill="var(--accent-2)" opacity=".7"/><rect x="4" y="19" width="26" height="9" rx="2" fill="var(--accent)" opacity=".5"/><rect x="32" y="19" width="38" height="9" rx="2" fill="var(--state)" opacity=".6"/><rect x="4" y="32" width="62" height="9" rx="2" fill="var(--accent)" opacity=".4"/><path d="M4 48 H70" stroke="var(--ctx)" stroke-width="2.4"/></g>',
+    prefix: '<circle cx="10" cy="27" r="5" fill="var(--env)"/><path d="M15 27 H30 M30 27 L44 12 M30 27 L44 27 M30 27 L44 42" stroke="var(--env)" stroke-width="2.2" fill="none"/><circle cx="30" cy="27" r="4" fill="var(--env)"/><circle cx="48" cy="12" r="4" fill="var(--tool)"/><circle cx="48" cy="27" r="4" fill="var(--tool)"/><circle cx="48" cy="42" r="4" fill="var(--guard)"/><path d="M52 12 H68 M52 27 H64" stroke="var(--tool)" stroke-width="2"/>',
+    api: '<rect x="4" y="6" width="30" height="42" rx="3" class="soft-ctx"/><rect x="40" y="6" width="30" height="42" rx="3" class="soft-state"/><path d="M9 16h18M9 24h12M9 32h18M45 16h18M45 24h14M45 32h10" stroke="var(--text-faint)" stroke-width="2"/><path d="M30 40 L44 40" stroke="var(--accent)" stroke-width="2"/>',
+    streaming: '<g fill="var(--user)"><rect x="4" y="10" width="10" height="6" rx="2"/><rect x="18" y="10" width="14" height="6" rx="2" opacity=".85"/><rect x="36" y="10" width="8" height="6" rx="2" opacity=".7"/><rect x="48" y="10" width="12" height="6" rx="2" opacity=".55"/></g><path d="M4 30 H40" stroke="var(--accent)" stroke-width="3"/><rect x="42" y="25" width="4" height="10" fill="var(--accent)"/><path d="M4 44 H66" stroke="var(--ctx)" stroke-width="1.6" stroke-dasharray="3 3"/>',
+    react: '<circle cx="20" cy="27" r="13" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-dasharray="5 3"/><text x="20" y="31" text-anchor="middle" style="font:700 9px var(--mono);fill:var(--accent)">LLM</text><path d="M34 22 H52" stroke="var(--accent-2)" stroke-width="2"/><path d="M52 32 H34" stroke="var(--accent-2)" stroke-width="2" stroke-dasharray="3 2"/><rect x="52" y="16" width="18" height="22" rx="3" fill="none" stroke="var(--accent-2)" stroke-width="2"/>',
+    speed: '<path d="M6 46 A 31 31 0 0 1 68 46" fill="none" stroke="var(--border)" stroke-width="5"/><path d="M6 46 A 31 31 0 0 1 56 22" fill="none" stroke="var(--state)" stroke-width="5"/><path d="M37 46 L56 24" stroke="var(--accent)" stroke-width="2.6"/><circle cx="37" cy="46" r="4" fill="var(--accent)"/>',
+    ops: '<path d="M6 48 H70 M6 48 V4" stroke="var(--axis)" stroke-width="1.4"/><path d="M8 40 L20 34 L30 38 L42 20 L52 26 L66 10" fill="none" stroke="var(--ctx)" stroke-width="2.4"/><path d="M8 30 H68" stroke="var(--guard)" stroke-width="1.4" stroke-dasharray="3 3"/><circle cx="42" cy="20" r="3.4" fill="var(--guard)"/>',
+  };
+  const tagName = { sim: "실험", anim: "애니메이션", viz: "시각화", game: "게임" };
+  document.getElementById("chgrid").innerHTML = SV.CHAPTERS.map((c) => `
+    <a class="ch-card" href="chapters/${c.slug}.html">
+      <svg class="ico" viewBox="0 0 74 54" aria-hidden="true">${ICON[c.slug] || ""}</svg>
+      <span class="num">CHAPTER ${c.num}</span>
+      <h3>${c.title}</h3>
+      <p>${c.desc}</p>
+      <span class="tags">${c.tags.map((t) => `<span>${tagName[t] || t}</span>`).join("")}</span>
+    </a>`).join("");
+})();
+</script>
+</body>
+</html>

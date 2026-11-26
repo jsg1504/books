@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>모델 안에서: forward 한 번과 샘플링 · ServeBook</title>
+<meta name="description" content="임베딩, 어텐션, MLP, LM 헤드를 지나는 forward 한 번의 파라미터와 연산량, 인과 마스크가 걸린 어텐션 지도, temperature·top-k·top-p·min-p 샘플링을 실험으로 본다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="model">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 03</div>
+    <h1>모델 안에서: forward 한 번과 샘플링</h1>
+    <p class="lead">서빙 엔진이 GPU에 넘긴 정수 배열은 모델 안에서 무엇이 될까? 디코더 전용 트랜스포머는 토큰마다 같은 일을 한다. 임베딩 표에서 벡터를 꺼내고, 같은 구조의 층을 수십 번 통과시키며 앞선 토큰들을 참고하고(어텐션), 각 위치에서 조금씩 변환하고(MLP), 마지막에 어휘 크기만 한 점수 벡터(로짓)를 낸다. 서빙의 거의 모든 성질, 즉 메모리, 속도, 캐시는 이 구조에서 나온다.</p>
+    <ul class="objectives">
+      <li>forward 한 번이 지나는 부품과 각 부품의 파라미터 수, 토큰당 연산량(≈ 2N FLOPs)을 계산할 수 있다.</li>
+      <li>인과 마스크가 걸린 어텐션에서 새 토큰이 앞선 토큰의 키·값을 읽어야 한다는 사실과 KV 캐시의 필요성을 연결할 수 있다.</li>
+      <li>temperature, top-k, top-p, min-p가 다음 토큰 분포를 어떻게 바꾸는지 설명하고, 에이전트에 맞는 값을 고를 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="anatomy">
+    <h2>forward 한 번의 해부</h2>
+    <p>Llama, Qwen, Mistral 같은 오늘날의 오픈 모델은 거의 같은 뼈대를 쓴다. 토큰 ID로 임베딩 행렬의 행을 꺼내 <var>d</var>차원 벡터를 만들고, <var>L</var>개의 층을 지난다. 층마다 RMSNorm → 어텐션(쿼리·키·값 투영, RoPE 위치 회전, 가중합, 출력 투영) → RMSNorm → MLP(SwiGLU: gate·up·down 세 행렬)가 잔차 연결로 이어진다. 마지막 정규화 뒤 LM 헤드가 어휘 크기 <var>V</var>의 로짓을 낸다.</p>
+    <div class="formula"><div class="eq">토큰당 FLOPs ≈ 2<var>N</var> + 4 · <var>L</var> · <var>T</var> · <var>h</var> · <var>d</var><sub>head</sub> &nbsp;·&nbsp; 가중치 바이트 = <var>N</var> × (BF16이면 2)</div>
+      <div class="where"><var>N</var>: 파라미터 수. 행렬 곱 한 번에 파라미터마다 곱셈과 덧셈 두 번이 든다. 둘째 항은 어텐션이 앞선 <var>T</var>개 토큰과 점수를 내고(QKᵀ) 값을 섞는(AV) 비용이다. 컨텍스트가 짧으면 2<var>N</var>이 지배하고, 수만 토큰이 되면 어텐션 항이 커진다.</div></div>
+    <div class="sim" id="sim-anat">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>모델 해부도 — 부품을 눌러 크기와 비용 보기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="an-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>모델</span><select id="an-m"><option value="l8" selected>Llama 3.1 8B</option><option value="q7">Qwen2.5 7B</option><option value="l70">Llama 3.1 70B</option></select></label>
+          <label class="ctrl"><span>컨텍스트 길이 T <output id="an-t-out"></output></span><input type="range" id="an-t" min="0" max="131072" step="1024" value="8192"></label>
+          <div class="btns"><button class="btn primary" id="an-play">▶ 토큰 흘려보내기</button></div>
+          <div class="kv" id="an-info" style="margin-top:6px"></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">전체 파라미터</span><span class="v" id="an-o1">—</span></div>
+        <div class="stat"><span class="k">BF16 가중치</span><span class="v" id="an-o2">—</span></div>
+        <div class="stat"><span class="k">토큰당 FLOPs (행렬 · 어텐션)</span><span class="v" id="an-o3">—</span></div>
+        <div class="stat"><span class="k">선택한 부품 비중</span><span class="v" id="an-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 그림의 상자를 눌러 부품을 고르면 오른쪽에 행렬 모양과 파라미터 수가 나온다. 8B 모델에서 MLP가 파라미터의 약 70%를 차지한다. ② 어텐션 투영에서 K·V의 크기가 Q의 1/4인 것을 보자. KV 헤드가 8개뿐인 GQA 때문이고, 이것이 KV 캐시를 작게 만든다(5장). ③ 8B 모델에서 컨텍스트 8K일 때 토큰당 어텐션 연산은 행렬 연산의 4분의 1 남짓이지만, 13만 토큰으로 올리면 네 배를 넘는다. 긴 대화일수록 토큰 하나가 비싸지는 이유다. ④ 임베딩과 LM 헤드는 어휘 크기에 비례한다. Qwen의 15만 어휘는 7B 모델에서 무시할 수 없는 몫이다.</div>
+    </div>
+  </section>
+
+  <section id="attention">
+    <h2>어텐션: 앞의 토큰들을 본다</h2>
+    <p>어텐션에서 각 토큰은 쿼리 <var>q</var>를 만들어 앞선 모든 토큰의 키 <var>k</var>와 내적하고, softmax로 가중치를 정해 값 <var>v</var>들을 섞는다. 생성 모델은 미래를 볼 수 없으므로 자기보다 뒤의 토큰은 가린다. 이것이 <span class="term">인과 마스크</span><span class="en">causal mask</span>다. 그래서 새 토큰 하나를 만들 때 필요한 것은 <b>앞선 토큰들의 k와 v뿐</b>이고, 이것들은 한번 계산하면 바뀌지 않는다. 저장해 두고 다시 쓰자는 생각이 KV 캐시다.</p>
+    <div class="formula"><div class="eq">Attention(<var>q</var><sub>t</sub>) = Σ<sub><var>i</var> ≤ <var>t</var></sub> softmax<sub><var>i</var></sub>( <var>q</var><sub>t</sub> · <var>k</var><sub><var>i</var></sub> / √<var>d</var><sub>head</sub> ) · <var>v</var><sub><var>i</var></sub></div>
+      <div class="where">합은 <var>i</var> ≤ <var>t</var>, 즉 자기와 앞선 토큰에서만 이루어진다. 층마다, 헤드마다 따로 계산한다. 디코드에서 <var>q</var><sub>t</sub>는 새 토큰 하나뿐이지만, <var>k</var>와 <var>v</var>는 지금까지의 모든 토큰이다.</div></div>
+    <div class="sim" id="sim-attn">
+      <div class="sim-head"><span class="sim-tag">VISUALIZER</span><h3>어텐션 지도 — 토큰을 눌러 무엇을 보는지 확인</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row">
+          <div class="ctrl"><span>헤드 유형 (예시 패턴)</span><div class="seg" id="at-h"><button data-v="prev" class="on">직전 토큰</button><button data-v="sink">첫 토큰(싱크)</button><button data-v="sem">내용 연결</button><button data-v="avg">고르게</button></div></div>
+          <label class="check"><input type="checkbox" id="at-cache"> KV 캐시 표시 (디코드 시점)</label>
+        </div>
+        <div class="sim-view"><canvas id="at-cv"></canvas></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">쿼리 토큰</span><span class="v" id="at-o1">—</span></div>
+        <div class="stat"><span class="k">가장 많이 본 토큰</span><span class="v" id="at-o2">—</span></div>
+        <div class="stat"><span class="k">읽어야 하는 K·V 수</span><span class="v" id="at-o3">—</span></div>
+        <div class="stat"><span class="k">가려진 미래 칸</span><span class="v" id="at-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 행이 쿼리 토큰, 열이 키 토큰이다. 칸이 진할수록 가중치가 크다. 대각선 위쪽 회색 삼각형이 인과 마스크다. ① 아래쪽 토큰(예: “weather”)을 눌러 보자. 그 행은 앞선 토큰 모두를 볼 수 있다. ② “내용 연결” 헤드에서 “get_weather”와 “city”는 질문 속 “날씨”와 “서울”을 강하게 본다. 이런 연결 덕분에 모델이 도구 인자를 채운다. ③ “KV 캐시 표시”를 켜면 디코드 시점의 모습이 된다. 새 토큰(맨 아래 행) 하나의 쿼리만 계산하고, 위쪽 행들의 K·V는 캐시에서 읽는다. ④ 패턴은 실제 모델에서 관찰되는 대표 유형을 흉내 낸 예시값이다. 실제 모델에는 층마다 수십 개의 헤드가 섞여 있다.</div>
+    </div>
+  </section>
+
+  <section id="sampling">
+    <h2>로짓에서 토큰으로: 샘플링</h2>
+    <p>마지막 층은 어휘의 모든 토큰에 대한 점수, 즉 <span class="term">로짓</span><span class="en">logits</span>을 낸다. 샘플러는 이것을 확률로 바꿔 하나를 고른다. 여기에 끼어드는 손잡이들이 API의 <code>temperature</code>, <code>top_p</code>, 그리고 vLLM 같은 엔진이 추가로 받는 <code>top_k</code>, <code>min_p</code>다. 순서는 엔진마다 조금 다르지만, 대체로 온도로 나눈 뒤 후보를 거르고 남은 것끼리 다시 정규화해 뽑는다.</p>
+    <div class="formula"><div class="eq"><var>p</var><sub><var>i</var></sub> = <span class="frac"><span>exp(<var>z</var><sub><var>i</var></sub> / τ)</span><span>Σ<sub><var>j</var></sub> exp(<var>z</var><sub><var>j</var></sub> / τ)</span></span> &nbsp;·&nbsp; top-k: 상위 k개만 &nbsp;·&nbsp; top-p: 누적 확률 p까지 &nbsp;·&nbsp; min-p: <var>p</var><sub><var>i</var></sub> ≥ min_p · <var>p</var><sub>max</sub></div>
+      <div class="where">τ → 0이면 가장 큰 로짓만 남는 탐욕(greedy) 디코딩이 된다. τ가 크면 분포가 평평해진다. 도구 호출처럼 형식이 정해진 출력에는 낮은 τ가, 브레인스토밍에는 높은 τ가 어울린다. 같은 프롬프트에 같은 시드여도 배치 구성과 부동소수점 연산 순서 때문에 결과가 달라질 수 있다.</div></div>
+    <div class="sim" id="sim-sample">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>샘플링 손잡이 — 같은 로짓, 다른 선택</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="sp-cv"></canvas></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>상황</span><div class="seg" id="sp-sc"><button data-v="tool" class="on">도구 호출 직전</button><button data-v="story">이야기 다음 단어</button><button data-v="arg">인자 값</button></div></div>
+          <label class="ctrl"><span>temperature τ <output id="sp-t-out"></output></span><input type="range" id="sp-t" min="0" max="2" step="0.05" value="1"></label>
+          <label class="ctrl"><span>top-k <output id="sp-k-out"></output></span><input type="range" id="sp-k" min="1" max="12" step="1" value="12"></label>
+          <label class="ctrl"><span>top-p <output id="sp-p-out"></output></span><input type="range" id="sp-p" min="0.05" max="1" step="0.01" value="1"></label>
+          <label class="ctrl"><span>min-p <output id="sp-m-out"></output></span><input type="range" id="sp-m" min="0" max="0.5" step="0.01" value="0"></label>
+          <div class="btns"><button class="btn primary" id="sp-draw">200번 뽑기</button><button class="btn" id="sp-reset">초기화</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">남은 후보</span><span class="v" id="sp-o1">—</span></div>
+        <div class="stat"><span class="k">1위 확률</span><span class="v" id="sp-o2">—</span></div>
+        <div class="stat"><span class="k">엔트로피 (비트)</span><span class="v" id="sp-o3">—</span></div>
+        <div class="stat"><span class="k">형식을 깨는 토큰 확률</span><span class="v" id="sp-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 회색 막대는 원래 확률(τ = 1), 색 막대는 손잡이를 적용한 뒤의 확률이다. 걸러진 후보는 빗금으로 표시된다. 왼쪽에 빨간 점이 붙은 후보는 이 상황에서 형식을 깨는 토큰이다. ① “도구 호출 직전”에서 τ를 1.5로 올리면 &lt;tool_call&gt; 대신 그냥 말로 답하거나 엉뚱한 토큰이 나올 확률이 커진다. 에이전트용 요청에 낮은 온도를 쓰는 이유다. ② top-p를 0.9로 내리면 꼬리의 이상한 후보가 잘린다. ③ “이야기 다음 단어”는 원래 분포가 평평하다. τ = 0이면 매번 같은 단어만 나온다. ④ min-p는 1위 확률에 비례해 문턱을 정하므로, 분포가 뾰족할 때는 많이 자르고 평평할 때는 적게 자른다. 형식을 확실히 지키게 하려면 샘플링 손잡이보다 제약 디코딩(10장)이 낫다.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>forward 한 번은 임베딩 → (어텐션 + MLP) × L → LM 헤드다. 토큰당 연산량은 약 2N FLOPs이고, MLP가 파라미터의 대부분이다.</li>
+      <li>인과 마스크 때문에 새 토큰은 앞선 토큰들의 K·V만 필요하다. 그것을 저장해 두는 것이 KV 캐시다.</li>
+      <li>긴 컨텍스트에서는 어텐션 연산과 KV 읽기가 커져 토큰 하나가 비싸진다.</li>
+      <li>temperature, top-k, top-p, min-p는 분포를 깎고 펼친다. 도구 호출에는 낮은 온도, 형식 보장에는 제약 디코딩.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 8B 모델이 프롬프트 1,000토큰을 처리하는 데 드는 행렬 연산량은 대략?</p><div class="opts">
+        <button class="opt">8 GFLOP</button>
+        <button class="opt" data-correct>16 TFLOP</button>
+        <button class="opt">8 PFLOP</button>
+      </div><div class="quiz-exp">2 × 8×10⁹ × 1,000 = 1.6×10¹³ FLOPs.</div></div>
+      <div class="quiz-q"><p>2. 디코드 단계에서 새 토큰 하나를 만들 때 어텐션이 읽어야 하는 것은?</p><div class="opts">
+        <button class="opt">새 토큰의 K·V만</button>
+        <button class="opt" data-correct>앞선 모든 토큰의 K·V (층마다)</button>
+        <button class="opt">다음에 올 토큰의 K·V</button>
+      </div><div class="quiz-exp">쿼리는 하나지만 키·값은 지금까지의 모든 토큰이다. 그래서 컨텍스트가 길수록 디코드가 느려진다.</div></div>
+      <div class="quiz-q"><p>3. temperature를 0에 가깝게 내리면?</p><div class="opts">
+        <button class="opt" data-correct>가장 확률 높은 토큰만 고르는 탐욕 디코딩에 가까워진다</button>
+        <button class="opt">모든 토큰이 같은 확률이 된다</button>
+        <button class="opt">출력 길이가 짧아진다</button>
+      </div><div class="quiz-exp">로짓을 작은 수로 나누면 차이가 커져 1위가 거의 모든 확률을 가져간다.</div></div>
+      <div class="quiz-q"><p>4. 도구 호출 JSON이 가끔 깨지는 에이전트에 가장 확실한 해결책은?</p><div class="opts">
+        <button class="opt">temperature를 2로 올린다</button>
+        <button class="opt">top-k를 1000으로 올린다</button>
+        <button class="opt" data-correct>스키마를 어기는 토큰을 가리는 제약 디코딩을 쓴다</button>
+      </div><div class="quiz-exp">샘플링 손잡이는 확률을 줄일 뿐 0으로 만들지 못한다. 제약 디코딩은 규칙을 어기는 토큰의 확률을 0으로 만든다.</div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 모델 해부도 ---------------- */
+(function () {
+  let sel = "mlp", tok = -1;
+  function parts(m) {
+    const q = m.d * m.h * m.hd, kv = 2 * m.d * m.kvh * m.hd, o = m.h * m.hd * m.d, mlp = 3 * m.d * m.ff;
+    return [
+      { id: "emb", n: "임베딩", k: "ctx", P: m.V * m.d, shape: `[${m.V.toLocaleString()} × ${m.d}]`, desc: "토큰 ID로 행 하나를 꺼낸다. 연산은 거의 없고 조회만 한다." },
+      { id: "norm1", n: "RMSNorm", k: "user", P: m.L * m.d, shape: `[${m.d}] × ${m.L}층`, desc: "벡터 크기를 정규화한다. 파라미터는 아주 작다." },
+      { id: "qkv", n: "Q · K · V 투영", k: "state", P: m.L * (q + kv), shape: `Q [${m.d} × ${m.h * m.hd}] · K,V [${m.d} × ${m.kvh * m.hd}] × 2`, desc: `쿼리 헤드 ${m.h}개, KV 헤드 ${m.kvh}개(GQA). K·V가 KV 캐시에 저장된다.` },
+      { id: "attn", n: "어텐션 (QKᵀ, AV)", k: "tool", P: 0, shape: `헤드 ${m.h}개 × 컨텍스트 T`, desc: "파라미터는 없다. 대신 앞선 토큰들의 K·V를 읽고 T에 비례하는 연산을 한다." },
+      { id: "o", n: "출력 투영 O", k: "state", P: m.L * o, shape: `[${m.h * m.hd} × ${m.d}]`, desc: "헤드들의 결과를 다시 d차원으로 합친다." },
+      { id: "mlp", n: "MLP (gate · up · down)", k: "state", P: m.L * mlp, shape: `[${m.d} × ${m.ff}] × 2 + [${m.ff} × ${m.d}]`, desc: "SwiGLU. 위치마다 독립적으로 넓혔다 좁힌다. 파라미터의 대부분이 여기 있다." },
+      { id: "head", n: "LM 헤드", k: "ctx", P: m.V * m.d, shape: `[${m.d} × ${m.V.toLocaleString()}]`, desc: "어휘 전체에 대한 로짓을 낸다. 프리필에서는 마지막 위치만 계산하면 된다." },
+    ];
+  }
+  const cv = SV.canvas("an-cv", { aspect: 0.95, draw });
+  let boxes = [];
+  function draw(c, w, h) {
+    const m = SV.MODELS[SV.el("an-m").value], P = parts(m), tot = P.reduce((s, p) => s + p.P, 0);
+    boxes = [];
+    const cx = w / 2, bw = Math.min(300, w - 40), top = 26, bot = h - 20;
+    /* 위에서 아래로: 로짓 ← 헤드 ← [층] ← 임베딩 */
+    const rows = [["head", 0.07], ["layer", 0.66], ["emb", 0.07]];
+    const gap = 14, avail = bot - top - gap * 2;
+    let y = top;
+    SV.text(c, "로짓 [" + m.V.toLocaleString() + "]", cx, 12, { size: 11, mono: true, align: "center", color: SV.col("state") });
+    rows.forEach(([id, f]) => {
+      const hh = avail * (f / 0.8);
+      if (id === "layer") {
+        c.strokeStyle = SV.alpha(SV.col("state"), 0.5); c.setLineDash([5, 4]); SV.rrect(c, cx - bw / 2 - 8, y, bw + 16, hh, 12); c.stroke(); c.setLineDash([]);
+        SV.text(c, `× ${m.L}층`, cx + bw / 2 + 4, y + 12, { size: 11, weight: 700, align: "right", color: SV.col("state") });
+        const sub = ["mlp", "norm1", "o", "attn", "qkv", "norm1"];
+        const sh = (hh - 30) / sub.length;
+        sub.forEach((sid, i) => {
+          const p = P.find((x) => x.id === sid), yy = y + 22 + i * sh, ww = sid === "norm1" ? bw * 0.5 : bw * 0.86;
+          boxes.push({ id: sid, x: cx - ww / 2, y: yy, w: ww, h: sh - 6 });
+          drawBox(c, cx - ww / 2, yy, ww, sh - 6, p, tot);
+        });
+      } else {
+        const p = P.find((x) => x.id === id);
+        boxes.push({ id, x: cx - bw / 2, y, w: bw, h: hh });
+        drawBox(c, cx - bw / 2, y, bw, hh, p, tot);
+      }
+      y += hh + gap;
+    });
+    SV.text(c, "토큰 ID", cx, h - 6, { size: 11, mono: true, align: "center", color: SV.col("ctx") });
+    /* 흐르는 토큰 */
+    if (tok >= 0) { const yy = SV.lerp(h - 14, 18, SV.clamp(tok, 0, 1)); c.fillStyle = SV.col("accent"); c.beginPath(); c.arc(cx - bw / 2 - 18, yy, 6, 0, 7); c.fill(); SV.arrow(c, cx - bw / 2 - 18, yy + 16, cx - bw / 2 - 18, yy + 8, SV.col("accent"), { hs: 5 }); }
+  }
+  function drawBox(c, x, y, w, h, p, tot) {
+    const on = p.id === sel;
+    c.fillStyle = SV.alpha(SV.col(p.k), on ? 0.32 : 0.14); SV.rrect(c, x, y, w, h, 7); c.fill();
+    c.strokeStyle = SV.col(p.k); c.lineWidth = on ? 2.4 : 1; c.stroke(); c.lineWidth = 1;
+    SV.text(c, p.n, x + 10, y + h / 2, { size: Math.min(12, h * 0.5), weight: on ? 800 : 600 });
+    if (p.P) SV.text(c, `${(p.P / 1e9).toFixed(2)}B · ${SV.pct(p.P / tot)}`, x + w - 8, y + h / 2, { size: Math.min(11, h * 0.45), mono: true, align: "right", color: SV.col("text-dim") });
+  }
+  cv.on("click", (x, y) => { const b = boxes.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h); if (b) { sel = b.id; render(); } });
+  function render() {
+    const m = SV.MODELS[SV.el("an-m").value], P = parts(m), tot = P.reduce((s, p) => s + p.P, 0), T = SV.val("an-t");
+    const p = P.find((x) => x.id === sel);
+    const matF = 2 * tot, attF = 4 * m.L * T * m.h * m.hd;
+    SV.el("an-info").innerHTML = `<dt>부품</dt><dd>${p.n}</dd><dt>모양</dt><dd>${SV.esc(p.shape)}</dd><dt>파라미터</dt><dd>${p.P ? (p.P / 1e6).toFixed(0) + "M" : "없음"}</dd><dt>하는 일</dt><dd style="font-family:var(--font)">${SV.esc(p.desc)}</dd>`;
+    SV.set("an-o1", (tot / 1e9).toFixed(2) + "B");
+    SV.set("an-o2", SV.bytes(tot * 2));
+    SV.set("an-o3", `${(matF / 1e9).toFixed(1)} · ${(attF / 1e9).toFixed(1)} GFLOP`, attF > matF * 0.5 ? "warn" : "");
+    SV.set("an-o4", p.id === "attn" ? `연산 ${SV.pct(attF / (matF + attF))}` : SV.pct(p.P / tot));
+    cv.redraw();
+  }
+  SV.anatomy = (k) => { const m = SV.MODELS[k], P = parts(m), tot = P.reduce((s, p) => s + p.P, 0); return { tot, mlp: P.find((p) => p.id === "mlp").P / tot, emb: (P[0].P + P[6].P) / tot, attAt: (T) => 4 * m.L * T * m.h * m.hd / (2 * tot) }; };
+  SV.el("an-m").addEventListener("change", render);
+  SV.wire(["an-t"], render, { "an-t": (v) => v.toLocaleString("ko-KR") });
+  SV.player("an-play", SV.el("sim-anat"), (dt) => { tok = tok < 0 ? 0 : tok + dt * 0.45; cv.redraw(); if (tok > 1) { tok = -1; cv.redraw(); return false; } });
+})();
+
+/* ---------------- 2. 어텐션 지도 ---------------- */
+(function () {
+  const T = ["<|im_start|>", "user", "↵", "▁서울", "▁날씨", "▁알려", "줘", "<|im_end|>", "<|im_start|>", "assistant", "<tool_call>", '{"', "name", '":"', "get", "_weather", '","', "city", '":"', "Seoul"];
+  const n = T.length;
+  const SEM = { 15: [4], 14: [4], 17: [3], 19: [3, 17], 10: [9, 5], 12: [10], 9: [8] };
+  let q = n - 1;
+  const head = SV.seg("at-h", () => cv.redraw());
+  SV.el("at-cache").addEventListener("change", () => { if (SV.el("at-cache").checked) q = n - 1; cv.redraw(); });
+  function weights(i, kind) {
+    const w = new Array(n).fill(0);
+    for (let j = 0; j <= i; j++) {
+      let s = -2;
+      if (kind === "prev") s = j === i - 1 ? 3 : j === i ? 1.2 : -1.5 + 0.1 * j;
+      else if (kind === "sink") s = j === 0 ? 3.2 : j === i ? 1 : -0.5;
+      else if (kind === "sem") s = (SEM[i] || []).includes(j) ? 3 : j === 0 ? 1.2 : j === i ? 0.8 : -0.8;
+      else s = 0;
+      w[j] = Math.exp(s);
+    }
+    const z = w.reduce((a, b) => a + b, 0);
+    return w.map((v) => v / z);
+  }
+  const cv = SV.canvas("at-cv", { height: (w) => Math.min(560, w * 0.9), draw });
+  let geo = null;
+  function draw(c, w, h) {
+    const kind = head(), cache = SV.el("at-cache").checked;
+    const L = Math.min(110, w * 0.26), Tp = Math.min(100, w * 0.2), cell = Math.min((w - L - 10) / n, (h - Tp - 10) / n);
+    geo = { L, Tp, cell };
+    c.font = "10px " + SV.monoFont();
+    T.forEach((t, j) => { c.save(); c.translate(L + j * cell + cell / 2, Tp - 6); c.rotate(-Math.PI / 3); SV.text(c, t, 0, 0, { size: Math.min(10.5, cell * 0.6), mono: true, color: j > q ? SV.col("text-faint") : SV.col("text-dim") }); c.restore(); });
+    for (let i = 0; i < n; i++) {
+      const W = weights(i, kind);
+      SV.text(c, T[i], L - 6, Tp + i * cell + cell / 2, { size: Math.min(10.5, cell * 0.6), mono: true, align: "right", weight: i === q ? 800 : 400, color: i === q ? SV.col("accent") : SV.col("text-dim") });
+      for (let j = 0; j < n; j++) {
+        const x = L + j * cell, y = Tp + i * cell;
+        if (j > i) { c.fillStyle = SV.alpha(SV.col("text-faint"), 0.12); c.fillRect(x + 0.5, y + 0.5, cell - 1, cell - 1); continue; }
+        const a = W[j] * (i === q ? 1 : 0.45);
+        c.fillStyle = SV.alpha(SV.col(i === q ? "accent" : "state"), Math.min(0.95, 0.05 + a * 1.6)); c.fillRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+      }
+      if (cache && i < n - 1) { c.fillStyle = SV.alpha(SV.col("tool"), 0.18); c.fillRect(L, Tp + i * cell, n * cell, cell); }
+    }
+    c.strokeStyle = SV.col("accent"); c.lineWidth = 2; c.strokeRect(L, Tp + q * cell, n * cell, cell); c.lineWidth = 1;
+    if (cache) { SV.text(c, "↑ 이 행들의 K·V는 캐시에서 읽는다 · 새 토큰의 쿼리만 계산", L, Tp + n * cell + 2, { size: 10.5, base: "top", color: SV.col("tool") }); }
+    const W = weights(q, kind);
+    let best = 0; W.forEach((v, j) => { if (v > W[best]) best = j; });
+    SV.set("at-o1", T[q]);
+    SV.set("at-o2", `${T[best]} (${SV.pct(W[best])})`);
+    SV.set("at-o3", `${q + 1}개 × 층 × KV 헤드`);
+    SV.set("at-o4", `${n - 1 - q}칸`);
+  }
+  cv.on("click", (x, y) => { if (!geo) return; const i = Math.floor((y - geo.Tp) / geo.cell); if (i >= 0 && i < n) { q = i; SV.el("at-cache").checked = false; cv.redraw(); } });
+  cv.redraw();
+  SV.attnTop = (i, kind) => { const W = weights(i, kind); let b = 0; W.forEach((v, j) => { if (v > W[b]) b = j; }); return T[b]; };
+})();
+
+/* ---------------- 3. 샘플링 ---------------- */
+(function () {
+  const SC = {
+    tool: [["<tool_call>", 6.2, 0], ["서울", 3.4, 1], ["네", 2.9, 1], ["날씨", 2.7, 1], ["우산", 2.2, 1], ["죄송", 1.6, 1], ["```", 1.2, 1], ["{", 1.0, 1], ["저는", 0.6, 1], ["Sure", 0.4, 1], ["<|im_end|>", 0.2, 1], ["🌧", -0.3, 1]],
+    story: [["바다", 2.4, 0], ["하늘", 2.3, 0], ["숲", 2.1, 0], ["도시", 2.0, 0], ["밤", 1.9, 0], ["꿈", 1.7, 0], ["기억", 1.5, 0], ["창문", 1.3, 0], ["노래", 1.2, 0], ["고양이", 1.0, 0], ["우주", 0.8, 0], ["의자", 0.2, 0]],
+    arg: [["Seoul", 7.0, 0], ["서울", 5.2, 0], ["seoul", 3.4, 0], ["Seoul, KR", 2.6, 0], ["Busan", 0.8, 1], ["Tokyo", 0.3, 1], ["\"", 0.2, 1], ["null", -0.2, 1], ["SEOUL", 0.9, 0], ["Seo", 0.5, 1], ["}", -0.5, 1], ["...", -1.0, 1]],
+  };
+  const sc = SV.seg("sp-sc", () => { hist = null; cv.redraw(); });
+  let hist = null;
+  function dist() {
+    const L = SC[sc()], t = SV.val("sp-t"), k = SV.val("sp-k"), tp = SV.val("sp-p"), mp = SV.val("sp-m");
+    const base = softmax(L.map((x) => x[1]), 1);
+    let p = t < 0.01 ? L.map((x, i) => (i === argmax(L.map((y) => y[1])) ? 1 : 0)) : softmax(L.map((x) => x[1]), t);
+    const ord = p.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]);
+    const keep = new Array(L.length).fill(false);
+    let cum = 0; const pmax = ord[0][0];
+    ord.forEach(([v, i], r) => { if (r < k && (cum < tp || r === 0) && v >= mp * pmax) keep[i] = true; cum += v; });
+    const z = p.reduce((s, v, i) => s + (keep[i] ? v : 0), 0);
+    const q = p.map((v, i) => (keep[i] ? v / z : 0));
+    return { L, base, q, keep };
+  }
+  function softmax(z, t) { const m = Math.max(...z); const e = z.map((v) => Math.exp((v - m) / t)); const s = e.reduce((a, b) => a + b, 0); return e.map((v) => v / s); }
+  function argmax(a) { let b = 0; a.forEach((v, i) => { if (v > a[b]) b = i; }); return b; }
+  const cv = SV.canvas("sp-cv", { aspect: 0.85, draw });
+  function draw(c, w, h) {
+    const D = dist(), n = D.L.length, L = 86, R = w - 54, rh = (h - 26) / n;
+    D.L.forEach(([t, , bad], i) => {
+      const y = 8 + i * rh;
+      SV.text(c, t, L - 8, y + rh / 2, { size: 11.5, mono: true, align: "right", color: D.keep[i] ? SV.col("text") : SV.col("text-faint") });
+      c.fillStyle = SV.alpha(SV.col("text-faint"), 0.25); c.fillRect(L, y + 3, (R - L) * D.base[i], rh * 0.32);
+      const wv = (R - L) * D.q[i];
+      if (D.keep[i]) { c.fillStyle = SV.alpha(SV.col(bad ? "guard" : "state"), 0.85); SV.rrect(c, L, y + rh * 0.4, Math.max(2, wv), rh * 0.48, 3); c.fill(); }
+      else { c.save(); c.strokeStyle = SV.alpha(SV.col("text-faint"), 0.5); for (let x = L; x < L + 40; x += 5) { c.beginPath(); c.moveTo(x, y + rh * 0.88); c.lineTo(x + 5, y + rh * 0.4); c.stroke(); } c.restore(); }
+      if (bad) { c.fillStyle = SV.col("guard"); c.beginPath(); c.arc(6, y + rh / 2, 3.5, 0, 7); c.fill(); }
+      SV.text(c, D.keep[i] ? SV.pct(D.q[i], 1) : "제외", R + 4, y + rh / 2, { size: 10.5, mono: true, color: SV.col("text-dim") });
+      if (hist) { const hv = hist[i] / 200; c.fillStyle = SV.col("accent"); c.fillRect(L + (R - L) * hv - 1, y + rh * 0.36, 3, rh * 0.56); }
+    });
+    SV.text(c, hist ? "파란 눈금 = 200번 뽑은 비율" : "회색 = 원래(τ=1) · 색 = 적용 후", L, h - 8, { size: 10.5, color: SV.col("text-dim") });
+    const kept = D.keep.filter(Boolean).length, H = -D.q.reduce((s, v) => s + (v > 0 ? v * Math.log2(v) : 0), 0);
+    const badP = D.q.reduce((s, v, i) => s + (D.L[i][2] ? v : 0), 0);
+    SV.set("sp-o1", `${kept} / ${n}`);
+    SV.set("sp-o2", SV.pct(Math.max(...D.q), 1));
+    SV.set("sp-o3", H.toFixed(2));
+    SV.set("sp-o4", SV.pct(badP, 1), badP > 0.1 ? "bad" : badP < 0.01 ? "good" : "warn");
+  }
+  SV.sampleDist = dist;
+  const r = SV.rng(9);
+  SV.el("sp-draw").addEventListener("click", () => { const D = dist(); hist = new Array(D.L.length).fill(0); for (let t = 0; t < 200; t++) { let u = r(), i = 0; while (i < D.q.length - 1 && (u -= D.q[i]) > 0) i++; hist[i]++; } cv.redraw(); });
+  SV.el("sp-reset").addEventListener("click", () => { [["sp-t", 1], ["sp-k", 12], ["sp-p", 1], ["sp-m", 0]].forEach(([id, v]) => (SV.el(id).value = v)); hist = null; up(); });
+  const up = SV.wire(["sp-t", "sp-k", "sp-p", "sp-m"], () => { hist = null; cv.redraw(); }, { "sp-t": (v) => v.toFixed(2), "sp-p": (v) => v.toFixed(2), "sp-m": (v) => v.toFixed(2) });
+})();
+</script>
+</body>
+</html>

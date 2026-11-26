@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>더 빠르고 싸게: 양자화, 추측 디코딩, 병렬화 · ServeBook</title>
+<meta name="description" content="가중치·KV 양자화의 메모리와 속도, 초안 모델이 미리 쓰고 큰 모델이 검증하는 추측 디코딩의 기대 토큰과 배치 크기의 함정, 텐서 병렬과 파이프라인 병렬의 통신과 지연을 계산기로 비교한다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="speed">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 11</div>
+    <h1>더 빠르고 싸게: 양자화, 추측 디코딩, 병렬화</h1>
+    <p class="lead">4장에서 디코드는 메모리에서 바이트를 읽는 속도에 묶인다는 것을 봤다. 그렇다면 빨라지는 길은 셋이다. <b>읽을 바이트를 줄이거나</b>(양자화), <b>한 번 읽을 때 여러 토큰을 얻거나</b>(추측 디코딩), <b>읽는 장치를 늘리거나</b>(병렬화). 각 기법은 공짜가 아니다. 양자화는 정확도를, 추측 디코딩은 배치가 클 때의 연산을, 병렬화는 GPU 사이의 통신을 대가로 낸다. 이 장에서는 그 교환을 숫자로 본다.</p>
+    <ul class="objectives">
+      <li>가중치와 KV 캐시의 정밀도에 따라 메모리, 디코드 속도, 동시 요청 수가 어떻게 바뀌는지 계산할 수 있다.</li>
+      <li>추측 디코딩의 기대 토큰 수 공식을 쓰고, 수락률·초안 길이·초안 비용·배치 크기에 따른 가속을 판단할 수 있다.</li>
+      <li>텐서 병렬과 파이프라인 병렬의 메모리 분할, 통신, 지연·처리량 효과를 비교할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="quant">
+    <h2>양자화: 읽을 바이트를 줄인다</h2>
+    <p><span class="term">양자화</span><span class="en">quantization</span>는 16비트 숫자를 8비트나 4비트로 근사해 저장한다. 디코드는 가중치를 읽는 속도에 묶이므로 가중치가 절반이 되면 배치 1 디코드가 거의 두 배 빨라지고, 남는 메모리에 KV 캐시를 더 담아 동시 요청이 는다. 방식은 여럿이다. <b>FP8</b>(W8A8)은 H100 이후 GPU가 하드웨어로 지원해 품질 손실이 거의 없고 프리필도 빨라진다. <b>INT4 가중치 전용</b>(AWQ, GPTQ)은 가중치만 4비트로 두고 계산 전에 16비트로 푼다. 메모리와 디코드에는 크게 이롭지만 프리필에는 이득이 적고, 작은 모델이나 어려운 과제에서 품질이 눈에 띄게 떨어질 수 있다. <b>KV 캐시 FP8</b>은 가중치와 별개로 KV만 줄인다.</p>
+    <div class="sim" id="sim-quant">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>양자화 계산기 — 메모리, 속도, 동시 요청</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="qt-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>모델</span><select id="qt-m"><option value="l8">Llama 3.1 8B</option><option value="l70" selected>Llama 3.1 70B</option><option value="l405">Llama 3.1 405B</option></select></label>
+          <label class="ctrl"><span>GPU</span><select id="qt-g"><option value="h100" selected>H100 80GB</option><option value="h200">H200 141GB</option><option value="l40s">L40S 48GB</option><option value="r4090">RTX 4090 24GB</option></select></label>
+          <label class="ctrl"><span>GPU 수 <output id="qt-n-out"></output></span><input type="range" id="qt-n" min="1" max="8" step="1" value="2"></label>
+          <div class="ctrl"><span>KV 캐시 정밀도</span><div class="seg" id="qt-kv"><button data-v="2" class="on">BF16</button><button data-v="1">FP8</button></div></div>
+          <label class="ctrl"><span>요청당 컨텍스트 <output id="qt-t-out"></output></span><input type="range" id="qt-t" min="2048" max="131072" step="2048" value="16384"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">BF16 가중치가 들어가는가</span><span class="v" id="qt-o1">—</span></div>
+        <div class="stat"><span class="k">INT4로 바꾸면 디코드 속도</span><span class="v" id="qt-o2">—</span></div>
+        <div class="stat"><span class="k">동시 요청 (BF16 → FP8 → INT4)</span><span class="v" id="qt-o3">—</span></div>
+        <div class="stat"><span class="k">품질 위험 (대략)</span><span class="v" id="qt-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 왼쪽 막대는 정밀도별 메모리(보라 = 가중치, 노랑 = 남는 KV 공간), 점선은 GPU 메모리의 90%다. 오른쪽 막대는 배치 1 디코드 속도의 상한이다. ① 70B를 H100 두 장에 BF16으로 올리면 가중치 141 GB가 90% 선을 넘어 들어가지 않는다. FP8로 바꾸면 KV 자리가 60 GB 남짓 생기고 디코드 상한도 두 배 가까이 오른다. ② 405B는 BF16이면 H100 여덟 장(640 GB)에도 들어가지 않지만 FP8이면 여유 있게 들어간다. 이 모델이 FP8 체크포인트로 함께 배포된 이유다. ③ RTX 4090 한 장에 8B를 BF16으로 올리면 KV 자리가 3 GB 남짓이라 16K 컨텍스트 요청 하나가 고작이다. 개인 GPU에서 INT4·FP8이 흔한 이유다. ④ KV를 FP8로 바꾸면 가중치와 상관없이 동시 요청이 거의 두 배가 된다. ⑤ 품질 위험은 공개 연구들의 경향을 거칠게 요약한 것이다. 실제 손실은 모델, 방법, 과제마다 다르므로 자기 평가 세트로 재야 한다.</div>
+    </div>
+  </section>
+
+  <section id="spec">
+    <h2>추측 디코딩: 한 번 읽어 여러 토큰</h2>
+    <p>디코드 한 단계는 가중치를 다 읽지만 연산은 거의 놀고 있다. 그 놀고 있는 연산을 쓰는 방법이 <span class="term">추측 디코딩</span><span class="en">speculative decoding</span>(Leviathan 외, Chen 외, 2023)이다. 작고 빠른 초안 모델이 토큰 <var>k</var>개를 먼저 쓰면, 큰 모델이 그 <var>k</var>개를 <b>한 번의 forward로 함께 검증</b>한다. 큰 모델의 분포에 비춰 받아들일 만한 앞부분은 받아들이고, 처음 어긋나는 자리에서는 큰 모델의 분포로 다시 뽑는다. 이 수락 규칙 덕분에 <b>출력 분포는 큰 모델 단독과 똑같다.</b> 초안은 별도 소형 모델 외에도 프롬프트에서 같은 구절을 찾아 베끼는 n-gram(프롬프트 조회), 큰 모델 위에 붙인 작은 헤드(EAGLE, Medusa), 다중 토큰 예측(MTP) 헤드로 만들 수 있다. 코드 편집처럼 출력이 입력을 많이 베끼는 에이전트 작업에서는 n-gram 초안만으로도 수락률이 높다.</p>
+    <div class="formula"><div class="eq">E[검증 한 번에 얻는 토큰] = <span class="frac"><span>1 − α<sup><var>k</var>+1</sup></span><span>1 − α</span></span> &nbsp;·&nbsp; 가속 ≈ <span class="frac"><span>E</span><span><var>k</var> · <var>c</var> + <var>v</var>(<var>B</var>, <var>k</var>)</span></span></div>
+      <div class="where">α: 초안 토큰 하나가 받아들여질 확률(토큰마다 독립이라 가정), <var>k</var>: 초안 길이, <var>c</var>: 초안 한 토큰의 비용(큰 모델 한 단계 대비), <var>v</var>: 검증 forward 비용. 배치가 작으면 <var>k</var>+1개 토큰 검증도 메모리에 묶여 <var>v</var> ≈ 1이지만, 배치가 커서 이미 연산에 가까우면 검증 토큰만큼 비용이 늘어 가속이 사라지거나 오히려 느려진다.</div></div>
+    <div class="sim" id="sim-spec">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>초안과 검증 — 추측 디코딩 재생기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="sd-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>수락률 α <output id="sd-a-out"></output></span><input type="range" id="sd-a" min="0.3" max="0.95" step="0.01" value="0.75"></label>
+          <label class="ctrl"><span>초안 길이 k <output id="sd-k-out"></output></span><input type="range" id="sd-k" min="1" max="10" step="1" value="4"></label>
+          <label class="ctrl"><span>초안 비용 c (큰 모델 대비) <output id="sd-c-out"></output></span><input type="range" id="sd-c" min="0" max="0.3" step="0.01" value="0.05"></label>
+          <label class="ctrl"><span>동시 배치 B <output id="sd-b-out"></output></span><input type="range" id="sd-b" min="1" max="256" step="1" value="1"></label>
+          <div class="btns"><button class="btn primary" id="sd-play">▶ 재생</button><button class="btn" id="sd-reset">초기화</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">검증 한 번당 기대 토큰</span><span class="v" id="sd-o1">—</span></div>
+        <div class="stat"><span class="k">이론 가속</span><span class="v" id="sd-o2">—</span></div>
+        <div class="stat"><span class="k">재생 중 실측 (토큰/검증)</span><span class="v" id="sd-o3">—</span></div>
+        <div class="stat"><span class="k">이 α·c·B에서 최적 k</span><span class="v" id="sd-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 위 띠에서 파란 칸은 초안, 초록은 받아들여진 토큰, 빨강은 거절된 자리, 보라는 큰 모델이 덧붙인 토큰이다. 아래 곡선은 초안 길이 k별 이론 가속이다. ① α = 0.75, k = 4, B = 1이면 검증 한 번에 3토큰 남짓을 얻어 2.5배 가까이 빨라진다. ② α를 0.4로 내리면 가속이 1.4배로 줄고, k를 늘리면 오히려 더 준다. 처음 몇 개에서 거절되기 때문이다. ③ 배치를 80 남짓 넘기면 가속이 1 아래로 내려간다. 큰 배치에서는 검증 토큰이 연산을 더 먹기 때문이다. 그래서 서빙 엔진은 부하가 낮을 때만 추측 디코딩을 켜거나 k를 줄인다. ④ 초안 비용 c를 0.3으로 올리면(큰 초안 모델) 최적 k가 줄어든다. 이 모형은 α를 토큰마다 독립으로 가정하고, 배치 효과를 거칠게 근사했다.</div>
+    </div>
+  </section>
+
+  <section id="parallel">
+    <h2>병렬화: 텐서를 쪼갤까, 층을 나눌까</h2>
+    <p>모델이 GPU 한 장에 안 들어가거나 더 빨라야 할 때 여러 GPU에 나눈다. <span class="term">텐서 병렬</span><span class="en">tensor parallelism</span>(TP)은 층마다 행렬을 세로·가로로 쪼개 GPU들이 같은 층을 동시에 나눠 계산하고, 어텐션과 MLP 뒤에 한 번씩 결과를 모은다(all-reduce). 모든 GPU가 모든 토큰에 참여하므로 <b>한 요청의 지연이 준다.</b> 대신 층마다 통신이 두 번이라 NVLink 같은 빠른 연결이 필요하다. <span class="term">파이프라인 병렬</span><span class="en">pipeline parallelism</span>(PP)은 층을 구간으로 나눠 GPU마다 다른 구간을 맡긴다. 통신은 구간 경계에서 활성값 하나를 넘기는 정도로 적지만, 한 토큰은 구간을 차례로 지나므로 <b>지연은 줄지 않고</b>, 여러 요청을 흘려보내야 처리량이 오른다. 실제로는 노드 안은 TP, 노드 사이는 PP로 섞는다. MoE 모델은 여기에 전문가 병렬(EP)이 더해진다.</p>
+    <div class="sim" id="sim-par">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>TP vs PP — 70B 모델을 GPU N장에 나누기</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row">
+          <div class="ctrl"><span>방식</span><div class="seg" id="pp-m"><button data-v="tp" class="on">텐서 병렬 (TP)</button><button data-v="pp">파이프라인 병렬 (PP)</button></div></div>
+          <div class="ctrl"><span>GPU 수</span><div class="seg" id="pp-n"><button data-v="2">2</button><button data-v="4" class="on">4</button><button data-v="8">8</button></div></div>
+          <div class="ctrl"><span>GPU 사이 연결</span><div class="seg" id="pp-l"><button data-v="nvl" class="on">NVLink (900 GB/s)</button><button data-v="pcie">PCIe (64 GB/s)</button></div></div>
+          <label class="ctrl" style="flex:1;min-width:140px"><span>디코드 배치 <output id="pp-b-out"></output></span><input type="range" id="pp-b" min="1" max="256" step="1" value="32"></label>
+        </div>
+        <div class="sim-view"><canvas id="pp-cv"></canvas></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">GPU당 가중치</span><span class="v" id="pp-o1">—</span></div>
+        <div class="stat"><span class="k">토큰 하나의 지연 (TPOT)</span><span class="v" id="pp-o2">—</span></div>
+        <div class="stat"><span class="k">통신이 차지하는 몫</span><span class="v" id="pp-o3">—</span></div>
+        <div class="stat"><span class="k">전체 처리량 (PP는 마이크로 배치 N개)</span><span class="v" id="pp-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 위 그림은 GPU마다 맡은 몫(TP는 모든 층의 세로 조각, PP는 층 구간)이고, 아래 막대는 디코드 한 단계의 시간 분해다(H100, BF16, 컨텍스트 4K 근사). ① TP 4장·NVLink에서 TPOT는 GPU 한 장의 이론치(가중치를 4분의 1씩 나눠 읽음)에 통신이 조금 얹힌 값이다. ② 연결을 PCIe로 바꾸면 층마다 두 번의 all-reduce가 느려져 통신 몫이 커진다. TP를 노드 안 NVLink로 묶는 이유다. ③ PP로 바꾸면 GPU당 메모리는 같지만 TPOT가 한 장일 때와 비슷하다. 토큰이 구간을 차례로 지나가기 때문이다. 처리량은 마이크로 배치를 흘려 비슷하게 맞출 수 있지만, 사용자 한 명의 속도는 그대로다. ④ 배치를 키우면 TP의 all-reduce 메시지(배치 × 은닉 차원)도 커진다.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>양자화는 가중치·KV 바이트를 줄여 디코드를 빠르게 하고 동시 요청을 늘린다. FP8은 손실이 거의 없고, INT4는 메모리 이득이 크지만 품질을 따로 재야 한다.</li>
+      <li>추측 디코딩은 초안 k개를 한 번에 검증해 단계당 (1−α^{k+1})/(1−α)개 토큰을 얻는다. 출력 분포는 그대로이고, 낮은 부하에서 효과가 크다.</li>
+      <li>텐서 병렬은 지연을 줄이지만 층마다 통신이 필요하고, 파이프라인 병렬은 통신이 적지만 지연을 줄이지 못한다.</li>
+      <li>모든 최적화는 교환이다. 지연, 처리량, 품질, 비용 중 무엇을 사고 무엇을 파는지 먼저 정한다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 70B 모델의 가중치를 BF16에서 INT4로 바꾸면 배치 1 디코드 속도의 상한은 대략?</p><div class="opts">
+        <button class="opt">그대로</button>
+        <button class="opt" data-correct>네 배 가까이 빨라진다</button>
+        <button class="opt">절반으로 느려진다</button>
+      </div><div class="quiz-exp">읽을 바이트가 4분의 1이 된다. 실제로는 풀기(dequant) 오버헤드 때문에 그보다 조금 덜하다.</div></div>
+      <div class="quiz-q"><p>2. 추측 디코딩에서 α = 0.8, k = 3이면 검증 한 번에 얻는 기대 토큰은?</p><div class="opts">
+        <button class="opt">2.4</button>
+        <button class="opt" data-correct>약 2.95</button>
+        <button class="opt">4</button>
+      </div><div class="quiz-exp">(1 − 0.8⁴)/(1 − 0.8) = (1 − 0.4096)/0.2 = 2.952.</div></div>
+      <div class="quiz-q"><p>3. 추측 디코딩이 출력 품질에 미치는 영향은?</p><div class="opts">
+        <button class="opt">초안 모델 수준으로 떨어진다</button>
+        <button class="opt" data-correct>수락 규칙 덕분에 큰 모델 단독과 같은 분포다</button>
+        <button class="opt">항상 좋아진다</button>
+      </div><div class="quiz-exp">거절된 자리에서 큰 모델의 분포로 다시 뽑아 원래 분포를 보존한다.</div></div>
+      <div class="quiz-q"><p>4. 한 사용자의 응답 지연을 줄이는 데 효과가 없는 것은?</p><div class="opts">
+        <button class="opt">텐서 병렬</button>
+        <button class="opt" data-correct>파이프라인 병렬</button>
+        <button class="opt">가중치 양자화</button>
+      </div><div class="quiz-exp">파이프라인 병렬에서 한 토큰은 구간을 차례로 지나므로 지연은 그대로이고 처리량만 늘릴 수 있다.</div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+SV.MODELS.l405 = { name: "Llama 3.1 405B", P: 405.9, L: 126, d: 16384, h: 128, kvh: 8, hd: 128, ff: 53248, V: 128256 };
+
+/* ---------------- 1. 양자화 계산기 ---------------- */
+(function () {
+  const PREC = [["BF16", 2, "없음", "env"], ["FP8", 1, "거의 없음", "env"], ["INT8", 1, "작음", "tool"], ["INT4", 0.5, "작음~중간", "tool"]];
+  const kvd = SV.seg("qt-kv", () => cv.redraw());
+  function model() {
+    const m = SV.MODELS[SV.el("qt-m").value], g = SV.GPUS[SV.el("qt-g").value], n = SV.val("qt-n"), T = SV.val("qt-t"), kb = +kvd();
+    const cap = g.mem * 1e9 * n * 0.9, kvReq = SV.kvBytesPerToken(m, kb) * T;
+    return { m, g, n, T, cap, kvReq, rows: PREC.map(([nm, b, risk, k]) => { const w = m.P * 1e9 * b, room = cap - w - 2e9 * n; return { nm, b, risk, k, w, room, fits: room > 0, conc: Math.max(0, Math.floor(room / kvReq)), tps: (g.bw * 1e12 * n * 0.8) / (w + kvReq) }; }) };
+  }
+  const cv = SV.canvas("qt-cv", { aspect: 0.82, draw });
+  function draw(c, w, h) {
+    const M = model(), L = 44, mid = w * 0.56, top = 20, bot = h - 40, cols = M.rows.length, bw = (mid - L - 10) / cols;
+    const mx = Math.max(M.cap / 0.9, ...M.rows.map((r) => r.w)) * 1.05, Y = (v) => bot - (v / mx) * (bot - top);
+    SV.text(c, "메모리", L, 8, { size: 11, weight: 700, color: SV.col("text-dim") });
+    M.rows.forEach((r, i) => {
+      const x = L + i * bw + 6, ww = bw - 12;
+      c.fillStyle = SV.alpha(SV.col("state"), 0.8); c.fillRect(x, Y(r.w), ww, bot - Y(r.w));
+      if (r.room > 0) { c.fillStyle = SV.alpha(SV.col("tool"), 0.6); c.fillRect(x, Y(r.w + r.room), ww, Y(r.w) - Y(r.w + r.room)); }
+      else { c.strokeStyle = SV.col("guard"); c.lineWidth = 2; c.strokeRect(x, Y(r.w), ww, bot - Y(r.w)); c.lineWidth = 1; }
+      SV.text(c, r.nm, x + ww / 2, bot + 12, { size: 11, weight: 700, align: "center" });
+      SV.text(c, SV.bytes(r.w).replace(" GiB", "G"), x + ww / 2, Y(r.w) - 8, { size: 9.5, mono: true, align: "center", color: SV.col("text-dim") });
+    });
+    c.save(); c.strokeStyle = SV.col("text"); c.setLineDash([4, 3]); c.beginPath(); c.moveTo(L, Y(M.cap)); c.lineTo(mid - 6, Y(M.cap)); c.stroke(); c.restore();
+    SV.text(c, `${M.g.mem * M.n} GB의 90%`, L, Y(M.cap) - 8, { size: 10, color: SV.col("text-dim") });
+    /* 속도 */
+    const tx = mid + 18, tw = w - tx - 10, mt = Math.max(...M.rows.map((r) => r.tps)) * 1.1, rh = (bot - top) / cols;
+    SV.text(c, "배치 1 디코드 상한 (tok/s)", tx, 8, { size: 11, weight: 700, color: SV.col("text-dim") });
+    M.rows.forEach((r, i) => {
+      const y = top + 6 + i * rh;
+      SV.text(c, r.nm, tx, y + 8, { size: 10.5, weight: 700 });
+      SV.hbar(c, tx, y + 18, tw - 40, 10, r.fits ? r.tps / mt : 0, SV.col(r.fits ? "accent" : "guard"));
+      SV.text(c, r.fits ? Math.round(r.tps) + "" : "안 들어감", tx + tw - 36, y + 23, { size: 10.5, mono: true, color: r.fits ? SV.col("text") : SV.col("guard") });
+    });
+    const R = M.rows;
+    SV.set("qt-o1", R[0].fits ? `들어감 · KV ${SV.bytes(R[0].room)}` : "안 들어감", R[0].fits ? (R[0].conc < 4 ? "warn" : "good") : "bad");
+    SV.set("qt-o2", R[3].fits && R[0].fits ? `${(R[3].tps / R[0].tps).toFixed(1)}× (${Math.round(R[3].tps)} tok/s)` : R[3].fits ? `${Math.round(R[3].tps)} tok/s` : "—");
+    SV.set("qt-o3", `${R[0].conc} → ${R[1].conc} → ${R[3].conc}`);
+    SV.set("qt-o4", "FP8 거의 없음 · INT4 작음~중간", "warn");
+  }
+  SV.quant = model;
+  ["qt-m", "qt-g"].forEach((id) => SV.el(id).addEventListener("change", () => cv.redraw()));
+  SV.wire(["qt-n", "qt-t"], () => cv.redraw(), { "qt-t": (v) => v.toLocaleString("ko-KR") });
+})();
+
+/* ---------------- 2. 추측 디코딩 ---------------- */
+(function () {
+  const E = (a, k) => (1 - Math.pow(a, k + 1)) / (1 - a);
+  const verify = (B, k) => Math.max(1, (B * (k + 1)) / 128) / Math.max(1, B / 128);
+  const speed = (a, k, c, B) => E(a, k) / (k * c + verify(B, k));
+  let rounds = [], r = SV.rng(5), acc = 0, stat = { tok: 0, ver: 0 };
+  function round() {
+    const a = SV.val("sd-a"), k = SV.val("sd-k"), cells = [];
+    let ok = 0; while (ok < k && r() < a) ok++;
+    for (let i = 0; i < k; i++) cells.push(i < ok ? "acc" : i === ok ? "rej" : "skip");
+    cells.push("bonus");
+    rounds.push(cells); if (rounds.length > 7) rounds.shift();
+    stat.tok += ok + 1; stat.ver++;
+  }
+  const cv = SV.canvas("sd-cv", { aspect: 0.86, draw });
+  function draw(c, w, h) {
+    const a = SV.val("sd-a"), k = SV.val("sd-k"), cc = SV.val("sd-c"), B = SV.val("sd-b");
+    /* 위: 라운드 띠 */
+    const cw = Math.min(22, (w - 80) / 11), top = 8;
+    SV.text(c, "검증 라운드", 6, top + 6, { size: 11, weight: 700, color: SV.col("text-dim") });
+    rounds.forEach((cells, j) => {
+      const y = top + 18 + j * (cw + 4);
+      cells.forEach((t, i) => {
+        if (t === "skip") { c.strokeStyle = SV.alpha(SV.col("text-faint"), 0.5); c.strokeRect(70 + i * (cw + 2), y, cw, cw); return; }
+        c.fillStyle = SV.alpha(SV.col(t === "acc" ? "env" : t === "rej" ? "guard" : "state"), 0.85); SV.rrect(c, 70 + i * (cw + 2), y, cw, cw, 3); c.fill();
+      });
+      const got = cells.filter((t) => t === "acc").length + 1;
+      SV.text(c, `+${got}`, 64, y + cw / 2, { size: 10.5, mono: true, align: "right", color: SV.col("text") });
+    });
+    /* 아래: k별 가속 곡선 */
+    const box = { l: 44, t: top + 26 + 7 * (cw + 4), r: w - 12, b: h - 36 };
+    const mx = Math.max(2, ...Array.from({ length: 10 }, (_, i) => speed(a, i + 1, cc, B))) * 1.1;
+    const A = SV.axes(c, { box, x: [1, 10], y: [0, mx], xt: [1, 2, 4, 6, 8, 10], yt: [0, 1, Math.round(mx * 10) / 20, Math.round(mx * 10) / 10].filter((v, i, s) => s.indexOf(v) === i), yf: (v) => v.toFixed(1) + "×", xl: "초안 길이 k" });
+    c.save(); c.strokeStyle = SV.col("guard"); c.setLineDash([4, 3]); c.beginPath(); c.moveTo(box.l, A.Y(1)); c.lineTo(box.r, A.Y(1)); c.stroke(); c.restore();
+    SV.line(c, Array.from({ length: 10 }, (_, i) => [A.X(i + 1), A.Y(speed(a, i + 1, cc, B))]), SV.col("accent"), 2.6);
+    let best = 1; for (let kk = 1; kk <= 10; kk++) if (speed(a, kk, cc, B) > speed(a, best, cc, B)) best = kk;
+    c.fillStyle = SV.col("accent"); c.beginPath(); c.arc(A.X(k), A.Y(speed(a, k, cc, B)), 6, 0, 7); c.fill();
+    SV.set("sd-o1", E(a, k).toFixed(2));
+    SV.set("sd-o2", speed(a, k, cc, B).toFixed(2) + "×", speed(a, k, cc, B) > 1.2 ? "good" : speed(a, k, cc, B) < 1 ? "bad" : "");
+    SV.set("sd-o3", stat.ver ? (stat.tok / stat.ver).toFixed(2) + ` (${stat.ver}회)` : "—");
+    SV.set("sd-o4", speed(a, best, cc, B) < 1 ? "끄는 것이 낫다" : `k = ${best} (${speed(a, best, cc, B).toFixed(2)}×)`, speed(a, best, cc, B) < 1 ? "bad" : "");
+  }
+  SV.spec = (a, k, c, B) => ({ E: E(a, k), s: speed(a, k, c, B) });
+  const reset = () => { rounds = []; stat = { tok: 0, ver: 0 }; r = SV.rng(5); cv.redraw(); };
+  SV.wire(["sd-a", "sd-k", "sd-c", "sd-b"], reset, { "sd-a": (v) => v.toFixed(2), "sd-c": (v) => v.toFixed(2) });
+  SV.el("sd-reset").addEventListener("click", reset);
+  SV.player("sd-play", SV.el("sim-spec"), (dt) => { acc += dt; if (acc > 0.45) { acc = 0; round(); cv.redraw(); } });
+})();
+
+/* ---------------- 3. TP vs PP ---------------- */
+(function () {
+  const m = SV.MODELS.l70, g = SV.GPUS.h100, W = m.P * 1e9 * 2, kvTok = SV.kvBytesPerToken(m), CTX = 4096;
+  const md = SV.seg("pp-m", () => cv.redraw()), nn = SV.seg("pp-n", () => cv.redraw()), ln = SV.seg("pp-l", () => cv.redraw());
+  function model() {
+    const N = +nn(), B = SV.val("pp-b"), link = ln() === "nvl" ? { bw: 900e9 * 0.7, lat: 8e-6 } : { bw: 64e9 * 0.7, lat: 20e-6 };
+    const bwG = g.bw * 1e12 * 0.8, kv = B * CTX * kvTok;
+    const memT = (W + kv) / N / bwG, compT = (2 * m.P * 1e9 * B) / N / (g.tflops * 1e12 * 0.55);
+    const per = Math.max(memT, compT);
+    if (md() === "tp") {
+      const msg = B * m.d * 2, ar = link.lat + (2 * (N - 1) / N) * msg / link.bw;
+      const comm = 2 * m.L * ar;
+      return { mode: "tp", N, B, perGPU: W / N, t: per + comm, comp: per, comm, thr: B / (per + comm) };
+    }
+    const stage = per, p2p = link.lat + (B * m.d * 2) / link.bw;
+    const t = N * stage + (N - 1) * p2p;
+    return { mode: "pp", N, B, perGPU: W / N, t, comp: N * stage, comm: (N - 1) * p2p, thr: (B * N) / t * Math.min(1, 1) };
+  }
+  const cv = SV.canvas("pp-cv", { height: (w) => (w < 560 ? 330 : 280), draw });
+  function draw(c, w, h) {
+    const M = model(), N = M.N, gw = Math.min(90, (w - 30) / N - 8), top = 12;
+    /* GPU 그림 */
+    for (let i = 0; i < N; i++) {
+      const x = 14 + i * (gw + 8), y = top + 14, hh = 110;
+      c.fillStyle = SV.col("surface"); SV.rrect(c, x, y, gw, hh, 8); c.fill(); c.strokeStyle = SV.col("border"); c.stroke();
+      SV.text(c, `GPU ${i}`, x + gw / 2, y - 6, { size: 10.5, weight: 700, align: "center" });
+      if (M.mode === "tp") { for (let l = 0; l < 10; l++) { c.fillStyle = SV.alpha(SV.col("state"), 0.35 + 0.05 * l); c.fillRect(x + 6, y + 8 + l * 10, gw - 12, 7); } SV.text(c, `모든 층의 1/${N}`, x + gw / 2, y + hh + 12, { size: 10, align: "center", color: SV.col("text-dim") }); }
+      else { const l0 = Math.round((i * m.L) / N), l1 = Math.round(((i + 1) * m.L) / N); for (let l = 0; l < 10; l++) { c.fillStyle = SV.alpha(SV.col("state"), 0.75); c.fillRect(x + 6, y + 8 + l * 10, gw - 12, 7); } SV.text(c, `층 ${l0}–${l1 - 1}`, x + gw / 2, y + hh + 12, { size: 10, align: "center", color: SV.col("text-dim") }); if (i < N - 1) SV.arrow(c, x + gw, y + hh / 2, x + gw + 8, y + hh / 2, SV.col("ctx"), { hs: 5 }); }
+    }
+    if (M.mode === "tp") { const y = top + 14 + 125; c.strokeStyle = SV.col("ctx"); c.lineWidth = 2; c.beginPath(); c.moveTo(14 + gw / 2, y + 8); c.lineTo(14 + (N - 1) * (gw + 8) + gw / 2, y + 8); c.stroke(); c.lineWidth = 1; SV.text(c, "층마다 all-reduce × 2", 14, y + 20, { size: 10.5, color: SV.col("ctx"), weight: 700 }); }
+    /* 시간 분해 막대 */
+    const y0 = h - 70, L = 70, R = w - 80, one = (W + M.B * CTX * kvTok) / (g.bw * 1e12 * 0.8);
+    const mx = Math.max(M.t, one) * 1.05, X = (v) => L + (v / mx) * (R - L);
+    SV.text(c, "이 방식", L - 8, y0 + 8, { size: 11, align: "right", color: SV.col("text-dim") });
+    c.fillStyle = SV.alpha(SV.col("state"), 0.8); c.fillRect(L, y0, X(M.comp) - L, 16);
+    c.fillStyle = SV.alpha(SV.col("ctx"), 0.85); c.fillRect(X(M.comp), y0, X(M.t) - X(M.comp), 16);
+    SV.text(c, SV.ms(M.t), X(M.t) + 6, y0 + 8, { size: 10.5, mono: true });
+    SV.text(c, "GPU 1장*", L - 8, y0 + 34, { size: 11, align: "right", color: SV.col("text-dim") });
+    c.fillStyle = SV.alpha(SV.col("text-faint"), 0.5); c.fillRect(L, y0 + 26, X(one) - L, 16);
+    SV.text(c, SV.ms(one), X(one) + 6, y0 + 34, { size: 10.5, mono: true });
+    SV.text(c, "보라 = 계산·메모리 · 청록 = 통신 · *메모리가 무한한 가상의 한 장", L, y0 + 58, { size: 10, color: SV.col("text-faint") });
+    SV.set("pp-o1", SV.bytes(M.perGPU), M.perGPU > g.mem * 1e9 * 0.9 ? "bad" : "");
+    SV.set("pp-o2", SV.ms(M.t));
+    SV.set("pp-o3", SV.pct(M.comm / M.t), M.comm / M.t > 0.3 ? "bad" : "");
+    SV.set("pp-o4", `${Math.round(M.thr).toLocaleString("ko-KR")} tok/s`);
+  }
+  SV.par = model;
+  SV.wire(["pp-b"], () => cv.redraw());
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스케줄러: 연속 배칭과 청크 프리필 · ServeBook</title>
+<meta name="description" content="정적 배칭과 연속 배칭의 간트 차트, 긴 프롬프트가 디코드 지연을 튀게 하는 현상과 청크 프리필, 도착률을 올리며 대기 시간이 폭발하는 무릎을 이산 사건 시뮬레이션으로 본다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="batching">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 06</div>
+    <h1>스케줄러: 연속 배칭과 청크 프리필</h1>
+    <p class="lead">4장에서 디코드는 여러 요청을 한 배치로 묶어야 GPU를 제대로 쓴다는 것을 봤다. 문제는 요청들이 제각각이라는 점이다. 언제 올지, 프롬프트가 얼마나 길지, 답을 몇 토큰 쓸지 모른다. 엔진 코어의 <b>스케줄러</b>는 초당 수십 번, 매 단계마다 “이번 forward에 어떤 요청을 몇 토큰씩 태울지”를 정한다. 이 장에서는 그 결정의 세 가지 핵심, 반복 단위 스케줄링(연속 배칭), 청크 프리필, 그리고 부하가 몰릴 때의 대기와 선점을 본다.</p>
+    <ul class="objectives">
+      <li>정적 배칭과 연속 배칭의 차이를 간트 차트로 설명하고, 연속 배칭이 처리량과 대기 시간을 줄이는 이유를 말할 수 있다.</li>
+      <li>긴 프롬프트가 같은 배치의 디코드 지연을 튀게 하는 현상과 청크 프리필의 해법, 토큰 예산의 교환을 설명할 수 있다.</li>
+      <li>도착률이 용량에 다가갈 때 대기 시간이 폭발하는 무릎을 이해하고, max_num_seqs와 KV 용량이 어떤 손잡이인지 말할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="continuous">
+    <h2>정적 배칭에서 연속 배칭으로</h2>
+    <p>가장 단순한 방법은 요청 여덟 개를 모아 한 배치로 돌리고, <b>모두 끝나면</b> 다음 여덟 개를 받는 정적 배칭이다. 그런데 한 요청이 10토큰으로 끝나고 다른 요청이 500토큰을 쓰면, 끝난 자리는 나머지가 다 끝날 때까지 빈 채로 GPU 시간을 낭비하고, 대기열의 요청은 그동안 기다린다. Orca(Yu 외, OSDI 2022)는 배치를 <b>반복(iteration) 단위</b>로 다시 짜자고 제안했다. 매 디코드 단계가 끝날 때마다 끝난 요청을 빼고 기다리던 요청을 넣는다. 이것이 오늘날 모든 서빙 엔진이 쓰는 <span class="term">연속 배칭</span><span class="en">continuous batching</span>이다.</p>
+    <div class="sim" id="sim-gantt">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>간트 차트 — 같은 요청, 두 가지 스케줄러</h3></div>
+      <div class="sim-body">
+        <div class="sim-view"><canvas id="gt-cv"></canvas></div>
+        <div class="sim-controls row">
+          <label class="ctrl" style="flex:1;min-width:160px"><span>배치 슬롯 <output id="gt-s-out"></output></span><input type="range" id="gt-s" min="2" max="12" step="1" value="6"></label>
+          <label class="ctrl" style="flex:1;min-width:160px"><span>출력 길이 편차 <output id="gt-v-out"></output></span><input type="range" id="gt-v" min="0" max="1" step="0.05" value="0.8"></label>
+          <div class="btns"><button class="btn primary" id="gt-play">▶ 재생</button><button class="btn" id="gt-new">새 요청 묶음</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">모두 끝난 시각 (정적 / 연속)</span><span class="v" id="gt-o1">—</span></div>
+        <div class="stat"><span class="k">슬롯 이용률 (정적 / 연속)</span><span class="v" id="gt-o2">—</span></div>
+        <div class="stat"><span class="k">평균 대기 (정적 / 연속)</span><span class="v" id="gt-o3">—</span></div>
+        <div class="stat"><span class="k">처리량 배수</span><span class="v" id="gt-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 가로축은 디코드 단계, 행 하나가 배치 슬롯 하나다. 보라 머리는 프리필, 파랑 막대는 디코드, 회색 빗금은 끝났는데 자리를 비워 둔 시간이다. 같은 요청 24개가 같은 순서로 도착해 있다. ① 정적 배칭은 묶음마다 가장 긴 요청이 끝날 때까지 다른 슬롯이 논다. ② 연속 배칭은 빈 슬롯을 다음 단계에 바로 채워 빗금이 없다. ③ 출력 길이 편차를 0으로 내리면(모두 같은 길이) 두 방식의 차이가 사라진다. 실제 LLM 출력은 길이가 제각각이라 차이가 크다. ④ 이 그림은 프리필을 한 단계로 단순화했다. 실제로 긴 프리필은 한 단계를 오래 붙잡는다. 다음 실험이 그 문제다.</div>
+    </div>
+  </section>
+
+  <section id="chunked">
+    <h2>청크 프리필: 긴 프롬프트가 남을 멈추게 하지 않도록</h2>
+    <p>연속 배칭에도 함정이 있다. 3만 토큰짜리 프롬프트가 도착해 한 단계에 통째로 프리필하면, 그 단계는 수백 ms가 걸린다. 같은 배치에서 디코드 중이던 다른 사용자들은 그동안 토큰을 하나도 받지 못한다. 스트리밍 화면이 갑자기 멈칫하는 현상이다. <span class="term">청크 프리필</span><span class="en">chunked prefill</span>(Sarathi-Serve, OSDI 2024)은 긴 프리필을 여러 조각으로 잘라 단계마다 디코드 토큰들과 함께 넣는다. 단계마다 처리할 토큰의 상한이 <span class="term">토큰 예산</span><span class="en">token budget</span>이고, vLLM에서는 <code>max_num_batched_tokens</code>다. V1 엔진은 청크 프리필이 기본으로 켜져 있다.</p>
+    <div class="formula"><div class="eq"><var>t</var><sub>step</sub> ≈ max( <span class="frac"><span>가중치 + KV 읽기</span><span>대역폭</span></span>, <span class="frac"><span>2<var>N</var> × (디코드 토큰 + 프리필 조각)</span><span>FLOPS × MFU</span></span> ) + 오버헤드</div>
+      <div class="where">디코드만 있는 단계는 메모리에 묶여 연산이 남는다. 프리필 조각을 섞으면 그 남는 연산을 채운다. 조각이 너무 크면 단계가 연산에 묶여 길어지고, 너무 작으면 긴 프롬프트의 TTFT가 늘어난다. 토큰 예산은 디코드 사용자의 TPOT와 새 요청의 TTFT 사이의 교환이다.</div></div>
+    <div class="sim" id="sim-chunk">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>디코드 지연의 튐 — 청크 프리필 켜고 끄기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="ck-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="check"><input type="checkbox" id="ck-on" checked> 청크 프리필</label>
+          <label class="ctrl"><span>토큰 예산 (max_num_batched_tokens) <output id="ck-b-out"></output></span><input type="range" id="ck-b" min="256" max="16384" step="256" value="2048"></label>
+          <label class="ctrl"><span>새로 온 프롬프트 길이 <output id="ck-p-out"></output></span><input type="range" id="ck-p" min="1000" max="64000" step="1000" value="24000"></label>
+          <label class="ctrl"><span>디코드 중인 사용자 <output id="ck-d-out"></output></span><input type="range" id="ck-d" min="1" max="128" step="1" value="48"></label>
+          <div class="legend"><span><i style="background:var(--accent)"></i>디코드 토큰</span><span><i style="background:var(--state)"></i>프리필 토큰</span><span><i style="background:var(--guard)"></i>TPOT 목표 50 ms</span></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">디코드 사용자의 최대 토큰 간격</span><span class="v" id="ck-o1">—</span></div>
+        <div class="stat"><span class="k">평상시 토큰 간격</span><span class="v" id="ck-o2">—</span></div>
+        <div class="stat"><span class="k">긴 프롬프트의 TTFT</span><span class="v" id="ck-o3">—</span></div>
+        <div class="stat"><span class="k">50 ms를 넘긴 단계</span><span class="v" id="ck-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 막대 하나가 엔진의 한 단계다. 높이는 그 단계의 시간, 색은 그 안에 든 토큰 종류다. 디코드 사용자 입장에서 막대 높이가 곧 토큰 간격이다(8B 모델, H100 기준 근사). ① 청크 프리필을 끄면 2만 4천 토큰 프롬프트가 한 단계에 들어가 그 단계가 0.7초가 된다. 48명의 스트리밍이 그동안 멈춘다. ② 켜면 같은 일이 열두 단계에 나눠져 단계마다 60 ms 남짓으로 낮아진다. 대신 긴 프롬프트의 TTFT는 0.71초에서 0.74초로 조금 늘어난다. ③ 토큰 예산을 16K로 올리면 끈 것과 비슷하게 튀고(0.48초), 512로 내리면 단계가 평상시와 거의 같지만 TTFT가 0.88초로 길어진다. 예산 1,536 근처에서 50 ms 목표를 지키면서 TTFT 손해도 작다. ④ 이 상충을 아예 없애려면 프리필과 디코드를 다른 GPU에서 돌린다(분리 서빙, 12장).</div>
+    </div>
+  </section>
+
+  <section id="load">
+    <h2>부하와 지연의 무릎, 그리고 선점</h2>
+    <p>서버가 감당하는 요청률을 넘어서면 무슨 일이 생길까? 대기열이 끝없이 길어진다. 넘어서기 전에도 문제가 있다. 대기열 이론에서 이용률 ρ가 1에 다가가면 평균 대기 시간은 1/(1 − ρ)에 비례해 폭발한다. LLM 서빙에서는 여기에 메모리가 겹친다. 동시 요청이 늘면 KV 캐시가 차고, 자리가 없으면 스케줄러는 새 요청을 받지 않거나, 이미 돌던 요청을 <span class="term">선점</span><span class="en">preemption</span>해 블록을 회수한다. 선점된 요청은 나중에 KV를 다시 계산해야 하므로 GPU 시간이 이중으로 든다.</p>
+    <div class="sim" id="sim-load">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>부하 다이얼 — 도착률을 올리며 지연의 무릎 찾기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="ld-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>도착률 (요청/초) <output id="ld-l-out"></output></span><input type="range" id="ld-l" min="0.5" max="24" step="0.5" value="4"></label>
+          <label class="ctrl"><span>max_num_seqs <output id="ld-s-out"></output></span><input type="range" id="ld-s" min="8" max="256" step="8" value="128"></label>
+          <label class="ctrl"><span>KV 용량 (토큰, 만) <output id="ld-k-out"></output></span><input type="range" id="ld-k" min="5" max="60" step="1" value="40"></label>
+          <label class="ctrl"><span>평균 프롬프트 · 출력 <output id="ld-w-out"></output></span><select id="ld-w"><option value="chat">채팅: 1,000 · 300</option><option value="agent" selected>에이전트: 6,000 · 200</option><option value="rag">긴 문서: 20,000 · 150</option></select></label>
+          <div class="btns"><button class="btn" id="ld-sweep">곡선 다시 그리기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">처리량</span><span class="v" id="ld-o1">—</span></div>
+        <div class="stat"><span class="k">TTFT p50 · p99</span><span class="v" id="ld-o2">—</span></div>
+        <div class="stat"><span class="k">평균 동시 실행 · 대기</span><span class="v" id="ld-o3">—</span></div>
+        <div class="stat"><span class="k">선점 횟수</span><span class="v" id="ld-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 8B 모델·H100 한 장에 60초 동안 무작위로 요청을 보낸 이산 사건 시뮬레이션이다(토큰 예산 2,048, 청크 프리필). 곡선은 도착률마다 TTFT 중앙값과 99분위, 점은 현재 설정이다. ① 도착률을 천천히 올리면 어느 지점까지 TTFT가 거의 평평하다가 갑자기 치솟는다. 이 무릎이 서버의 실질 용량이다. 무릎 바로 아래에서 운영하면 작은 부하 변동에도 지연이 폭발한다. ② KV 용량을 줄이면 무릎이 왼쪽으로 오고 선점이 생긴다. ③ 워크로드를 ‘긴 문서’로 바꾸면 프리필이 무거워 무릎이 훨씬 왼쪽에 있다. 같은 GPU라도 감당하는 요청률은 프롬프트 길이에 크게 좌우된다. ④ max_num_seqs를 너무 낮추면 KV가 남아도 배치가 작아 처리량이 떨어진다.</div>
+    </div>
+    <div class="callout"><b class="h">스케줄러의 다른 손잡이들</b>우선순위 스케줄링(중요한 요청 먼저), 요청별 최대 길이 제한, 너무 긴 요청 거부, 선점 방식(재계산 vs CPU로 스왑), 그리고 프리픽스 캐시 적중을 고려한 배치 구성 등이 있다. SGLang은 캐시를 많이 재사용하는 요청을 먼저 처리하는 정책을 쓴다. 에이전트 트래픽처럼 같은 앞부분이 반복되는 부하에서는 이런 캐시 인지 스케줄링이 효과가 크다(7장, 12장).</div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>연속 배칭은 매 단계 끝난 요청을 빼고 새 요청을 넣는다. 출력 길이가 제각각인 LLM에서 처리량과 대기를 크게 개선한다.</li>
+      <li>긴 프리필은 한 단계를 붙잡아 다른 사용자의 토큰 간격을 튀게 한다. 청크 프리필은 토큰 예산 안에서 프리필을 나눠 디코드와 섞는다.</li>
+      <li>토큰 예산은 TPOT(디코드 사용자)와 TTFT(새 요청) 사이의 교환이다.</li>
+      <li>도착률이 용량에 다가가면 대기가 폭발한다. KV 용량이 모자라면 선점이 생겨 재계산 비용이 든다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 연속 배칭이 정적 배칭보다 유리한 가장 큰 이유는?</p><div class="opts">
+        <button class="opt">모델 가중치가 작아져서</button>
+        <button class="opt" data-correct>끝난 요청의 자리를 다음 단계에 바로 채워 GPU가 놀지 않아서</button>
+        <button class="opt">출력이 짧아져서</button>
+      </div><div class="quiz-exp">출력 길이가 제각각이면 정적 배칭은 가장 긴 요청을 기다리며 슬롯을 비워 둔다.</div></div>
+      <div class="quiz-q"><p>2. 스트리밍 중 다른 사용자의 긴 프롬프트가 들어올 때마다 화면이 멈칫한다. 가장 직접적인 해결은?</p><div class="opts">
+        <button class="opt" data-correct>청크 프리필을 켜고 토큰 예산을 적당히 둔다</button>
+        <button class="opt">temperature를 낮춘다</button>
+        <button class="opt">max_tokens를 늘린다</button>
+      </div><div class="quiz-exp">긴 프리필을 조각내 단계마다 디코드와 섞으면 한 단계가 길어지지 않는다.</div></div>
+      <div class="quiz-q"><p>3. 토큰 예산을 크게 올리면?</p><div class="opts">
+        <button class="opt">긴 프롬프트의 TTFT가 늘고 디코드 간격이 준다</button>
+        <button class="opt" data-correct>긴 프롬프트의 TTFT가 줄고 디코드 간격이 튈 수 있다</button>
+        <button class="opt">아무 변화가 없다</button>
+      </div><div class="quiz-exp">한 단계에 프리필을 더 많이 넣으니 프리필은 빨리 끝나지만 그 단계는 길어진다.</div></div>
+      <div class="quiz-q"><p>4. KV 캐시가 모자라 선점이 자주 일어날 때의 비용은?</p><div class="opts">
+        <button class="opt">출력 품질이 나빠진다</button>
+        <button class="opt" data-correct>선점된 요청의 KV를 다시 계산하느라 GPU 시간이 더 든다</button>
+        <button class="opt">비용이 없다</button>
+      </div><div class="quiz-exp">재계산 방식 선점은 이미 처리한 토큰을 다시 프리필한다. 스왑 방식은 CPU 메모리와의 전송 비용이 든다.</div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+/* 공통: 8B · H100 단계 시간 모형 (초) */
+const STEP = (dec, pre, ctx = 4000) => { const mem = (16e9 + dec * ctx * 131072) / (3.35e12 * 0.8), comp = (2 * 8e9 * (dec + pre)) / (989e12 * 0.55); return Math.max(mem, comp) + 0.0015; };
+SV.STEP = STEP;
+
+/* ---------------- 1. 간트 차트 ---------------- */
+(function () {
+  const N = 24;
+  let seed = 3, reqs = [], cur = -1;
+  function gen() { const r = SV.rng(seed), v = SV.val("gt-v"); reqs = Array.from({ length: N }, (_, i) => ({ i, len: Math.max(2, Math.round(20 * (1 - v) + v * (3 + r() * r() * 70))) })); }
+  function sched(kind) {
+    const S = SV.val("gt-s"), rows = Array.from({ length: S }, () => []);
+    let t = 0, q = 0, busy = 0, waits = [];
+    if (kind === "static") {
+      while (q < N) { const batch = reqs.slice(q, q + S); const mx = Math.max(...batch.map((r) => r.len + 1)); batch.forEach((r, k) => { rows[k].push({ r, s: t, e: t + r.len + 1, idle: mx - r.len - 1 }); waits.push(t); busy += r.len + 1; }); t += mx; q += S; }
+      return { rows, end: t, util: busy / (t * S), wait: SV.mean(waits) };
+    }
+    const free = new Array(S).fill(0);
+    reqs.forEach((r) => { let k = 0; free.forEach((f, j) => { if (f < free[k]) k = j; }); const s = free[k]; rows[k].push({ r, s, e: s + r.len + 1, idle: 0 }); waits.push(s); free[k] = s + r.len + 1; busy += r.len + 1; });
+    const end = Math.max(...free);
+    return { rows, end, util: busy / (end * S), wait: SV.mean(waits) };
+  }
+  const cv = SV.canvas("gt-cv", { height: (w) => (w < 560 ? 340 : 320), draw });
+  function chart(c, A, x0, y0, w, title, tMax, tcur) {
+    const S = A.rows.length, rh = RH, X = (t) => x0 + (t / tMax) * w;
+    SV.text(c, title, x0, y0 - 8, { size: 12, weight: 700 });
+    A.rows.forEach((row, k) => {
+      const y = y0 + k * (rh + 1);
+      c.fillStyle = SV.col("surface"); c.fillRect(x0, y, w, rh);
+      row.forEach(({ r, s, e, idle }) => {
+        if (tcur != null && s > tcur) return;
+        const ee = tcur == null ? e : Math.min(e, tcur);
+        c.fillStyle = SV.alpha(SV.col("state"), 0.85); c.fillRect(X(s), y + 1, Math.max(1, X(Math.min(s + 1, ee)) - X(s)), rh - 2);
+        if (ee > s + 1) { c.fillStyle = SV.alpha(SV.col("accent"), 0.4 + 0.5 * ((r.i % 4) / 4)); c.fillRect(X(s + 1), y + 1, X(ee) - X(s + 1) - 0.5, rh - 2); }
+        if (idle && (tcur == null || tcur > e)) { const ie = tcur == null ? e + idle : Math.min(e + idle, tcur); c.save(); c.strokeStyle = SV.alpha(SV.col("text-faint"), 0.6); c.beginPath(); for (let x = X(e); x < X(ie); x += 5) { c.moveTo(x, y + rh - 1); c.lineTo(Math.min(x + 5, X(ie)), y + 1); } c.stroke(); c.restore(); }
+      });
+    });
+    c.save(); c.strokeStyle = SV.col("text"); c.setLineDash([3, 3]); c.beginPath(); c.moveTo(X(A.end), y0 - 2); c.lineTo(X(A.end), y0 + S * (rh + 1)); c.stroke(); c.restore();
+    SV.text(c, `끝 ${A.end}`, X(A.end) + 3, y0 + S * (rh + 1) + 8, { size: 10, mono: true, color: SV.col("text-dim") });
+  }
+  let RH = 14;
+  function draw(c, w, h) {
+    const st = sched("static"), co = sched("cont"), tMax = Math.max(st.end, co.end) * 1.06, S = SV.val("gt-s"), tc = cur < 0 ? null : cur * tMax;
+    RH = Math.max(5, Math.min(18, Math.floor((h - 100) / (2 * S)) - 1));
+    chart(c, st, 10, 26, w - 20, "정적 배칭", tMax, tc);
+    chart(c, co, 10, 26 + S * (RH + 1) + 44, w - 20, "연속 배칭", tMax, tc);
+    if (tc != null) { const x = 10 + (tc / tMax) * (w - 20); c.strokeStyle = SV.col("accent-2"); c.lineWidth = 2; c.beginPath(); c.moveTo(x, 18); c.lineTo(x, h - 6); c.stroke(); c.lineWidth = 1; }
+    SV.set("gt-o1", `${st.end} / ${co.end}`);
+    SV.set("gt-o2", `${SV.pct(st.util)} / ${SV.pct(co.util)}`, co.util > st.util + 0.1 ? "good" : "");
+    SV.set("gt-o3", `${st.wait.toFixed(0)} / ${co.wait.toFixed(0)} 단계`);
+    SV.set("gt-o4", (st.end / co.end).toFixed(2) + "×", st.end / co.end > 1.2 ? "good" : "");
+  }
+  SV.gantt = () => { const a = sched("static"), b = sched("cont"); return { s: a.end, c: b.end, us: a.util, uc: b.util }; };
+  SV.wire(["gt-s", "gt-v"], () => { gen(); cv.redraw(); }, { "gt-v": (v) => v.toFixed(2) });
+  SV.el("gt-new").addEventListener("click", () => { seed++; gen(); cv.redraw(); });
+  SV.player("gt-play", SV.el("sim-gantt"), (dt) => { cur = cur < 0 ? 0 : cur + dt * 0.12; cv.redraw(); if (cur >= 1) { cur = -1; cv.redraw(); return false; } });
+})();
+
+/* ---------------- 2. 청크 프리필 ---------------- */
+(function () {
+  function sim() {
+    const on = SV.el("ck-on").checked, B = SV.val("ck-b"), P = SV.val("ck-p"), D = SV.val("ck-d");
+    const steps = []; let left = P, ttft = null, t = 0;
+    for (let k = 0; k < 80; k++) {
+      let pre = 0;
+      if (k >= 8 && left > 0) { pre = on ? Math.max(0, Math.min(left, B - D)) : left; left -= pre; }
+      const dt = STEP(D, pre);
+      t += dt; steps.push({ dt, dec: D, pre });
+      if (k >= 8 && left <= 0 && ttft == null) ttft = steps.slice(8).reduce((s, x) => s + x.dt, 0);
+    }
+    return { steps, ttft, base: STEP(D, 0) };
+  }
+  const cv = SV.canvas("ck-cv", { aspect: 0.8, draw });
+  function draw(c, w, h) {
+    const S = sim(), mx = Math.max(0.06, ...S.steps.map((s) => s.dt)) * 1.08;
+    const box = { l: 52, t: 14, r: w - 12, b: h - 40 };
+    const A = SV.axes(c, { box, x: [0, S.steps.length], y: [0, mx * 1000], xt: [0, 20, 40, 60, 80], yt: [0, mx * 500, mx * 1000].map((v) => Math.round(v)), xl: "엔진 단계 →", yl: "단계 시간 (ms)" });
+    const bw = (box.r - box.l) / S.steps.length;
+    S.steps.forEach((s, k) => {
+      const x = box.l + k * bw, tot = s.dec + s.pre, yTop = A.Y(s.dt * 1000), hh = box.b - yTop;
+      const fp = tot ? s.pre / tot : 0;
+      c.fillStyle = SV.alpha(SV.col("accent"), 0.8); c.fillRect(x + 0.5, yTop + hh * fp, bw - 1, hh * (1 - fp));
+      if (fp > 0) { c.fillStyle = SV.alpha(SV.col("state"), 0.85); c.fillRect(x + 0.5, yTop, bw - 1, hh * fp); }
+    });
+    c.save(); c.strokeStyle = SV.col("guard"); c.setLineDash([5, 4]); c.beginPath(); c.moveTo(box.l, A.Y(50)); c.lineTo(box.r, A.Y(50)); c.stroke(); c.restore();
+    SV.text(c, "긴 프롬프트 도착", box.l + 8 * bw, box.t + 6, { size: 10.5, color: SV.col("state"), weight: 700 });
+    const maxI = Math.max(...S.steps.map((s) => s.dt)), over = S.steps.filter((s) => s.dt > 0.05).length;
+    SV.set("ck-o1", SV.ms(maxI), maxI > 0.05 ? "bad" : "good");
+    SV.set("ck-o2", SV.ms(S.base));
+    SV.set("ck-o3", S.ttft == null ? "80단계 넘음" : SV.ms(S.ttft));
+    SV.set("ck-o4", `${over}개`, over ? "warn" : "good");
+  }
+  SV.chunk = () => { const S = sim(); return { max: Math.max(...S.steps.map((s) => s.dt)), ttft: S.ttft, base: S.base }; };
+  SV.el("ck-on").addEventListener("change", () => cv.redraw());
+  SV.wire(["ck-b", "ck-p", "ck-d"], () => cv.redraw(), { "ck-b": (v) => v.toLocaleString("ko-KR"), "ck-p": (v) => v.toLocaleString("ko-KR") });
+})();
+
+/* ---------------- 3. 부하 다이얼 ---------------- */
+(function () {
+  const WL = { chat: [1000, 300], agent: [6000, 200], rag: [20000, 150] };
+  /* 60초 이산 사건 시뮬레이션 */
+  function run(lam, seqs, kvCap, wl, seed = 5) {
+    const [Pm, Om] = WL[wl], r = SV.rng(seed), BUD = 2048, TEND = 60, TSIM = 80;
+    const arr = []; let t = 0; while (t < TEND) { t += -Math.log(1 - r()) / lam; arr.push({ at: t, P: Math.max(50, Math.round(Pm * (0.3 + 1.4 * r()))), O: Math.max(10, Math.round(Om * (0.2 + 1.6 * r()))), done: 0, gen: 0, first: null }); }
+    let now = 0, ai = 0, wait = [], run = [], preempt = 0, outTok = 0, sumRun = 0, sumWait = 0, nStep = 0;
+    const kvUsed = () => run.reduce((s, q) => s + q.done + q.gen, 0);
+    let outIn = 0;
+    while (now < TSIM) {
+      while (ai < arr.length && arr[ai].at <= now) wait.push(arr[ai++]);
+      /* 디코드 토큰이 늘 KV 자리를 확보: 모자라면 가장 늦게 들어온 요청 선점 */
+      while (run.length && kvUsed() + run.length > kvCap) { const v = run.pop(); v.done = 0; v.gen = 0; v.first = v.first; wait.unshift(v); preempt++; }
+      let budget = BUD, dec = 0, pre = 0;
+      run.forEach((q) => { if (q.done >= q.P) { dec++; budget--; } });
+      /* 진행 중인 프리필(청크) 먼저, 다음 새 요청 */
+      for (const q of run) { if (q.done < q.P && budget > 0) { const c = Math.min(budget, q.P - q.done); q.done += c; pre += c; budget -= c; } }
+      while (wait.length && budget > 0 && run.length < seqs) {
+        const q = wait[0]; if (kvUsed() + q.P + q.O * 0.3 > kvCap) break;
+        wait.shift(); run.push(q); const c = Math.min(budget, q.P - q.done); q.done += c; pre += c; budget -= c;
+      }
+      const avgCtx = run.length ? kvUsed() / run.length : 0;
+      const dt = run.length ? STEP(dec, pre, avgCtx) : 0.005;
+      now += dt; nStep++; sumRun += run.length * dt; sumWait += wait.length * dt;
+      run = run.filter((q) => {
+        if (q.done >= q.P) { if (q.first == null) q.first = now - q.at; if (q.gen < q.O) { q.gen++; outTok++; if (now <= TEND) outIn++; } }
+        return q.gen < q.O;
+      });
+    }
+    /* 앞 5초는 예열로 빼고, 끝까지 첫 토큰을 못 받은 요청은 (시뮬레이션 끝 − 도착)으로 센다 */
+    const tt = arr.filter((q) => q.at >= 5 && q.at < TEND).map((q) => (q.first != null ? q.first : now - q.at)).sort((a, b) => a - b);
+    const pct = (p) => (tt.length ? tt[Math.min(tt.length - 1, Math.floor(p * tt.length))] : NaN);
+    return { thr: outIn / TEND, p50: pct(0.5), p99: pct(0.99), run: sumRun / now, wait: sumWait / now, preempt };
+  }
+  let curve = [];
+  function sweep() { const s = SV.val("ld-s"), k = SV.val("ld-k") * 1e4, wl = SV.el("ld-w").value; curve = []; for (let l = 0.5; l <= 24; l += 1.5) { const R = run(l, s, k, wl); curve.push([l, R.p50, R.p99]); } }
+  const cv = SV.canvas("ld-cv", { aspect: 0.8, draw });
+  function draw(c, w, h) {
+    if (!curve.length) sweep();
+    const lam = SV.val("ld-l"), R = run(lam, SV.val("ld-s"), SV.val("ld-k") * 1e4, SV.el("ld-w").value);
+    const box = { l: 52, t: 14, r: w - 12, b: h - 42 };
+    const A = SV.axes(c, { box, x: [0, 24], y: [0.01, 80], logy: true, xt: [0, 4, 8, 12, 16, 20, 24], yt: [0.01, 0.1, 1, 10, 80], yf: (v) => (v < 1 ? v * 1000 + "ms" : v + "s"), xl: "도착률 (요청/초)", yl: "TTFT (로그)" });
+    const cl = (v) => SV.clamp(isFinite(v) ? v : 80, 0.01, 80);
+    SV.line(c, curve.map(([l, p50]) => [A.X(l), A.Y(cl(p50))]), SV.col("accent"), 2.4);
+    SV.line(c, curve.map(([l, , p99]) => [A.X(l), A.Y(cl(p99))]), SV.col("guard"), 2, [5, 4]);
+    c.fillStyle = SV.col("accent"); c.beginPath(); c.arc(A.X(lam), A.Y(cl(R.p50)), 6, 0, 7); c.fill();
+    c.fillStyle = SV.col("guard"); c.beginPath(); c.arc(A.X(lam), A.Y(cl(R.p99)), 5, 0, 7); c.fill();
+    SV.text(c, "p50", box.r - 4, A.Y(cl(curve[curve.length - 1][1])) + 12, { size: 10.5, align: "right", color: SV.col("accent"), weight: 700 });
+    SV.text(c, "p99", box.l + 8, A.Y(cl(curve[0][2])) - 10, { size: 10.5, color: SV.col("guard"), weight: 700 });
+    SV.set("ld-o1", `${Math.round(R.thr).toLocaleString("ko-KR")} tok/s`);
+    SV.set("ld-o2", `${SV.ms(R.p50)} · ${SV.ms(R.p99)}`, R.p99 > 5 ? "bad" : R.p99 < 1 ? "good" : "warn");
+    SV.set("ld-o3", `${R.run.toFixed(0)} · ${R.wait.toFixed(0)}`);
+    SV.set("ld-o4", String(R.preempt), R.preempt ? "warn" : "");
+  }
+  SV.loadRun = run;
+  const resweep = () => { sweep(); cv.redraw(); };
+  SV.el("ld-w").addEventListener("change", resweep);
+  SV.el("ld-sweep").addEventListener("click", resweep);
+  SV.el("ld-l").addEventListener("input", () => { SV.set("ld-l-out", SV.val("ld-l")); cv.redraw(); });
+  ["ld-s", "ld-k"].forEach((id) => SV.el(id).addEventListener("change", resweep));
+  SV.wire(["ld-s", "ld-k"], () => cv.redraw());
+  SV.set("ld-l-out", SV.val("ld-l")); SV.set("ld-w-out", "");
+  sweep(); cv.redraw();
+})();
+</script>
+</body>
+</html>

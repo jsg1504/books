@@ -1,0 +1,14 @@
+{
+  "title": "LLM 서빙과 에이전트 교과서",
+  "topic": "인공지능",
+  "description": "에이전트가 보낸 요청 하나는 vLLM 같은 서빙 엔진을 거쳐 GPU 위의 LLM에서 어떻게 토큰이 되어 돌아올까요? 채팅 템플릿과 토크나이저, 프리필과 디코드, KV 캐시와 PagedAttention, 연속 배칭, 프리픽스 캐싱과 프롬프트 캐시, Chat Completions·Responses·Messages·Gemini·Ollama API 형식, SSE 스트리밍, ReAct 루프마다 오가는 API, 양자화와 추측 디코딩까지 애니메이션 도해와 실험으로 배웁니다.",
+  "published": true,
+  "format": "custom",
+  "cover": "cover.svg",
+  "details": ["12개 장", "36개 실험", "3D 서빙 엔진"],
+  "links": [
+    {"label": "요청 하나의 여행", "href": "chapters/stack.html#sim-journey", "kind": "첫 실험"},
+    {"label": "ReAct 루프 API 따라가기", "href": "chapters/react.html#sim-react", "kind": "실험"},
+    {"label": "배포 설계 플레이그라운드", "href": "chapters/ops.html#sim-play", "kind": "종합"}
+  ]
+}

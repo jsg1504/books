@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>운영: 라우팅, 관측, 배포 설계와 용어집 · ServeBook</title>
+<meta name="description" content="캐시 인지 라우팅과 프리필·디코드 분리 서빙, /metrics 대시보드로 장애 원인 맞히기, 모델·GPU·양자화·복제본 수로 지연 목표와 비용을 맞추는 배포 설계 플레이그라운드, 용어집과 종합 퀴즈.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="ops">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 12</div>
+    <h1>운영: 라우팅, 관측, 배포 설계와 용어집</h1>
+    <p class="lead">엔진 하나를 이해했다면 이제 여러 개를 운영할 차례다. 복제본이 여럿이면 요청을 어디로 보낼지가 캐시 적중률을 좌우하고, 부하가 커지면 프리필과 디코드를 아예 다른 GPU로 나누는 구조도 고려하게 된다. 문제가 생겼을 때는 엔진이 내보내는 지표로 원인을 좁혀야 한다. 마지막으로 이 책의 모든 숫자를 한데 모아, 주어진 트래픽과 지연 목표를 만족하는 배포를 직접 설계해 본다.</p>
+    <ul class="objectives">
+      <li>라운드 로빈, 최소 부하, 캐시 인지 라우팅의 차이를 적중률과 TTFT로 설명할 수 있다.</li>
+      <li>대기 요청 수, KV 사용률, 프리픽스 적중률, TTFT·토큰 간격, 선점 수로 장애의 원인을 좁힐 수 있다.</li>
+      <li>모델, GPU, 양자화, 텐서 병렬, 복제본 수를 골라 지연 목표(SLO)와 비용을 함께 맞출 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="route">
+    <h2>캐시를 아는 라우터와 분리 서빙</h2>
+    <p>복제본이 넷이고 에이전트 세션이 수십 개라면, 같은 세션의 다음 턴이 지난번과 <b>같은 복제본</b>에 가야 프리픽스 캐시가 맞는다. 라운드 로빈은 이것을 무시하고 고르게 뿌려 적중률을 4분의 1로 떨어뜨린다. 세션 ID로 고정하면 적중률은 오르지만 인기 세션이 몰린 복제본이 과부하가 된다. <span class="term">캐시 인지 라우팅</span><span class="en">cache-aware routing</span>은 둘을 섞는다. 앞부분을 가장 많이 가진 복제본을 우선하되, 그 복제본의 대기가 너무 길면 한가한 곳으로 보낸다. SGLang 라우터, vLLM 생산 스택(production-stack)과 llm-d 같은 프로젝트가 이런 정책을 제공한다.</p>
+    <div class="sim" id="sim-router">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>라우팅 정책 비교 — 복제본 넷, 에이전트 세션 열여섯</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row">
+          <div class="ctrl"><span>라우팅 정책</span><div class="seg" id="rt-p"><button data-v="rr" class="on">라운드 로빈</button><button data-v="ll">최소 부하</button><button data-v="sticky">세션 고정</button><button data-v="cache">캐시 인지</button></div></div>
+          <label class="ctrl" style="flex:1;min-width:150px"><span>부하 (요청/초) <output id="rt-l-out"></output></span><input type="range" id="rt-l" min="1" max="12" step="0.5" value="6"></label>
+          <label class="ctrl" style="flex:1;min-width:150px"><span>세션 쏠림 <output id="rt-z-out"></output></span><input type="range" id="rt-z" min="0" max="1.5" step="0.1" value="0.8"></label>
+          <div class="btns"><button class="btn primary" id="rt-play">▶ 재생</button></div>
+        </div>
+        <div class="sim-view"><canvas id="rt-cv"></canvas></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">프리픽스 적중률</span><span class="v" id="rt-o1">—</span></div>
+        <div class="stat"><span class="k">TTFT 평균 · p95</span><span class="v" id="rt-o2">—</span></div>
+        <div class="stat"><span class="k">복제본 부하 불균형 (최대/평균)</span><span class="v" id="rt-o3">—</span></div>
+        <div class="stat"><span class="k">처리한 요청</span><span class="v" id="rt-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 왼쪽 점들이 세션(색 = 세션), 오른쪽 상자 넷이 복제본이다. 상자 안 막대는 대기 중인 일의 양, 아래 색 띠는 그 복제본 캐시에 든 세션들이다. 숫자는 300개 요청을 흘린 결과다. ① 라운드 로빈은 부하가 가장 고르지만 적중률이 절반 남짓이라 프리필이 많고 TTFT가 길다. 최소 부하도 캐시를 모르기는 마찬가지다. ② 세션 고정은 적중률이 가장 높고 기본 부하에서는 가장 빠르다. 그런데 쏠림을 1.5, 부하를 12로 올리면 인기 세션이 몰린 복제본이 일을 두 배 넘게 떠안아 평균과 p95가 캐시 인지 정책보다 나빠진다. ③ 캐시 인지 정책은 적중률을 90% 안팎으로 지키면서 너무 밀린 복제본은 피해 간다. ④ 부하 12에서 라운드 로빈과 최소 부하의 평균 TTFT는 2초를 넘지만, 적중률이 높은 정책은 프리필이 적어 0.2초 안팎에서 버틴다. 세션 길이와 캐시 용량은 단순화한 값이다.</div>
+    </div>
+    <figure class="diagram">
+      <svg viewBox="0 0 860 220" role="img" aria-label="분리 서빙: 라우터가 요청을 프리필 풀로 보내고, 프리필 GPU가 KV 캐시를 만들어 디코드 풀로 전송하면, 디코드 GPU가 토큰을 생성해 스트리밍한다.">
+        <defs><marker id="d1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--ctx)"/></marker><marker id="d2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--tool)"/></marker></defs>
+        <rect x="10" y="80" width="110" height="60" rx="10" class="f-acc-soft"/><text x="65" y="106" text-anchor="middle" class="t-b">요청들</text><text x="65" y="124" text-anchor="middle" class="t-mono" style="font-size:10px">에이전트 · 채팅</text>
+        <path d="M122 110 H160" stroke="var(--ctx)" stroke-width="2" marker-end="url(#d1)"/>
+        <rect x="164" y="80" width="110" height="60" rx="10" class="soft-ctx"/><text x="219" y="106" text-anchor="middle" class="t-b">라우터</text><text x="219" y="124" text-anchor="middle" class="t-mono" style="font-size:10px">캐시 인지</text>
+        <path d="M276 110 H320" stroke="var(--ctx)" stroke-width="2" marker-end="url(#d1)"/>
+        <g transform="translate(324,30)"><rect width="200" height="160" rx="12" class="soft-state"/><text x="100" y="24" text-anchor="middle" class="t-b">프리필 풀</text><text x="100" y="44" text-anchor="middle" class="t-mono" style="font-size:10px">연산이 센 GPU · 큰 토큰 예산</text>
+          <g transform="translate(24,60)"><rect width="40" height="70" rx="6" class="c-state" opacity=".5"/><rect x="56" width="40" height="70" rx="6" class="c-state" opacity=".5"/><rect x="112" width="40" height="70" rx="6" class="c-state" opacity=".5"/></g></g>
+        <path d="M526 110 H580" stroke="var(--tool)" stroke-width="3" marker-end="url(#d2)"/><text x="553" y="100" text-anchor="middle" class="t-mono" style="font-size:10px;fill:var(--tool)">KV 전송</text><text x="553" y="130" text-anchor="middle" class="t-mono" style="font-size:9px">NVLink·RDMA</text>
+        <g transform="translate(584,30)"><rect width="200" height="160" rx="12" class="f-acc-soft"/><text x="100" y="24" text-anchor="middle" class="t-b">디코드 풀</text><text x="100" y="44" text-anchor="middle" class="t-mono" style="font-size:10px">대역폭·메모리가 센 GPU · 큰 배치</text>
+          <g transform="translate(24,60)"><rect width="40" height="70" rx="6" fill="var(--accent)" opacity=".35"/><rect x="56" width="40" height="70" rx="6" fill="var(--accent)" opacity=".35"/><rect x="112" width="40" height="70" rx="6" fill="var(--accent)" opacity=".35"/></g></g>
+        <path d="M786 110 H840" stroke="var(--user)" stroke-width="2" stroke-dasharray="5 4"/><text x="812" y="100" text-anchor="middle" class="t-mono" style="font-size:10px">SSE</text>
+      </svg>
+      <figcaption><b>그림 12-1.</b> 프리필·디코드 <span class="term">분리 서빙</span><span class="en">disaggregated serving</span>. 6장에서 본 프리필과 디코드의 간섭을 아예 없애려고 두 단계를 서로 다른 GPU 풀에서 돌린다. 프리필 풀이 KV 캐시를 만들어 디코드 풀로 넘기고, 각 풀은 TTFT와 TPOT 목표에 맞춰 따로 확장한다(DistServe, Splitwise, Mooncake). 대가는 KV 전송 대역폭과 구성의 복잡성이다. 긴 프롬프트가 많고 TPOT 목표가 엄격할수록 이득이 크다.</figcaption>
+    </figure>
+  </section>
+
+  <section id="metrics">
+    <h2>/metrics로 장애 읽기</h2>
+    <p>vLLM은 Prometheus 형식의 <code>/metrics</code> 엔드포인트로 엔진 상태를 내보낸다. 이름은 버전마다 조금 바뀌지만, 봐야 할 것은 같다. <b>실행·대기 중인 요청 수</b>(<code>vllm:num_requests_running</code>, <code>vllm:num_requests_waiting</code>), <b>KV 캐시 사용률</b>(<code>vllm:kv_cache_usage_perc</code>), <b>프리픽스 캐시 적중</b>(<code>vllm:prefix_cache_hits</code> ÷ <code>vllm:prefix_cache_queries</code>), <b>지연 히스토그램</b>(<code>vllm:time_to_first_token_seconds</code>, <code>vllm:inter_token_latency_seconds</code>), <b>선점 수</b>(<code>vllm:num_preemptions</code>). 아래 대시보드에서 장애 상황을 재생해 보고, 이름을 가린 “수수께끼 장애”의 원인을 맞혀 보자.</p>
+    <div class="sim" id="sim-dash">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>장애 대시보드 — 지표로 원인 맞히기</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row">
+          <div class="ctrl"><span>상황 재생</span><div class="seg" id="db-s"><button data-v="normal" class="on">정상</button><button data-v="surge">트래픽 급증</button><button data-v="long">긴 프롬프트 유입</button><button data-v="bust">캐시 깨는 배포</button><button data-v="kv">KV 부족·선점</button></div></div>
+          <div class="btns"><button class="btn primary" id="db-mystery">🎲 수수께끼 장애</button></div>
+        </div>
+        <div class="sim-view"><canvas id="db-cv"></canvas></div>
+        <div class="bins" id="db-bins" hidden>
+          <button data-v="surge" style="--k:var(--user)">트래픽 급증</button>
+          <button data-v="long" style="--k:var(--state)">긴 프롬프트 유입</button>
+          <button data-v="bust" style="--k:var(--guard)">캐시 깨는 배포</button>
+          <button data-v="kv" style="--k:var(--tool)">KV 부족·선점</button>
+        </div>
+        <div class="verdict" id="db-fb">상황을 고르면 지표가 바뀝니다. 수수께끼 장애에서는 이름을 가린 채 지표만 보여 줍니다.</div>
+        <pre class="raw" id="db-prom" style="max-height:170px;margin-top:10px"></pre>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">TTFT p95 (마지막 구간)</span><span class="v" id="db-o1">—</span></div>
+        <div class="stat"><span class="k">토큰 간격 p95</span><span class="v" id="db-o2">—</span></div>
+        <div class="stat"><span class="k">수수께끼 맞힌 수</span><span class="v" id="db-o3">0 / 0</span></div>
+        <div class="stat"><span class="k">판정</span><span class="v" id="db-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽는 법: 그래프 다섯 개는 120초 동안의 시계열이고 가운데 점선에서 상황이 시작된다. ① <b>트래픽 급증</b>은 대기 요청이 쌓이고 TTFT가 오르지만 적중률은 그대로다. ② <b>긴 프롬프트 유입</b>은 요청 수는 같은데 토큰 간격이 튀고 TTFT가 오른다(청크 프리필 예산을 확인). ③ <b>캐시 깨는 배포</b>는 다른 지표보다 먼저 프리픽스 적중률이 뚝 떨어지고, 그 결과 프리필이 늘어 TTFT가 오른다. 프롬프트 앞에 시각이나 ID를 넣은 배포를 의심한다(7장). ④ <b>KV 부족·선점</b>은 KV 사용률이 100%에 붙고 선점 수가 오르며 토큰 간격이 흔들린다. 동시 요청 상한, 컨텍스트 길이, KV FP8을 본다. 시계열은 이 패턴을 흉내 낸 합성 데이터다.</div>
+    </div>
+  </section>
+
+  <section id="play">
+    <h2>배포 설계 플레이그라운드</h2>
+    <p>이제 지금까지의 모든 계산을 합칠 차례다. 트래픽(요청률, 프롬프트·출력 길이, 캐시 적중률)과 지연 목표(TTFT, 토큰 간격)를 정하고, 모델·GPU·양자화·텐서 병렬·복제본 수를 골라 목표를 맞추면서 비용을 줄여 보자. 계산은 4~7장의 근사식을 그대로 쓴다. 디코드 단계 시간은 (가중치 + 배치의 KV) ÷ 대역폭, 프리필은 2N × 캐시 미스 토큰 ÷ 연산, 동시 요청은 KV 메모리와 토큰 간격 목표가 함께 제한한다.</p>
+    <div class="sim" id="sim-play">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>서빙 배포 설계 — SLO와 비용 맞추기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="pl-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>워크로드</span><select id="pl-w"><option value="agent" selected>코딩 에이전트: 프롬프트 20K · 출력 400 · 적중 85%</option><option value="chat">채팅: 프롬프트 1.5K · 출력 350 · 적중 40%</option><option value="rag">긴 문서 질의: 프롬프트 30K · 출력 200 · 적중 10%</option></select></label>
+          <label class="ctrl"><span>요청률 (요청/초) <output id="pl-r-out"></output></span><input type="range" id="pl-r" min="1" max="60" step="1" value="4"></label>
+          <label class="ctrl"><span>모델</span><select id="pl-m"><option value="l8">Llama 3.1 8B</option><option value="l70" selected>Llama 3.1 70B</option></select></label>
+          <label class="ctrl"><span>GPU</span><select id="pl-g"><option value="a100">A100 80GB ($1.6/h)</option><option value="h100" selected>H100 ($2.5/h)</option><option value="h200">H200 ($3.4/h)</option><option value="l40s">L40S ($0.9/h)</option></select></label>
+          <div class="ctrl"><span>가중치 정밀도</span><div class="seg" id="pl-q"><button data-v="2" class="on">BF16</button><button data-v="1">FP8</button><button data-v="0.5">INT4</button></div></div>
+          <label class="ctrl"><span>복제본당 GPU (TP) <output id="pl-t-out"></output></span><input type="range" id="pl-t" min="1" max="8" step="1" value="4"></label>
+          <label class="ctrl"><span>복제본 수 <output id="pl-n-out"></output></span><input type="range" id="pl-n" min="1" max="32" step="1" value="4"></label>
+          <label class="ctrl"><span>SLO: TTFT p95 (초) · 토큰 간격 (ms) <output id="pl-s-out"></output></span><select id="pl-s"><option value="2|50" selected>2 s · 50 ms</option><option value="1|30">1 s · 30 ms (엄격)</option><option value="5|100">5 s · 100 ms (느슨)</option></select></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">복제본당 동시 요청 (메모리 · SLO)</span><span class="v" id="pl-o1">—</span></div>
+        <div class="stat"><span class="k">감당 가능 요청률 / 목표</span><span class="v" id="pl-o2">—</span></div>
+        <div class="stat"><span class="k">예상 TTFT p95 · 토큰 간격</span><span class="v" id="pl-o3">—</span></div>
+        <div class="stat"><span class="k">시간당 비용 · 출력 100만 토큰당</span><span class="v" id="pl-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 기본값(70B BF16, H100 4장 × 복제본 4, 에이전트 4 요청/초)은 감당 가능 요청률이 목표에 못 미친다. 2만 토큰짜리 대화의 KV가 메모리를 먹어 복제본당 동시 요청이 20개뿐이기 때문이다. ② 가중치를 FP8로 바꾸면 KV 자리와 대역폭 여유가 생겨 감당 요청률이 두 배 넘게 오른다. 그다음 복제본을 줄여 비용을 낮춰 보자. ③ 워크로드를 ‘긴 문서 질의’로 바꾸면 캐시 적중이 낮아 프리필이 병목이 된다. 연산이 센 GPU가 유리하다. ④ 8B로 바꾸면 비용이 크게 내려간다. 품질이 허락한다면 가장 큰 절약은 모델 크기에서 나온다. ⑤ 이 계산은 근사치다. 실제 배포 전에는 같은 워크로드로 부하 시험(예: vLLM의 벤치마크 도구)을 돌려 확인한다.</div>
+    </div>
+  </section>
+
+  <section id="glossary">
+    <h2>용어집</h2>
+    <p>이 책에서 쓴 용어를 장 순서로 모았다. 용어를 누르면 그 개념을 다룬 장으로 간다. 상단 검색창에서도 찾을 수 있다.</p>
+    <div class="gloss" id="gloss"></div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>복제본이 여럿이면 라우팅이 캐시 적중률을 정한다. 캐시 인지 라우팅은 적중과 부하 균형을 함께 본다.</li>
+      <li>분리 서빙은 프리필과 디코드의 간섭을 없애고 각각 확장하게 해 준다. 대가는 KV 전송과 복잡성이다.</li>
+      <li>대기 수, KV 사용률, 프리픽스 적중률, TTFT·토큰 간격, 선점 수를 함께 보면 장애 원인을 좁힐 수 있다.</li>
+      <li>배포 설계는 메모리(KV) → 토큰 간격 목표(배치 상한) → 프리필 용량 → 복제본 수 → 비용 순서로 따진다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>종합 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 에이전트가 보낸 tools 배열이 모델에게 닿는 형태는?</p><div class="opts">
+        <button class="opt" data-correct>채팅 템플릿이 프롬프트 텍스트 안에 써 넣은 토큰들</button>
+        <button class="opt">GPU에 따로 올린 함수 표</button>
+        <button class="opt">별도 신경망 입력</button>
+      </div><div class="quiz-exp">2장. 모델은 토큰 배열만 읽는다.</div></div>
+      <div class="quiz-q"><p>2. 배치 1 디코드의 속도 상한을 정하는 것은?</p><div class="opts">
+        <button class="opt">GPU의 TFLOPS</button>
+        <button class="opt" data-correct>메모리 대역폭 ÷ (가중치 + KV 바이트)</button>
+        <button class="opt">네트워크 RTT</button>
+      </div><div class="quiz-exp">4장. 토큰마다 가중치 전체를 읽는다.</div></div>
+      <div class="quiz-q"><p>3. Llama 3.1 8B의 토큰당 KV 캐시(BF16)는?</p><div class="opts">
+        <button class="opt">16 KiB</button>
+        <button class="opt" data-correct>128 KiB</button>
+        <button class="opt">1 MiB</button>
+      </div><div class="quiz-exp">5장. 2 × 32층 × KV 헤드 8 × 128 × 2 B.</div></div>
+      <div class="quiz-q"><p>4. 스트리밍 중 다른 사용자의 긴 프롬프트 때문에 토큰이 멈칫한다. 먼저 볼 설정은?</p><div class="opts">
+        <button class="opt">temperature</button>
+        <button class="opt" data-correct>청크 프리필과 토큰 예산(max_num_batched_tokens)</button>
+        <button class="opt">max_tokens</button>
+      </div><div class="quiz-exp">6장. 긴 프리필이 한 단계를 붙잡는 문제다.</div></div>
+      <div class="quiz-q"><p>5. 매 요청 시스템 프롬프트 첫 줄에 현재 시각을 넣으면?</p><div class="opts">
+        <button class="opt">캐시에 영향 없다</button>
+        <button class="opt" data-correct>첫 블록부터 해시가 달라져 프리픽스 캐시가 무력해진다</button>
+        <button class="opt">더 정확해져 캐시가 잘 맞는다</button>
+      </div><div class="quiz-exp">7장. 바뀌는 것은 뒤로 보낸다.</div></div>
+      <div class="quiz-q"><p>6. Anthropic Messages에서 도구 결과는 어떻게 보내는가?</p><div class="opts">
+        <button class="opt">role "tool" 메시지</button>
+        <button class="opt" data-correct>role "user" 메시지의 tool_result 블록</button>
+        <button class="opt">system 필드</button>
+      </div><div class="quiz-exp">8장. tool_use_id로 호출과 짝짓는다.</div></div>
+      <div class="quiz-q"><p>7. ReAct 에이전트의 턴 수가 두 배가 되면 전체 입력 토큰은?</p><div class="opts">
+        <button class="opt">두 배</button>
+        <button class="opt" data-correct>네 배에 가깝게</button>
+        <button class="opt">절반</button>
+      </div><div class="quiz-exp">10장. 매 턴 대화 전체를 다시 보낸다.</div></div>
+      <div class="quiz-q"><p>8. 추측 디코딩이 오히려 느려지기 쉬운 상황은?</p><div class="opts">
+        <button class="opt">배치 1, 수락률 0.8</button>
+        <button class="opt" data-correct>배치가 커서 GPU가 이미 연산에 가까울 때</button>
+        <button class="opt">코드 편집처럼 입력을 많이 베낄 때</button>
+      </div><div class="quiz-exp">11장. 검증 토큰이 연산을 더 먹는다.</div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 라우팅 정책 비교 ---------------- */
+(function () {
+  const R = 4, S = 16, CAP = 4, N = 300;
+  const pol = SV.seg("rt-p", () => { sim(); cv.redraw(); });
+  let res = null, anim = [], acc = 0;
+  function sim() {
+    const lam = SV.val("rt-l"), z = SV.val("rt-z"), r = SV.rng(21), p = pol();
+    const w = Array.from({ length: S }, (_, i) => 1 / Math.pow(i + 1, z)), W = w.reduce((a, b) => a + b, 0);
+    const turn = new Array(S).fill(0), rep = Array.from({ length: R }, () => ({ busy: 0, cache: [], served: 0 })), stick = (s) => s % R;
+    let t = 0, rr = 0, hits = 0, all = 0; const tt = [], log = [];
+    for (let k = 0; k < N; k++) {
+      const dt = -Math.log(1 - r()) / lam; t += dt;
+      rep.forEach((x) => (x.busy = Math.max(0, x.busy - dt)));
+      let u = r() * W, s = 0; while ((u -= w[s]) > 0 && s < S - 1) s++;
+      turn[s]++;
+      const P = 8000 + turn[s] * 2000;
+      let ri;
+      if (p === "rr") ri = rr++ % R;
+      else if (p === "ll") ri = rep.reduce((b, x, i) => (x.busy < rep[b].busy ? i : b), 0);
+      else if (p === "sticky") ri = stick(s);
+      else { const own = rep.findIndex((x) => x.cache.includes(s)); const ll = rep.reduce((b, x, i) => (x.busy < rep[b].busy ? i : b), 0); ri = own >= 0 && rep[own].busy < rep[ll].busy + 0.4 ? own : ll; }
+      const x = rep[ri], hit = x.cache.includes(s);
+      const miss = hit ? 2000 : P;
+      const svc = 0.12 + miss * 0.000012;
+      tt.push(x.busy + 0.03 + miss * 0.000012);
+      x.busy += svc; x.served++;
+      x.cache = x.cache.filter((c) => c !== s); x.cache.push(s); if (x.cache.length > CAP) x.cache.shift();
+      if (hit) hits += P - 2000; all += P;
+      log.push({ s, ri, hit });
+    }
+    tt.sort((a, b) => a - b);
+    const sv = rep.map((x) => x.served), mean = SV.mean(sv);
+    res = { hit: hits / all, avg: SV.mean(tt), p95: tt[Math.floor(0.95 * tt.length)], imb: Math.max(...sv) / mean, rep, log };
+  }
+  const HUE = ["accent", "ctx", "state", "env", "accent-2", "tool", "guard", "user"];
+  const cv = SV.canvas("rt-cv", { height: (w) => (w < 560 ? 300 : 260), draw });
+  function draw(c, w, h) {
+    if (!res) sim();
+    const sx = 40, rx = w - 150;
+    for (let s = 0; s < S; s++) { const y = 16 + s * ((h - 30) / S); c.fillStyle = SV.alpha(SV.col(HUE[s % 8]), s < 8 ? 0.9 : 0.5); c.beginPath(); c.arc(sx, y, 5, 0, 7); c.fill(); }
+    SV.text(c, "세션", sx, h - 6, { size: 10.5, align: "center", color: SV.col("text-dim") });
+    const mxs = Math.max(...res.rep.map((x) => x.served));
+    res.rep.forEach((x, i) => {
+      const y = 10 + i * ((h - 20) / R), bh = (h - 20) / R - 10;
+      c.fillStyle = SV.col("surface"); SV.rrect(c, rx, y, 136, bh, 8); c.fill(); c.strokeStyle = SV.col("border"); c.stroke();
+      SV.text(c, `복제본 ${i + 1} · ${x.served}건`, rx + 8, y + 12, { size: 10.5, weight: 700 });
+      SV.hbar(c, rx + 8, y + 22, 120, 7, x.served / mxs, SV.col("ctx"));
+      x.cache.forEach((s, j) => { c.fillStyle = SV.alpha(SV.col(HUE[s % 8]), s < 8 ? 0.9 : 0.5); c.fillRect(rx + 8 + j * 30, y + bh - 14, 26, 8); });
+    });
+    anim.forEach((a) => {
+      const y0 = 16 + a.s * ((h - 30) / S), y1 = 10 + a.ri * ((h - 20) / R) + ((h - 20) / R - 10) / 2, e = SV.ease(a.t);
+      c.strokeStyle = SV.alpha(SV.col(a.hit ? "env" : "guard"), 0.6 * (1 - a.t * 0.5)); c.lineWidth = 1.4; c.beginPath(); c.moveTo(sx + 6, y0); c.lineTo(SV.lerp(sx + 6, rx, e), SV.lerp(y0, y1, e)); c.stroke(); c.lineWidth = 1;
+    });
+    SV.text(c, "초록 선 = 캐시 적중 · 빨강 = 미스", (sx + rx) / 2, h - 6, { size: 10.5, align: "center", color: SV.col("text-dim") });
+    SV.set("rt-o1", SV.pct(res.hit), res.hit > 0.6 ? "good" : res.hit < 0.35 ? "bad" : "");
+    SV.set("rt-o2", `${SV.ms(res.avg)} · ${SV.ms(res.p95)}`, res.p95 > 3 ? "bad" : "");
+    SV.set("rt-o3", res.imb.toFixed(2) + "×", res.imb > 1.4 ? "warn" : "");
+    SV.set("rt-o4", String(N));
+  }
+  SV.route = (p) => { SV.$$("#rt-p button").find((b) => b.dataset.v === p).click(); return { hit: res.hit, avg: res.avg, p95: res.p95, imb: res.imb }; };
+  SV.wire(["rt-l", "rt-z"], () => { sim(); cv.redraw(); }, { "rt-z": (v) => v.toFixed(1), "rt-l": (v) => v.toFixed(1) });
+  let k = 0;
+  SV.player("rt-play", SV.el("sim-router"), (dt) => { acc += dt; anim.forEach((a) => (a.t = Math.min(1, a.t + dt * 2))); anim = anim.filter((a) => a.t < 1); if (acc > 0.12) { acc = 0; const L = res.log[k++ % res.log.length]; anim.push({ ...L, t: 0 }); } cv.redraw(); });
+})();
+
+/* ---------------- 2. 장애 대시보드 ---------------- */
+(function () {
+  const SCN = {
+    normal: "정상", surge: "트래픽 급증", long: "긴 프롬프트 유입", bust: "캐시 깨는 배포", kv: "KV 부족·선점",
+  };
+  const T = 120, T0 = 50;
+  function series(sc, seed) {
+    const r = SV.rng(seed), n = (a) => 1 + (r() - 0.5) * a, out = { wait: [], kv: [], hit: [], ttft: [], itl: [], pre: [] };
+    let pre = 0;
+    for (let t = 0; t < T; t++) {
+      const on = t >= T0, f = on ? Math.min(1, (t - T0) / 8) : 0;
+      let wait = 2 * n(0.8), kv = 0.62 * n(0.06), hit = 0.82 * n(0.04), ttft = 0.45 * n(0.15), itl = 0.028 * n(0.15), dp = 0;
+      if (sc === "surge") { wait += f * 38 * n(0.3); kv = Math.min(0.97, kv + f * 0.25); ttft += f * 4.2 * n(0.2); itl += f * 0.01 * n(0.3); }
+      if (sc === "long") { ttft += f * 2.6 * n(0.4); itl += f * (r() < 0.3 ? 0.18 : 0.03) * n(0.3); kv = Math.min(0.95, kv + f * 0.2); wait += f * 6 * n(0.5); }
+      if (sc === "bust") { hit = hit * (1 - f * 0.94) * n(0.1); ttft += f * 1.9 * n(0.2); wait += f * 9 * n(0.4); itl += f * 0.006 * n(0.3); }
+      if (sc === "kv") { kv = Math.min(1, kv + f * 0.4) * (f > 0.5 ? 1 : 1); dp = f * (2 + r() * 3); itl += f * (r() < 0.4 ? 0.09 : 0.015) * n(0.3); ttft += f * 1.4 * n(0.3); wait += f * 12 * n(0.4); }
+      pre += dp;
+      out.wait.push(Math.max(0, wait)); out.kv.push(Math.min(1, kv)); out.hit.push(Math.max(0, Math.min(1, hit))); out.ttft.push(ttft); out.itl.push(itl); out.pre.push(pre);
+    }
+    return out;
+  }
+  let sc = "normal", mystery = null, seed = 1, score = 0, tries = 0;
+  const segSel = SV.seg("db-s", (v) => { sc = v; mystery = null; SV.el("db-bins").hidden = true; SV.el("db-fb").innerHTML = `<b>${SCN[v]}</b> 상황을 재생 중입니다.`; SV.el("db-fb").style.removeProperty("--k"); cv.redraw(); });
+  const PANELS = [["대기 요청 수", "wait", "user", (v) => v.toFixed(0)], ["KV 캐시 사용률", "kv", "tool", (v) => SV.pct(v)], ["프리픽스 적중률", "hit", "env", (v) => SV.pct(v)], ["TTFT p95 (s)", "ttft", "state", (v) => v.toFixed(1)], ["토큰 간격 p95 (ms)", "itl", "accent", (v) => (v * 1000).toFixed(0)], ["누적 선점", "pre", "guard", (v) => v.toFixed(0)]];
+  const cv = SV.canvas("db-cv", { height: (w) => (w < 560 ? 420 : 300), draw });
+  function draw(c, w, h) {
+    const D = series(mystery || sc, seed), cols = w < 560 ? 2 : 3, rows = Math.ceil(PANELS.length / cols), pw = (w - 10) / cols, ph = h / rows;
+    PANELS.forEach(([nm, key, k, fmt], i) => {
+      const x0 = 5 + (i % cols) * pw, y0 = Math.floor(i / cols) * ph, arr = D[key];
+      const mx = key === "kv" || key === "hit" ? 1 : Math.max(...arr) * 1.15 || 1;
+      c.fillStyle = SV.col("surface"); SV.rrect(c, x0 + 3, y0 + 3, pw - 6, ph - 6, 8); c.fill();
+      SV.text(c, nm, x0 + 12, y0 + 16, { size: 11, weight: 700, color: SV.col("text-dim") });
+      SV.text(c, fmt(arr[T - 1]), x0 + pw - 12, y0 + 16, { size: 12, weight: 800, mono: true, align: "right", color: SV.col(k) });
+      const X = (t) => x0 + 12 + (t / (T - 1)) * (pw - 24), Y = (v) => y0 + ph - 12 - (v / mx) * (ph - 40);
+      c.save(); c.strokeStyle = SV.col("text-faint"); c.setLineDash([3, 3]); c.beginPath(); c.moveTo(X(T0), y0 + 26); c.lineTo(X(T0), y0 + ph - 10); c.stroke(); c.restore();
+      SV.line(c, arr.map((v, t) => [X(t), Y(v)]), SV.col(k), 1.8);
+    });
+    const last = (a) => a.slice(-20);
+    SV.set("db-o1", SV.ms(Math.max(...last(D.ttft))), Math.max(...last(D.ttft)) > 2 ? "bad" : "good");
+    SV.set("db-o2", (Math.max(...last(D.itl)) * 1000).toFixed(0) + " ms", Math.max(...last(D.itl)) > 0.05 ? "bad" : "good");
+    const L = T - 1;
+    SV.el("db-prom").textContent = `# 마지막 시점의 /metrics 발췌 (합성 데이터)\nvllm:num_requests_running{model_name="llama-3.1-70b"} ${Math.round(40 + D.kv[L] * 60)}\nvllm:num_requests_waiting{model_name="llama-3.1-70b"} ${Math.round(D.wait[L])}\nvllm:kv_cache_usage_perc{model_name="llama-3.1-70b"} ${D.kv[L].toFixed(3)}\nvllm:prefix_cache_queries_total{model_name="llama-3.1-70b"} 8.41e+08\nvllm:prefix_cache_hits_total{model_name="llama-3.1-70b"} ${(8.41e8 * D.hit[L]).toExponential(2)}\nvllm:num_preemptions_total{model_name="llama-3.1-70b"} ${Math.round(D.pre[L])}\nvllm:time_to_first_token_seconds_bucket{le="2.5"} …\nvllm:inter_token_latency_seconds_bucket{le="0.05"} …`;
+  }
+  SV.dashSeries = (k) => { const D = series(k, 1), L = T - 1; return { wait: D.wait[L].toFixed(0), kv: D.kv[L].toFixed(2), hit: D.hit[L].toFixed(2), ttft: D.ttft[L].toFixed(2), itl: D.itl[L].toFixed(3), pre: D.pre[L].toFixed(0) }; };
+  SV.el("db-mystery").addEventListener("click", () => {
+    const ks = ["surge", "long", "bust", "kv"]; seed = 1 + Math.floor(Math.random() * 1000); mystery = ks[Math.floor(Math.random() * ks.length)];
+    SV.el("db-bins").hidden = false; SV.el("db-fb").innerHTML = "<b>수수께끼 장애</b> — 지표만 보고 원인을 고르세요."; SV.el("db-fb").style.removeProperty("--k"); cv.redraw();
+  });
+  SV.$$("#db-bins button").forEach((b) => b.addEventListener("click", () => {
+    if (!mystery) return;
+    const ok = b.dataset.v === mystery; tries++; if (ok) score++;
+    const fb = SV.el("db-fb"); fb.style.setProperty("--k", ok ? "var(--env)" : "var(--guard)");
+    const why = { surge: "대기 요청이 급증했지만 적중률은 그대로였다.", long: "요청 수에 비해 토큰 간격이 튀고 TTFT가 올랐다.", bust: "프리픽스 적중률이 먼저 무너졌다.", kv: "KV 사용률이 100%에 붙고 선점이 쌓였다." }[mystery];
+    fb.innerHTML = `<b>${ok ? "맞았습니다" : "정답: " + SCN[mystery]}</b> — ${why} 다시 하려면 🎲를 누르세요.`;
+    SV.set("db-o3", `${score} / ${tries}`); SV.set("db-o4", ok ? "정확" : "오답", ok ? "good" : "bad");
+    mystery = null; SV.el("db-bins").hidden = true;
+  }));
+  cv.redraw();
+})();
+
+/* ---------------- 3. 배포 설계 ---------------- */
+(function () {
+  const WL = { agent: [20000, 400, 0.85], chat: [1500, 350, 0.4], rag: [30000, 200, 0.1] };
+  const qs = SV.seg("pl-q", () => cv.redraw());
+  function model() {
+    const [P, O, hit] = WL[SV.el("pl-w").value], lam = SV.val("pl-r"), m = SV.MODELS[SV.el("pl-m").value], g = SV.GPUS[SV.el("pl-g").value];
+    const qb = +qs(), tp = SV.val("pl-t"), reps = SV.val("pl-n"), [sTT, sITL] = SV.el("pl-s").value.split("|").map(Number);
+    const W = m.P * 1e9 * qb, mem = g.mem * 1e9 * tp, bw = g.bw * 1e12 * tp * 0.8 * (tp > 1 ? 0.9 : 1);
+    const flops = g.tflops * 1e12 * tp * 0.5 * (qb < 2 && g.fp8 && qb === 1 ? 1.8 : 1);
+    const kvB = qb < 2 ? 1 : 2, kvTok = SV.kvBytesPerToken(m, kvB), ctx = P + O / 2;
+    const room = mem * 0.9 - W - 2e9 * tp;
+    const cMem = Math.max(0, Math.floor(room / (kvTok * (P + O))));
+    const step = (B) => (W + B * ctx * kvTok) / bw + 0.002;
+    const cSLO = Math.max(0, Math.floor((sITL / 1000 * 0.8 - 0.002) * bw - W) / (ctx * kvTok));
+    const B = Math.max(0, Math.min(cMem, cSLO, 256));
+    const rDec = B ? B / (O * step(B)) : 0;
+    const preTok = P * (1 - hit), preT = (2 * m.P * 1e9 * preTok) / flops;
+    const rPre = preT ? 0.6 / preT : Infinity;
+    const cap = rDec && rPre ? 1 / (1 / rDec + 1 / rPre) : 0;
+    const total = cap * reps * 0.8, rho = lam / (cap * reps || 1e-9);
+    const ttft = rho < 1 ? (preT + step(B || 1)) * (1 + 1.6 * rho / (1 - rho)) + 0.05 : Infinity;
+    const itl = step(Math.max(1, Math.min(B, Math.ceil((lam / reps) * O * step(B || 1))))) * (1 + 0.25 * Math.min(1, preT * lam / reps));
+    const cost = g.price * tp * reps, perM = lam > 0 ? (cost / 3600) / (Math.min(lam, total) * O) * 1e6 : Infinity;
+    return { P, O, hit, lam, B, cMem, cSLO, cap, total, rho, ttft, itl, sTT, sITL, cost, perM, room, fits: room > 0 };
+  }
+  const cv = SV.canvas("pl-cv", { aspect: 0.82, draw });
+  function draw(c, w, h) {
+    const M = model(), L = 120, R = w - 70;
+    const rows = [
+      ["감당 가능 요청률", M.total, M.lam, (v) => v.toFixed(1) + "/s", true],
+      ["TTFT p95 예상", M.ttft, M.sTT, (v) => (isFinite(v) ? SV.ms(v) : "∞"), false],
+      ["토큰 간격", M.itl, M.sITL / 1000, (v) => SV.ms(v), false],
+    ];
+    const rh = Math.min(70, (h - 80) / 3);
+    rows.forEach(([nm, v, target, fmt, higher], i) => {
+      const y = 16 + i * rh, mx = Math.max(isFinite(v) ? v : target * 3, target) * 1.4, X = (x) => L + (Math.min(x, mx) / mx) * (R - L);
+      const ok = higher ? v >= target : v <= target;
+      SV.text(c, nm, L - 10, y + 14, { size: 11.5, align: "right", weight: 700 });
+      c.fillStyle = SV.col("surface"); c.fillRect(L, y + 4, R - L, 22);
+      c.fillStyle = SV.alpha(SV.col(ok ? "env" : "guard"), 0.8); c.fillRect(L, y + 4, Math.max(2, X(isFinite(v) ? v : mx) - L), 22);
+      c.strokeStyle = SV.col("guard"); c.lineWidth = 2; c.beginPath(); c.moveTo(X(target), y); c.lineTo(X(target), y + 30); c.stroke(); c.lineWidth = 1;
+      SV.text(c, fmt(v), R + 6, y + 15, { size: 11, mono: true });
+      SV.text(c, (higher ? "목표 " : "SLO ") + fmt(target), X(target), y + 40, { size: 10, align: "center", color: SV.col("guard") });
+    });
+    const y = 16 + 3 * rh + 8;
+    const allOk = M.fits && M.total >= M.lam && M.ttft <= M.sTT && M.itl <= M.sITL / 1000;
+    c.fillStyle = SV.alpha(SV.col(allOk ? "env" : "guard"), 0.14); SV.rrect(c, 10, y, w - 20, 46, 10); c.fill();
+    SV.text(c, !M.fits ? "✗ 가중치가 GPU 메모리에 들어가지 않는다" : allOk ? `✓ 목표 달성 · GPU ${SV.val("pl-t") * SV.val("pl-n")}장 · $${M.cost.toFixed(0)}/h` : "✗ 목표 미달 — 복제본, 정밀도, GPU를 바꿔 보세요", w / 2, y + 23, { size: 13, weight: 800, align: "center", color: SV.col(allOk ? "env" : "guard") });
+    SV.set("pl-o1", M.fits ? `${M.B} (${M.cMem} · ${M.cSLO})` : "—", M.B < 8 ? "bad" : "");
+    SV.set("pl-o2", `${M.total.toFixed(1)} / ${M.lam}`, M.total >= M.lam ? "good" : "bad");
+    SV.set("pl-o3", `${isFinite(M.ttft) ? SV.ms(M.ttft) : "∞"} · ${SV.ms(M.itl)}`, M.ttft <= M.sTT && M.itl <= M.sITL / 1000 ? "good" : "bad");
+    SV.set("pl-o4", `$${M.cost.toFixed(0)} · ${isFinite(M.perM) ? "$" + M.perM.toFixed(2) : "—"}`);
+  }
+  SV.play = model;
+  ["pl-w", "pl-m", "pl-g", "pl-s"].forEach((id) => SV.el(id).addEventListener("change", () => cv.redraw()));
+  SV.wire(["pl-r", "pl-t", "pl-n"], () => cv.redraw());
+})();
+
+/* ---------------- 4. 용어집 ---------------- */
+(function () {
+  const ch = (s) => SV.CHAPTERS.find((c) => c.slug === s);
+  SV.el("gloss").innerHTML = SV.GLOSSARY.map(([t, en, d, s]) => `<div><a href="${s}.html"><b>${SV.esc(t)}</b></a> <small style="color:var(--text-faint)">${SV.esc(en)} · CH.${ch(s).num}</small><p>${SV.esc(d)}</p></div>`).join("");
+})();
+</script>
+</body>
+</html>

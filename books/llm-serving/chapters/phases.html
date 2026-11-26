@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>프리필과 디코드: 두 단계의 물리 · ServeBook</title>
+<meta name="description" content="프롬프트를 한꺼번에 읽는 프리필은 연산에, 토큰을 하나씩 쓰는 디코드는 메모리 대역폭에 묶인다. TTFT와 TPOT, 루프라인 모형, 배치 크기와 처리량의 교환을 GPU 사양으로 계산한다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="phases">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 04</div>
+    <h1>프리필과 디코드: 두 단계의 물리</h1>
+    <p class="lead">LLM 응답 하나는 성격이 전혀 다른 두 단계로 만들어진다. 먼저 <span class="term">프리필</span><span class="en">prefill</span>이 프롬프트 전체를 한 번의 forward로 읽어 KV 캐시를 채우고 첫 토큰을 낸다. 그다음 <span class="term">디코드</span><span class="en">decode</span>가 토큰을 하나씩, 매번 forward를 새로 돌려 만든다. 두 단계는 같은 모델, 같은 GPU를 쓰지만 병목이 다르다. 프리필은 계산이 모자라고, 디코드는 메모리에서 숫자를 가져오는 속도가 모자란다. 서빙 엔진의 거의 모든 기법은 이 비대칭을 다루는 방법이다.</p>
+    <ul class="objectives">
+      <li>프리필과 디코드의 연산 강도를 비교해 각각 연산·대역폭에 묶이는 이유를 설명할 수 있다.</li>
+      <li>GPU 사양(TFLOPS, TB/s)과 모델 크기로 TTFT와 TPOT의 하한을 어림할 수 있다.</li>
+      <li>배치 크기를 키우면 처리량이 늘고 사용자당 속도가 주는 교환을 계산하고, KV 메모리가 배치의 상한을 정한다는 것을 설명할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="two">
+    <h2>같은 모델, 다른 병목</h2>
+    <p>프리필에서는 프롬프트 토큰 <var>P</var>개가 한꺼번에 들어간다. 층마다 [<var>P</var> × <var>d</var>] 행렬과 가중치 [<var>d</var> × <var>d</var>]를 곱한다. 가중치를 한 번 읽어 <var>P</var>번 쓰는 셈이라 바이트당 연산이 많다. 디코드에서는 토큰 하나, 즉 [1 × <var>d</var>] 벡터와 가중치를 곱한다. 가중치 전체를 읽어 놓고 겨우 한 번 쓴다. GPU의 연산 장치는 놀고, 메모리 버스만 바쁘다.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 860 220" role="img" aria-label="프리필은 P개의 토큰 행렬과 가중치를 곱해 가중치 한 번 읽기로 P번의 계산을 한다. 디코드는 토큰 벡터 하나와 가중치를 곱해 가중치 한 번 읽기로 한 번만 계산한다.">
+        <g transform="translate(20,20)">
+          <text x="0" y="0" class="t-b" style="fill:var(--state)">프리필: 행렬 × 행렬</text>
+          <rect x="0" y="20" width="60" height="130" rx="4" fill="color-mix(in srgb, var(--accent) 30%, transparent)" stroke="var(--accent)"/><text x="30" y="90" text-anchor="middle" class="t-mono">P × d</text>
+          <text x="76" y="90" class="t-b">×</text>
+          <rect x="96" y="20" width="130" height="130" rx="4" fill="color-mix(in srgb, var(--state) 26%, transparent)" stroke="var(--state)"/><text x="161" y="86" text-anchor="middle" class="t-mono">가중치 d × d</text><text x="161" y="104" text-anchor="middle" class="t-mono" style="font-size:10px">한 번 읽고 P번 쓴다</text>
+          <text x="244" y="90" class="t-b">=</text>
+          <rect x="266" y="20" width="60" height="130" rx="4" fill="color-mix(in srgb, var(--state) 40%, transparent)" stroke="var(--state)"/>
+          <text x="166" y="182" text-anchor="middle" class="t-mono">연산 강도 ≈ P FLOP/B → 연산에 묶임</text>
+        </g>
+        <g transform="translate(470,20)">
+          <text x="0" y="0" class="t-b" style="fill:var(--accent)">디코드: 벡터 × 행렬</text>
+          <rect x="0" y="80" width="60" height="10" rx="2" fill="color-mix(in srgb, var(--accent) 40%, transparent)" stroke="var(--accent)"/><text x="30" y="110" text-anchor="middle" class="t-mono">1 × d</text>
+          <text x="76" y="90" class="t-b">×</text>
+          <rect x="96" y="20" width="130" height="130" rx="4" fill="color-mix(in srgb, var(--tool) 22%, transparent)" stroke="var(--tool)"/><text x="161" y="86" text-anchor="middle" class="t-mono">가중치 d × d</text><text x="161" y="104" text-anchor="middle" class="t-mono" style="font-size:10px">한 번 읽고 한 번 쓴다</text>
+          <text x="244" y="90" class="t-b">=</text>
+          <rect x="266" y="80" width="60" height="10" rx="2" fill="color-mix(in srgb, var(--state) 40%, transparent)" stroke="var(--state)"/>
+          <text x="166" y="182" text-anchor="middle" class="t-mono">연산 강도 ≈ 1 FLOP/B → 대역폭에 묶임</text>
+        </g>
+      </svg>
+      <figcaption><b>그림 4-1.</b> 프리필과 디코드의 행렬 모양. BF16 가중치 하나(2바이트)로 곱셈·덧셈(2 FLOPs)을 토큰 수만큼 한다. 프리필은 바이트당 연산이 P배이고, 디코드는 1배다. 디코드 요청 B개를 한 배치로 묶으면 가중치 한 번 읽기를 B개가 나눠 쓰므로 연산 강도가 대략 B배로 오른다. 연속 배칭(6장)이 처리량을 올리는 원리다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-two">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>두 단계의 계기판 — 연산 장치와 메모리 버스는 언제 바쁜가</h3></div>
+      <div class="sim-body">
+        <div class="sim-view"><canvas id="tw-cv"></canvas></div>
+        <div class="sim-controls row">
+          <label class="ctrl" style="flex:1;min-width:160px"><span>모델</span><select id="tw-m"><option value="l8" selected>Llama 3.1 8B</option><option value="l70">Llama 3.1 70B (가중치만 계산)</option></select></label>
+          <label class="ctrl" style="flex:1;min-width:160px"><span>GPU</span><select id="tw-g"><option value="a100">A100 80GB</option><option value="h100" selected>H100 SXM</option><option value="h200">H200</option><option value="b200">B200</option><option value="l40s">L40S</option></select></label>
+          <label class="ctrl" style="flex:1;min-width:150px"><span>프롬프트 P <output id="tw-p-out"></output></span><input type="range" id="tw-p" min="64" max="32768" step="64" value="4096"></label>
+          <label class="ctrl" style="flex:1;min-width:150px"><span>출력 토큰 <output id="tw-o-out"></output></span><input type="range" id="tw-o" min="8" max="1024" step="8" value="256"></label>
+          <div class="btns"><button class="btn primary" id="tw-play">▶ 재생</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">프리필 (≈ TTFT)</span><span class="v" id="tw-o1">—</span></div>
+        <div class="stat"><span class="k">디코드 한 토큰 (TPOT)</span><span class="v" id="tw-o2">—</span></div>
+        <div class="stat"><span class="k">디코드 중 연산 이용률</span><span class="v" id="tw-o3">—</span></div>
+        <div class="stat"><span class="k">전체 시간 중 디코드</span><span class="v" id="tw-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 위 띠가 요청 하나의 시간선이고, 아래 두 막대가 그 순간 GPU의 연산 장치와 메모리 버스가 얼마나 바쁜지다. ① 프리필 동안 연산 막대가 높고, 디코드로 넘어가면 연산 막대는 거의 바닥, 메모리 막대가 높다. 배치 1 디코드에서 H100의 연산 장치는 1%도 쓰지 않는다. ② 프롬프트를 3만 토큰으로 늘리면 프리필이 길어지지만, 디코드가 4천 토큰 프롬프트일 때보다 크게 느려지지는 않는다(KV 읽기가 조금 늘 뿐). ③ GPU를 A100에서 H200으로 바꾸면 디코드는 대역폭 비(2.0 → 4.8 TB/s)만큼, 프리필은 연산 비만큼 빨라진다. ④ 이 계산은 배치 1, MFU 55%, 대역폭 80%를 가정한 하한 근사다. 70B는 H100 한 장의 메모리에 BF16으로 들어가지 않으므로 계산만 보여 준다.</div>
+    </div>
+  </section>
+
+  <section id="roofline">
+    <h2>루프라인: 어디에 묶였는지 한 장으로</h2>
+    <p><span class="term">루프라인 모형</span><span class="en">roofline model</span>은 커널의 성능 상한을 한 장의 그래프로 보여 준다. 가로축은 <span class="term">연산 강도</span><span class="en">arithmetic intensity</span>, 즉 메모리에서 읽은 바이트당 연산 수다. 강도가 낮으면 성능은 대역폭 × 강도의 비탈에 묶이고, 높으면 연산 천장에 닿는다. 두 선이 만나는 <b>능선점</b>은 GPU의 연산 ÷ 대역폭이다. H100은 989 TFLOPS ÷ 3.35 TB/s ≈ 295 FLOP/B.</p>
+    <div class="formula"><div class="eq">성능 ≤ min( 연산 천장, 대역폭 × <var>I</var> ) &nbsp;·&nbsp; <var>I</var><sub>decode</sub>(<var>B</var>) ≈ <span class="frac"><span>2<var>N</var> · <var>B</var></span><span>2<var>N</var> + <var>B</var> · <var>T</var> · <var>kv</var></span></span> &nbsp;·&nbsp; <var>I</var><sub>prefill</sub> ≈ <var>P</var></div>
+      <div class="where"><var>B</var>: 배치 크기, <var>T</var>: 요청당 컨텍스트 길이, <var>kv</var>: 토큰당 KV 바이트. 분모의 2<var>N</var>은 BF16 가중치 바이트, <var>B</var>·<var>T</var>·<var>kv</var>는 배치 전체의 KV 캐시 읽기다. 컨텍스트가 짧으면 <var>I</var> ≈ <var>B</var>지만, 컨텍스트가 길면 KV 읽기가 분모를 키워 배치를 늘려도 강도가 잘 오르지 않는다.</div></div>
+    <div class="sim" id="sim-roof">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>루프라인 위의 프리필과 디코드</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="rf-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>GPU</span><select id="rf-g"><option value="a100">A100 80GB</option><option value="h100" selected>H100 SXM</option><option value="h200">H200</option><option value="b200">B200</option><option value="l40s">L40S</option><option value="r4090">RTX 4090</option></select></label>
+          <label class="ctrl"><span>디코드 배치 B <output id="rf-b-out"></output></span><input type="range" id="rf-b" min="0" max="10" step="0.1" value="5"></label>
+          <label class="ctrl"><span>요청당 컨텍스트 T <output id="rf-t-out"></output></span><input type="range" id="rf-t" min="128" max="65536" step="128" value="2048"></label>
+          <label class="ctrl"><span>프리필 토큰 P <output id="rf-p-out"></output></span><input type="range" id="rf-p" min="0" max="14" step="0.1" value="11"></label>
+          <div class="legend"><span><i style="background:var(--accent)"></i>디코드 (8B)</span><span><i style="background:var(--state)"></i>프리필 (8B)</span></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">능선점</span><span class="v" id="rf-o1">—</span></div>
+        <div class="stat"><span class="k">디코드 강도 · 성능</span><span class="v" id="rf-o2">—</span></div>
+        <div class="stat"><span class="k">프리필 강도 · 성능</span><span class="v" id="rf-o3">—</span></div>
+        <div class="stat"><span class="k">디코드가 묶인 곳</span><span class="v" id="rf-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 배치를 1(슬라이더 0)로 두면 디코드 점이 비탈의 맨 아래, 강도 1 근처에 있다. ② 배치를 늘리면 점이 비탈을 타고 오르지만, 컨텍스트 2K에서는 배치를 1,000으로 키워도 강도가 60 언저리에서 멈춘다. 배치 전체의 KV 읽기가 가중치 읽기보다 커지기 때문이다. 컨텍스트를 128토큰으로 줄여야 배치 수백에서 능선 가까이 간다. ③ 컨텍스트를 6만 토큰으로 늘리면 강도가 2 근처에서 멈춘다. 요청마다 KV를 따로 읽어야 하기 때문이다. 긴 컨텍스트 디코드가 비싼 근본 이유이고, GQA·MLA·KV 양자화가 이 분모를 줄인다(5장, 11장). ④ 프리필은 수백 토큰만 되어도 능선을 넘는다. 그래서 프리필과 디코드를 한 배치에 섞으면(6장) 서로의 빈자리를 채운다.</div>
+    </div>
+  </section>
+
+  <section id="batch">
+    <h2>배치 크기의 교환: 처리량과 사용자당 속도</h2>
+    <p>디코드 한 단계의 시간은 “가중치를 한 번 읽는 시간 + 배치 전체의 KV를 읽는 시간”에 가깝다. 배치를 키우면 단계 시간은 조금 늘지만, 한 단계에 나오는 토큰은 배치 크기만큼 늘어난다. 그래서 <b>전체 처리량은 크게 오르고, 사용자 한 명이 보는 속도는 조금 떨어진다.</b> 그러다 KV 캐시가 GPU 메모리를 다 쓰면 더는 배치를 키울 수 없다. 서빙 비용(100만 토큰당 가격)은 이 처리량으로 정해진다.</p>
+    <div class="formula"><div class="eq"><var>t</var><sub>step</sub>(<var>B</var>) ≈ <span class="frac"><span>2<var>N</var> + <var>B</var> · <var>T</var> · <var>kv</var></span><span>대역폭</span></span> &nbsp;·&nbsp; 처리량 = <var>B</var> / <var>t</var><sub>step</sub> &nbsp;·&nbsp; <var>B</var><sub>max</sub> = <span class="frac"><span>메모리 × 0.9 − 가중치</span><span><var>T</var> · <var>kv</var></span></span></div>
+      <div class="where">0.9는 vLLM의 기본 <code>gpu_memory_utilization</code>이다. 실제로는 활성값과 CUDA 그래프용 여유도 빼야 하므로 조금 더 작다. 연산 시간이 대역폭 시간보다 길어지면(능선을 넘으면) 단계 시간이 연산에 묶인다.</div></div>
+    <div class="sim" id="sim-batch">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>배치 크기 다이얼 — 처리량, 사용자당 속도, 메모리 벽</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="bt-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>모델 · GPU</span><select id="bt-m"><option value="l8|h100" selected>Llama 3.1 8B · H100</option><option value="l8|l40s">Llama 3.1 8B · L40S</option><option value="q7|h100">Qwen2.5 7B · H100</option><option value="l2|h100">Llama 2 7B (MHA) · H100</option><option value="l8|h200">Llama 3.1 8B · H200</option></select></label>
+          <label class="ctrl"><span>요청당 컨텍스트 T <output id="bt-t-out"></output></span><input type="range" id="bt-t" min="512" max="32768" step="512" value="4096"></label>
+          <label class="ctrl"><span>배치 B <output id="bt-b-out"></output></span><input type="range" id="bt-b" min="1" max="512" step="1" value="32"></label>
+          <label class="ctrl"><span>GPU 시간당 가격 ($) <output id="bt-c-out"></output></span><input type="range" id="bt-c" min="0.3" max="6" step="0.1" value="2.5"></label>
+          <div class="legend"><span><i style="background:var(--state)"></i>전체 처리량</span><span><i style="background:var(--accent)"></i>사용자당 tok/s</span><span><i style="background:var(--guard)"></i>KV 메모리 벽</span></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">메모리가 허락하는 최대 배치</span><span class="v" id="bt-o1">—</span></div>
+        <div class="stat"><span class="k">전체 처리량</span><span class="v" id="bt-o2">—</span></div>
+        <div class="stat"><span class="k">사용자당 속도</span><span class="v" id="bt-o3">—</span></div>
+        <div class="stat"><span class="k">출력 100만 토큰당 비용</span><span class="v" id="bt-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 배치 1에서 8B·H100은 사용자당 약 160 tok/s지만, 100만 토큰당 비용이 4달러를 넘는다. 배치 32면 처리량이 열여섯 배로 늘어 비용이 0.3달러 아래로 떨어진다. 사용자당 속도는 절반 정도로 줄 뿐이다. 클라우드 API가 싼 이유는 수많은 사용자를 한 배치에 태우기 때문이다. ② 배치를 계속 키우면 빨간 메모리 벽에 닿는다. 벽 너머의 배치는 KV 캐시가 들어갈 자리가 없어 실행할 수 없다(5장의 선점). ③ 같은 H100에서 Llama 2 7B(MHA, KV 헤드 32개)를 고르면 토큰당 KV가 네 배라 벽이 훨씬 왼쪽에 있다. GQA가 처리량을 올리는 방식이다. ④ 컨텍스트를 3만 토큰으로 올리면 벽이 왼쪽으로 오고 사용자당 속도도 떨어진다. 긴 에이전트 대화가 비싼 이유다.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>프리필은 행렬 × 행렬이라 연산에, 디코드는 벡터 × 행렬이라 메모리 대역폭에 묶인다.</li>
+      <li>TTFT ≈ 프리필 연산량 ÷ (FLOPS × MFU), TPOT ≈ (가중치 + KV 바이트) ÷ 대역폭.</li>
+      <li>디코드는 배치로 묶어야 연산 강도가 오른다. 긴 컨텍스트는 요청마다의 KV 읽기 때문에 강도를 깎는다.</li>
+      <li>배치를 키우면 처리량과 비용 효율이 좋아지고 사용자당 속도는 조금 준다. 상한은 KV 메모리가 정한다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 배치 1 디코드의 속도를 가장 크게 올리는 GPU 사양은?</p><div class="opts">
+        <button class="opt">텐서 코어 TFLOPS</button>
+        <button class="opt" data-correct>메모리 대역폭 (TB/s)</button>
+        <button class="opt">CPU 코어 수</button>
+      </div><div class="quiz-exp">토큰마다 가중치 전체를 읽어야 하므로 대역폭이 속도의 상한을 정한다.</div></div>
+      <div class="quiz-q"><p>2. H100에서 16 GB 가중치 모델의 배치 1 디코드 상한은 대략?</p><div class="opts">
+        <button class="opt">20 tok/s</button>
+        <button class="opt" data-correct>200 tok/s</button>
+        <button class="opt">20,000 tok/s</button>
+      </div><div class="quiz-exp">3.35 TB/s ÷ 16 GB ≈ 209 tok/s. 실제로는 이보다 조금 낮다.</div></div>
+      <div class="quiz-q"><p>3. 배치를 키워도 디코드 연산 강도가 잘 오르지 않는 경우는?</p><div class="opts">
+        <button class="opt">프롬프트가 아주 짧을 때</button>
+        <button class="opt" data-correct>요청마다 컨텍스트가 아주 길 때</button>
+        <button class="opt">temperature가 0일 때</button>
+      </div><div class="quiz-exp">요청마다 자기 KV를 따로 읽어야 하므로, 긴 컨텍스트에서는 KV 읽기가 바이트의 대부분이 된다.</div></div>
+      <div class="quiz-q"><p>4. API 제공자가 같은 모델을 사용자 한 명이 직접 띄울 때보다 훨씬 싸게 파는 핵심 이유는?</p><div class="opts">
+        <button class="opt" data-correct>많은 요청을 한 배치로 묶어 가중치 읽기를 나눠 쓰기 때문</button>
+        <button class="opt">더 작은 모델로 몰래 바꾸기 때문</button>
+        <button class="opt">출력 토큰을 줄이기 때문</button>
+      </div><div class="quiz-exp">배치가 커지면 단계당 시간은 조금 늘지만 토큰은 배치만큼 나와 토큰당 비용이 크게 준다.</div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+/* 공통 계산: 배치 B, 요청당 컨텍스트 T일 때 디코드 단계 시간 */
+const PH = {
+  W: (m) => m.P * 1e9 * 2,
+  step(m, g, B, T) {
+    const bytes = PH.W(m) + B * T * SV.kvBytesPerToken(m);
+    const tm = bytes / (g.bw * 1e12 * 0.8), tc = (2 * m.P * 1e9 * B) / (g.tflops * 1e12 * 0.55);
+    return { t: Math.max(tm, tc), tm, tc, bytes };
+  },
+  prefill(m, g, P) { return (2 * m.P * 1e9 * P + 2 * m.L * P * P * m.h * m.hd) / (g.tflops * 1e12 * 0.55); },
+};
+SV.PH = PH;
+
+/* ---------------- 1. 두 단계의 계기판 ---------------- */
+(function () {
+  let cur = -1;
+  function model() {
+    const m = SV.MODELS[SV.el("tw-m").value], g = SV.GPUS[SV.el("tw-g").value], P = SV.val("tw-p"), O = SV.val("tw-o");
+    const pre = PH.prefill(m, g, P);
+    let dec = 0; for (let i = 0; i < O; i++) dec += PH.step(m, g, 1, P + i).t;
+    const st = PH.step(m, g, 1, P + O / 2);
+    const cu = (2 * m.P * 1e9) / st.t / (g.tflops * 1e12), mu = st.bytes / st.t / (g.bw * 1e12);
+    return { m, g, P, O, pre, dec, st, cu, mu, total: pre + dec };
+  }
+  const cv = SV.canvas("tw-cv", { aspect: 0.4, draw });
+  function draw(c, w, h) {
+    const M = model(), L = 92, R = w - 14, X = (t) => L + (t / M.total) * (R - L);
+    const tcur = cur < 0 ? null : cur * M.total;
+    SV.text(c, "시간선", L - 8, 26, { size: 11.5, align: "right", color: SV.col("text-dim") });
+    c.fillStyle = SV.alpha(SV.col("state"), 0.7); SV.rrect(c, X(0), 14, Math.max(3, X(M.pre) - X(0)), 24, 4); c.fill();
+    const ticks = Math.min(M.O, 120);
+    for (let i = 0; i < ticks; i++) { const t = M.pre + ((i + 0.5) / ticks) * M.dec; c.fillStyle = SV.alpha(SV.col("accent"), 0.75); c.fillRect(X(t) - 0.8, 16, 1.6, 20); }
+    SV.text(c, `프리필 ${SV.ms(M.pre)}`, X(M.pre / 2) < L + 60 ? L + 4 : X(M.pre / 2), 48, { size: 10.5, align: X(M.pre / 2) < L + 60 ? "left" : "center", color: SV.col("state"), weight: 700 });
+    SV.text(c, `디코드 ${M.O}토큰 · ${SV.ms(M.dec)}`, (X(M.pre) + R) / 2, 48, { size: 10.5, align: "center", color: SV.col("accent"), weight: 700 });
+    const inPre = tcur != null && tcur < M.pre;
+    const cuNow = tcur == null ? null : inPre ? 0.55 : M.cu, muNow = tcur == null ? null : inPre ? Math.min(0.2, (PH.W(M.m) / M.pre) / (M.g.bw * 1e12)) : M.mu;
+    const bars = [["연산 장치", cuNow, "state"], ["메모리 버스", muNow, "tool"]];
+    bars.forEach(([lb, v, k], i) => {
+      const y = 70 + i * 34;
+      SV.text(c, lb, L - 8, y + 9, { size: 11.5, align: "right", color: SV.col("text-dim") });
+      SV.hbar(c, L, y, R - L - 60, 18, v == null ? 0 : v, SV.col(k));
+      SV.text(c, v == null ? "재생 ▶" : SV.pct(v, v < 0.1 ? 1 : 0), R - 52, y + 9, { size: 11, mono: true, color: SV.col("text") });
+    });
+    if (tcur != null) { c.strokeStyle = SV.col("text"); c.lineWidth = 2; c.beginPath(); c.moveTo(X(tcur), 8); c.lineTo(X(tcur), 42); c.stroke(); c.lineWidth = 1; }
+    SV.set("tw-o1", SV.ms(M.pre));
+    SV.set("tw-o2", `${(M.st.t * 1000).toFixed(1)} ms · ${Math.round(1 / M.st.t)}/s`);
+    SV.set("tw-o3", SV.pct(M.cu, 1), M.cu < 0.05 ? "bad" : "");
+    SV.set("tw-o4", SV.pct(M.dec / M.total));
+  }
+  SV.twoPhase = model;
+  SV.el("tw-m").addEventListener("change", () => cv.redraw());
+  SV.el("tw-g").addEventListener("change", () => cv.redraw());
+  SV.wire(["tw-p", "tw-o"], () => cv.redraw(), { "tw-p": (v) => v.toLocaleString("ko-KR") });
+  SV.player("tw-play", SV.el("sim-two"), (dt) => { cur = cur < 0 ? 0 : cur + dt * 0.22; cv.redraw(); if (cur >= 1) { cur = 1; cv.redraw(); cur = -1; return false; } });
+})();
+
+/* ---------------- 2. 루프라인 ---------------- */
+(function () {
+  const m = SV.MODELS.l8, kv = SV.kvBytesPerToken(m), W = 2 * m.P * 1e9;
+  function model() {
+    const g = SV.GPUS[SV.el("rf-g").value], B = Math.round(Math.pow(2, SV.val("rf-b"))), T = SV.val("rf-t"), P = Math.round(Math.pow(2, SV.val("rf-p")));
+    const F = g.tflops * 1e12, BW = g.bw * 1e12, ridge = F / BW;
+    const Id = (W * B) / (W + B * T * kv), Ip = (W * P) / (W + P * kv);
+    const perf = (I) => Math.min(F, BW * I);
+    return { g, B, T, P, F, BW, ridge, Id, Ip, pd: perf(Id), pp: perf(Ip) };
+  }
+  const cv = SV.canvas("rf-cv", { aspect: 0.8, draw });
+  function draw(c, w, h) {
+    const M = model();
+    const box = { l: 56, t: 14, r: w - 14, b: h - 42 };
+    const A = SV.axes(c, { box, x: [0.5, 30000], y: [0.5, 3000], logx: true, logy: true, xt: [1, 10, 100, 1000, 10000], yt: [1, 10, 100, 1000], yf: (v) => v, xl: "연산 강도 (FLOP / 바이트, 로그)", yl: "TFLOPS (로그)" });
+    const pts = []; for (let e = Math.log10(0.5); e <= Math.log10(30000); e += 0.02) { const I = Math.pow(10, e); pts.push([A.X(I), A.Y(Math.min(M.F, M.BW * I) / 1e12)]); }
+    EVline(c, pts, SV.col("text"), 2.4);
+    c.save(); c.strokeStyle = SV.col("text-faint"); c.setLineDash([3, 4]); c.beginPath(); c.moveTo(A.X(M.ridge), box.t); c.lineTo(A.X(M.ridge), box.b); c.stroke(); c.restore();
+    SV.text(c, `능선 ${Math.round(M.ridge)}`, A.X(M.ridge) + 4, box.b - 10, { size: 10.5, color: SV.col("text-dim") });
+    SV.text(c, `대역폭 ${M.g.bw} TB/s`, A.X(2), A.Y(M.BW * 2 / 1e12) - 14, { size: 10.5, color: SV.col("tool"), weight: 700 });
+    SV.text(c, `연산 천장 ${M.g.tflops} TFLOPS`, box.r - 4, A.Y(M.F / 1e12) - 10, { size: 10.5, align: "right", color: SV.col("state"), weight: 700 });
+    /* 배치 궤적 */
+    const tr = []; for (let b = 1; b <= 1024; b *= 1.3) { const I = (W * b) / (W + b * M.T * kv); tr.push([A.X(I), A.Y(Math.min(M.F, M.BW * I) / 1e12)]); }
+    EVline(c, tr, SV.alpha(SV.col("accent"), 0.35), 6);
+    [[M.Id, M.pd, "accent", `디코드 B=${M.B}`], [M.Ip, M.pp, "state", `프리필 P=${M.P.toLocaleString()}`]].forEach(([I, p, k, lb]) => {
+      const x = A.X(SV.clamp(I, 0.5, 30000)), y = A.Y(p / 1e12);
+      c.fillStyle = SV.col(k); c.beginPath(); c.arc(x, y, 7, 0, 7); c.fill();
+      SV.text(c, lb, x + (x > w * 0.7 ? -10 : 10), y + 16, { size: 11, weight: 700, align: x > w * 0.7 ? "right" : "left", color: SV.col(k) });
+    });
+    SV.set("rf-o1", `${Math.round(M.ridge)} FLOP/B`);
+    SV.set("rf-o2", `${M.Id.toFixed(M.Id < 10 ? 1 : 0)} · ${(M.pd / 1e12).toFixed(0)} TF`);
+    SV.set("rf-o3", `${Math.round(M.Ip)} · ${(M.pp / 1e12).toFixed(0)} TF`);
+    SV.set("rf-o4", M.Id < M.ridge ? "메모리 대역폭" : "연산", M.Id < M.ridge ? "warn" : "good");
+  }
+  function EVline(c, p, col, w) { SV.line(c, p, col, w); }
+  SV.roof = model;
+  SV.el("rf-g").addEventListener("change", () => cv.redraw());
+  SV.wire(["rf-b", "rf-t", "rf-p"], () => cv.redraw(), { "rf-b": (v) => Math.round(Math.pow(2, v)), "rf-p": (v) => Math.round(Math.pow(2, v)).toLocaleString("ko-KR"), "rf-t": (v) => v.toLocaleString("ko-KR") });
+})();
+
+/* ---------------- 3. 배치 크기 다이얼 ---------------- */
+(function () {
+  function sel() { const [mk, gk] = SV.el("bt-m").value.split("|"); return { m: SV.MODELS[mk], g: SV.GPUS[gk] }; }
+  function at(B) { const { m, g } = sel(), T = SV.val("bt-t"), s = PH.step(m, g, B, T); return { thr: B / s.t, user: 1 / s.t, s }; }
+  function bmax() { const { m, g } = sel(), T = SV.val("bt-t"); return Math.max(0, Math.floor((g.mem * 1e9 * 0.9 - PH.W(m) - 2e9) / (T * SV.kvBytesPerToken(m)))); }
+  const cv = SV.canvas("bt-cv", { aspect: 0.8, draw });
+  function draw(c, w, h) {
+    const B = SV.val("bt-b"), Bm = bmax(), price = SV.val("bt-c");
+    const box = { l: 58, t: 14, r: w - 48, b: h - 42 };
+    const maxThr = at(512).thr * 1.1;
+    const A = SV.axes(c, { box, x: [1, 512], y: [0, maxThr], logx: true, xt: [1, 4, 16, 64, 256, 512], yt: [0, maxThr / 2, maxThr].map((v) => Math.round(v)), yf: (v) => SV.si(v), xl: "배치 크기 B (로그)", yl: "전체 tok/s" });
+    const u0 = at(1).user * 1.1, YU = (v) => box.b - (v / u0) * (box.b - box.t);
+    [0, 0.5, 1].forEach((f) => SV.text(c, Math.round(u0 * f), box.r + 6, YU(u0 * f), { size: 10.5, mono: true, color: SV.col("accent") }));
+    if (Bm < 512) { c.fillStyle = SV.alpha(SV.col("guard"), 0.1); c.fillRect(A.X(Math.max(1, Bm)), box.t, box.r - A.X(Math.max(1, Bm)), box.b - box.t); c.strokeStyle = SV.col("guard"); c.lineWidth = 2; c.beginPath(); c.moveTo(A.X(Math.max(1, Bm)), box.t); c.lineTo(A.X(Math.max(1, Bm)), box.b); c.stroke(); c.lineWidth = 1; SV.text(c, `KV 메모리 벽 B=${Bm}`, A.X(Math.max(1, Bm)) + 4, box.t + 12, { size: 10.5, weight: 700, color: SV.col("guard") }); }
+    const p1 = [], p2 = [];
+    for (let b = 1; b <= 512; b *= 1.08) { const r = at(b); p1.push([A.X(b), A.Y(r.thr)]); p2.push([A.X(b), YU(r.user)]); }
+    SV.line(c, p1, SV.col("state"), 2.6); SV.line(c, p2, SV.col("accent"), 2.4, [6, 4]);
+    const r = at(B);
+    c.fillStyle = SV.col("state"); c.beginPath(); c.arc(A.X(B), A.Y(r.thr), 6, 0, 7); c.fill();
+    c.fillStyle = SV.col("accent"); c.beginPath(); c.arc(A.X(B), YU(r.user), 6, 0, 7); c.fill();
+    SV.set("bt-o1", Bm.toLocaleString("ko-KR"), B > Bm ? "bad" : "");
+    SV.set("bt-o2", `${Math.round(r.thr).toLocaleString("ko-KR")} tok/s` + (B > Bm ? " (불가)" : ""), B > Bm ? "bad" : "");
+    SV.set("bt-o3", `${Math.round(r.user)} tok/s`);
+    SV.set("bt-o4", "$" + ((price / 3600 / r.thr) * 1e6).toFixed(2));
+  }
+  SV.batchDial = (B) => { const r = at(B); return { thr: r.thr, user: r.user, bmax: bmax(), cost: (SV.val("bt-c") / 3600 / r.thr) * 1e6 }; };
+  SV.el("bt-m").addEventListener("change", () => cv.redraw());
+  SV.wire(["bt-t", "bt-b", "bt-c"], () => cv.redraw(), { "bt-t": (v) => v.toLocaleString("ko-KR"), "bt-c": (v) => "$" + v.toFixed(1) });
+})();
+</script>
+</body>
+</html>

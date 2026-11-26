@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스트리밍: SSE 이벤트의 흐름 · ServeBook</title>
+<meta name="description" content="Chat Completions, Anthropic Messages, Responses, Ollama의 스트리밍 이벤트를 와이어 수준에서 재생하고, 조각난 도구 인자 JSON을 관대한 파서로 미리 읽고, 스트리밍이 사람과 에이전트의 체감 지연을 어떻게 바꾸는지 본다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="streaming">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 09</div>
+    <h1>스트리밍: SSE 이벤트의 흐름</h1>
+    <p class="lead">디코드는 토큰을 하나씩 만든다. 그렇다면 다 만들 때까지 기다릴 이유가 없다. <code>stream: true</code>를 켜면 서버는 HTTP 응답을 닫지 않은 채 토큰이 생길 때마다 작은 조각을 흘려보낸다. 대부분의 API는 이를 <span class="term">SSE</span><span class="en">server-sent events</span>, 즉 <code>data: …</code> 줄과 빈 줄로 구분된 텍스트 스트림으로 보낸다. 조각의 모양은 형식마다 다르고, 특히 도구 호출의 인자는 <b>깨진 JSON 조각</b>으로 도착한다. 이 장에서는 스트림을 와이어 수준에서 들여다보고, 조각을 이어 붙이는 클라이언트의 일을 직접 해 본다.</p>
+    <ul class="objectives">
+      <li>Chat Completions의 델타 조각과 Anthropic·Responses의 이름 있는 이벤트를 읽고 순서를 설명할 수 있다.</li>
+      <li>도구 인자 JSON이 조각으로 올 때 엄격한 파서와 관대한 파서의 차이를 설명하고, 미리 읽기를 어디에 쓸지 말할 수 있다.</li>
+      <li>스트리밍이 사람의 체감 지연은 크게 줄이지만 에이전트의 도구 실행은 그대로인 이유와, 조기 실행으로 줄이는 법을 설명할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="wire">
+    <h2>와이어 위의 이벤트</h2>
+    <p>SSE의 규칙은 단순하다. 한 이벤트는 <code>event: 이름</code>(생략 가능)과 <code>data: 내용</code> 줄로 이루어지고, 빈 줄로 끝난다. Chat Completions는 이름 없는 <code>data:</code> 줄에 <code>chat.completion.chunk</code> 객체를 담고, 끝에 <code>data: [DONE]</code>을 보낸다. 조각마다 <code>choices[0].delta</code>에 <b>새로 생긴 부분만</b> 들어 있다. Anthropic과 Responses는 이벤트마다 이름을 붙여 “블록 시작 → 델타 여러 개 → 블록 끝” 구조를 명시한다. Ollama의 네이티브 API는 SSE 대신 줄마다 JSON 하나(NDJSON)를 보낸다.</p>
+    <div class="sim" id="sim-sse">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>스트림 재생기 — 와이어의 이벤트와 화면의 조립</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row">
+          <div class="ctrl"><span>형식</span><div class="seg" id="ss-f"><button data-v="chat" class="on">Chat Completions</button><button data-v="anth">Anthropic</button><button data-v="resp">Responses</button><button data-v="ollama">Ollama</button></div></div>
+          <label class="ctrl" style="flex:1;min-width:150px"><span>속도 <output id="ss-v-out"></output></span><input type="range" id="ss-v" min="1" max="20" step="1" value="6"></label>
+          <div class="btns"><button class="btn primary" id="ss-play">▶ 재생</button><button class="btn" id="ss-step">이벤트 1개</button><button class="btn" id="ss-reset">처음부터</button></div>
+        </div>
+        <div class="two">
+          <div><p class="fmt-meta"><b>와이어 (서버 → 클라이언트)</b></p><div class="wire" id="ss-wire"></div></div>
+          <div><p class="fmt-meta"><b>클라이언트가 조립한 화면</b></p><div class="screen" id="ss-screen"></div></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">받은 이벤트</span><span class="v" id="ss-o1">—</span></div>
+        <div class="stat"><span class="k">받은 바이트</span><span class="v" id="ss-o2">—</span></div>
+        <div class="stat"><span class="k">텍스트 조각 / 인자 조각</span><span class="v" id="ss-o3">—</span></div>
+        <div class="stat"><span class="k">도구 인자 JSON</span><span class="v" id="ss-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: ① Chat Completions는 도구 호출의 첫 조각에만 id와 name이 있고, 이후 조각은 <code>index</code>로 어느 호출의 인자인지 알린다. 클라이언트는 index별로 arguments 문자열을 이어 붙여야 한다. ② Anthropic은 <code>content_block_start</code>로 블록의 종류(text, tool_use)를 먼저 알리고, 인자는 <code>input_json_delta</code>의 <code>partial_json</code>으로 온다. 종료 이유와 출력 토큰 수는 끝의 <code>message_delta</code>에 있다. ③ Responses는 이벤트 이름이 가장 자세하다. 텍스트와 인자가 각각 <code>.delta</code>와 <code>.done</code>을 가진다. ④ Ollama는 텍스트는 조각으로 보내지만 도구 호출은 완성된 뒤 한 번에 보낸다. ⑤ 같은 내용인데 바이트 수가 형식마다 다르다. 조각마다 반복되는 id·model 필드가 오버헤드다.</div>
+    </div>
+  </section>
+
+  <section id="partial">
+    <h2>조각난 JSON 읽기</h2>
+    <p>도구 인자가 스트리밍으로 오면 클라이언트는 <code>{"path": "src/au</code> 같은 미완성 문자열을 받는다. <code>JSON.parse</code>는 마지막 조각이 올 때까지 계속 실패한다. 대부분의 에이전트는 그냥 기다렸다가 끝에서 한 번 파싱한다. 하지만 사용자에게 “src/auth.py를 수정하는 중…”을 먼저 보여 주거나, 긴 파일 내용을 편집기에 흘려 넣으려면 <span class="term">부분 JSON</span><span class="en">partial JSON</span>을 미리 읽어야 한다. 관대한 파서는 열린 문자열과 괄호를 임시로 닫아 보고, 그래도 안 되면 마지막 불완전한 토큰을 잘라 내며 읽을 수 있는 만큼 읽는다.</p>
+    <div class="sim" id="sim-partial">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>부분 JSON 해독기 — 엄격한 파서 vs 관대한 파서</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row">
+          <div class="ctrl"><span>도구 호출</span><div class="seg" id="pj-sc"><button data-v="write" class="on">write_file (긴 내용)</button><button data-v="multi">중첩 객체 · 배열</button><button data-v="broken">모델이 깨진 JSON을 냄</button></div></div>
+          <div class="btns"><button class="btn primary" id="pj-play">▶ 재생</button><button class="btn" id="pj-step">조각 1개</button><button class="btn" id="pj-reset">처음부터</button></div>
+        </div>
+        <div class="two">
+          <div><p class="fmt-meta"><b>지금까지 받은 arguments 문자열</b></p><pre class="raw" id="pj-buf" style="height:220px"></pre></div>
+          <div><p class="fmt-meta"><b>관대한 파서가 읽은 값</b></p><pre class="jsonbox sm" id="pj-val" style="height:220px"></pre></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">받은 조각</span><span class="v" id="pj-o1">—</span></div>
+        <div class="stat"><span class="k">JSON.parse (엄격)</span><span class="v" id="pj-o2">—</span></div>
+        <div class="stat"><span class="k">관대한 파서로 읽은 필드</span><span class="v" id="pj-o3">—</span></div>
+        <div class="stat"><span class="k">path를 처음 안 시점</span><span class="v" id="pj-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① write_file에서 path는 다섯 번째 조각에 이미 완성되지만 엄격한 파서는 마흔 번째 조각, 맨 끝에서야 성공한다. 관대한 파서를 쓰면 그 사이에 “src/auth.py를 쓰는 중”을 보여 주고 content를 편집기에 흘려 넣을 수 있다. ② 중첩 객체와 배열도 열린 괄호를 임시로 닫아 단계마다 읽는다. ③ 깨진 JSON 시나리오에서는 모델이 끝에 쉼표를 남기고 닫는다. 관대한 파서는 그럴듯한 값을 내놓지만 엄격한 파서는 끝까지 실패한다. 미리 보기에는 관대하게, <b>실행 직전에는 엄격하게</b> 파싱하고, 실패하면 오류를 도구 결과로 모델에게 돌려줘 다시 쓰게 하는 것이 안전하다. 제약 디코딩(10장)을 쓰면 이런 깨짐 자체가 생기지 않는다.</div>
+    </div>
+  </section>
+
+  <section id="perceived">
+    <h2>스트리밍은 누구를 빠르게 하는가</h2>
+    <p>스트리밍은 전체 생성 시간을 줄이지 않는다. 토큰은 똑같은 속도로 만들어진다. 바뀌는 것은 <b>언제부터 쓸 수 있느냐</b>다. 사람은 첫 글자가 보이는 순간부터 읽기 시작하므로 체감 대기가 TTFT로 줄어든다. 사람의 읽기 속도보다 생성이 빠르면 사람은 기다림을 거의 느끼지 못한다. 에이전트는 다르다. 도구 호출은 인자가 다 와야 실행할 수 있고, 응답 끝에 오므로 스트리밍만으로는 이득이 없다. 대신 한 응답에 병렬 도구 호출이 여러 개 있다면, <b>각 호출이 완성되는 즉시</b> 실행을 시작해 시간을 벌 수 있다.</p>
+    <div class="sim" id="sim-perc">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>체감 지연 타임라인 — 사람과 에이전트</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="pc-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>TTFT (초) <output id="pc-t-out"></output></span><input type="range" id="pc-t" min="0.1" max="5" step="0.1" value="0.6"></label>
+          <label class="ctrl"><span>생성 속도 (토큰/초) <output id="pc-s-out"></output></span><input type="range" id="pc-s" min="5" max="200" step="5" value="40"></label>
+          <label class="ctrl"><span>출력 길이 (토큰) <output id="pc-n-out"></output></span><input type="range" id="pc-n" min="50" max="1500" step="50" value="300"></label>
+          <label class="ctrl"><span>사람 읽기 속도 (토큰/초) <output id="pc-r-out"></output></span><input type="range" id="pc-r" min="3" max="20" step="1" value="8"></label>
+          <label class="ctrl"><span>병렬 도구 호출 수 <output id="pc-k-out"></output></span><input type="range" id="pc-k" min="1" max="5" step="1" value="3"></label>
+          <label class="ctrl"><span>가장 긴 도구 실행 시간 (초) <output id="pc-x-out"></output></span><input type="range" id="pc-x" min="0.5" max="10" step="0.5" value="3"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">사람: 첫 글자까지 (끔 / 켬)</span><span class="v" id="pc-o1">—</span></div>
+        <div class="stat"><span class="k">사람: 다 읽을 때까지 (끔 / 켬)</span><span class="v" id="pc-o2">—</span></div>
+        <div class="stat"><span class="k">에이전트: 도구 다 끝날 때 (끔 / 조기 실행)</span><span class="v" id="pc-o3">—</span></div>
+        <div class="stat"><span class="k">조기 실행으로 번 시간</span><span class="v" id="pc-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 위 칸은 사람이 답을 읽는 경우, 아래 칸은 에이전트가 병렬 도구 호출을 받는 경우다(두 칸의 시간 눈금이 다르다). 보라는 기다림, 파랑은 글이 보이는 시간, 초록은 읽는 시간, 주황은 도구 실행이다. ① 스트리밍을 끄면 사람은 생성이 다 끝날 때까지(8초 남짓) 빈 화면을 본다. 켜면 0.6초 뒤부터 읽기 시작한다. 생성(40토큰/초)이 읽기(8토큰/초)보다 빨라 한 번도 글을 기다리지 않고, 다 읽는 시각도 7초 넘게 앞당겨진다. ② 생성 속도를 사람 읽기 속도 아래로 내리면 스트리밍에서도 사람이 글을 기다린다. 채팅 서비스가 사용자당 수십 토큰/초를 목표로 하는 이유다. ③ 에이전트 칸에서 도구 호출 세 개가 응답 끝에 차례로 완성된다(주황 점). 조기 실행은 첫 호출이 완성되자마자 가장 긴 도구부터 돌려 마지막 도구가 끝나는 시각을 앞당긴다. ④ 도구가 하나뿐이거나 생성 속도가 아주 빠르면 이득이 사라진다. 모든 도구의 실행 시간이 같다면 마지막 호출이 끝을 정하므로 역시 이득이 없다.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>SSE는 data: 줄과 빈 줄로 이벤트를 나누는 단방향 스트림이다. Chat Completions는 델타 조각, Anthropic·Responses는 이름 있는 시작·델타·끝 이벤트를 보낸다.</li>
+      <li>도구 인자는 문자열 조각으로 온다. index·블록 번호별로 이어 붙이고, 미리 보기는 관대하게, 실행 직전 파싱은 엄격하게.</li>
+      <li>종료 이유와 사용량은 스트림 끝에 온다. 연결이 중간에 끊기면 그것도 없다.</li>
+      <li>스트리밍은 사람의 체감 지연을 TTFT로 줄인다. 에이전트는 병렬 도구 호출의 조기 실행으로 이득을 본다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. Chat Completions 스트림에서 두 번째 도구 호출의 인자 조각을 첫 번째와 구분하는 필드는?</p><div class="opts">
+        <button class="opt">id</button>
+        <button class="opt" data-correct>tool_calls[].index</button>
+        <button class="opt">finish_reason</button>
+      </div><div class="quiz-exp">id와 name은 첫 조각에만 있고, 이후 조각은 index로 어느 호출인지 알린다.</div></div>
+      <div class="quiz-q"><p>2. Anthropic 스트림에서 stop_reason은 어느 이벤트에 오는가?</p><div class="opts">
+        <button class="opt">message_start</button>
+        <button class="opt">content_block_stop</button>
+        <button class="opt" data-correct>message_delta</button>
+      </div><div class="quiz-exp">message_delta가 stop_reason과 출력 사용량을 담고, 그 뒤 message_stop이 온다.</div></div>
+      <div class="quiz-q"><p>3. 스트리밍 중 받은 도구 인자를 실행 직전에 다루는 안전한 방법은?</p><div class="opts">
+        <button class="opt">관대한 파서의 결과를 그대로 실행한다</button>
+        <button class="opt" data-correct>엄격하게 파싱하고, 실패하면 오류를 모델에게 돌려준다</button>
+        <button class="opt">파싱 없이 문자열로 실행한다</button>
+      </div><div class="quiz-exp">관대한 파서는 깨진 입력에서도 그럴듯한 값을 만들어 낸다. 실행에는 엄격한 검증이 필요하다.</div></div>
+      <div class="quiz-q"><p>4. 도구 호출 하나로 끝나는 응답에서 스트리밍이 에이전트의 작업 시간을 줄이는가?</p><div class="opts">
+        <button class="opt">크게 줄인다</button>
+        <button class="opt" data-correct>거의 줄이지 않는다. 인자가 다 와야 실행할 수 있다</button>
+        <button class="opt">늘린다</button>
+      </div><div class="quiz-exp">생성 시간은 같다. 조기 실행은 병렬 호출이 여럿일 때 이득이 있다.</div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 스트림 재생기 ---------------- */
+(function () {
+  const TXT = ["서울", " 날씨", "를", " 확인", "할게요", "."];
+  const ARG = ['{"', "city", '": "', "Seoul", '", "', "unit", '": "', "celsius", '"}'];
+  const J = (o) => JSON.stringify(o);
+  function events(f) {
+    const E = [];
+    const add = (raw, kind, apply) => E.push({ raw, kind, apply });
+    if (f === "chat") {
+      const head = { id: "chatcmpl-7f3a", object: "chat.completion.chunk", model: "qwen2.5-7b" };
+      const ch = (delta, fin = null) => "data: " + J({ ...head, choices: [{ index: 0, delta, finish_reason: fin }] });
+      add(ch({ role: "assistant", content: "" }), "meta");
+      TXT.forEach((t) => add(ch({ content: t }), "text", (S) => (S.text += t)));
+      add(ch({ tool_calls: [{ index: 0, id: "call_91be", type: "function", function: { name: "get_weather", arguments: "" } }] }), "tool", (S) => (S.tool = "get_weather"));
+      ARG.forEach((a) => add(ch({ tool_calls: [{ index: 0, function: { arguments: a } }] }), "arg", (S) => (S.args += a)));
+      add(ch({}, "tool_calls"), "end", (S) => (S.stop = "finish_reason: tool_calls"));
+      add("data: " + J({ ...head, choices: [], usage: { prompt_tokens: 412, completion_tokens: 23, total_tokens: 435 } }), "meta", (S) => (S.usage = "입력 412 · 출력 23"));
+      add("data: [DONE]", "end");
+    } else if (f === "anth") {
+      const ev = (name, data) => `event: ${name}\ndata: ${J({ type: name, ...data })}`;
+      add(ev("message_start", { message: { id: "msg_01XF", type: "message", role: "assistant", content: [], model: "claude-sonnet-4-5", stop_reason: null, usage: { input_tokens: 412, output_tokens: 1 } } }), "meta");
+      add(ev("content_block_start", { index: 0, content_block: { type: "text", text: "" } }), "meta");
+      add(ev("ping", {}), "meta");
+      TXT.forEach((t) => add(ev("content_block_delta", { index: 0, delta: { type: "text_delta", text: t } }), "text", (S) => (S.text += t)));
+      add(ev("content_block_stop", { index: 0 }), "meta");
+      add(ev("content_block_start", { index: 1, content_block: { type: "tool_use", id: "toolu_01A9", name: "get_weather", input: {} } }), "tool", (S) => (S.tool = "get_weather"));
+      ARG.forEach((a) => add(ev("content_block_delta", { index: 1, delta: { type: "input_json_delta", partial_json: a } }), "arg", (S) => (S.args += a)));
+      add(ev("content_block_stop", { index: 1 }), "meta");
+      add(ev("message_delta", { delta: { stop_reason: "tool_use", stop_sequence: null }, usage: { output_tokens: 23 } }), "end", (S) => { S.stop = "stop_reason: tool_use"; S.usage = "입력 412 · 출력 23"; });
+      add(ev("message_stop", {}), "end");
+    } else if (f === "resp") {
+      const ev = (name, data) => `event: ${name}\ndata: ${J({ type: name, ...data })}`;
+      add(ev("response.created", { response: { id: "resp_68a1", status: "in_progress" } }), "meta");
+      add(ev("response.output_item.added", { output_index: 0, item: { type: "message", id: "msg_1", role: "assistant", content: [] } }), "meta");
+      add(ev("response.content_part.added", { output_index: 0, content_index: 0, part: { type: "output_text", text: "" } }), "meta");
+      TXT.forEach((t) => add(ev("response.output_text.delta", { item_id: "msg_1", output_index: 0, content_index: 0, delta: t }), "text", (S) => (S.text += t)));
+      add(ev("response.output_text.done", { item_id: "msg_1", output_index: 0, text: TXT.join("") }), "meta");
+      add(ev("response.output_item.done", { output_index: 0 }), "meta");
+      add(ev("response.output_item.added", { output_index: 1, item: { type: "function_call", id: "fc_3c1", call_id: "call_8f2", name: "get_weather", arguments: "" } }), "tool", (S) => (S.tool = "get_weather"));
+      ARG.forEach((a) => add(ev("response.function_call_arguments.delta", { item_id: "fc_3c1", output_index: 1, delta: a }), "arg", (S) => (S.args += a)));
+      add(ev("response.function_call_arguments.done", { item_id: "fc_3c1", output_index: 1, arguments: ARG.join("") }), "meta");
+      add(ev("response.output_item.done", { output_index: 1 }), "meta");
+      add(ev("response.completed", { response: { id: "resp_68a1", status: "completed", usage: { input_tokens: 412, output_tokens: 23 } } }), "end", (S) => { S.stop = "status: completed (function_call 항목)"; S.usage = "입력 412 · 출력 23"; });
+    } else {
+      const ln = (o) => J({ model: "qwen2.5:7b", created_at: "2026-11-27T09:14:03Z", ...o });
+      TXT.forEach((t) => add(ln({ message: { role: "assistant", content: t }, done: false }), "text", (S) => (S.text += t)));
+      add(ln({ message: { role: "assistant", content: "", tool_calls: [{ function: { name: "get_weather", arguments: { city: "Seoul", unit: "celsius" } } }] }, done: false }), "tool", (S) => { S.tool = "get_weather"; S.args = J({ city: "Seoul", unit: "celsius" }); });
+      add(ln({ message: { role: "assistant", content: "" }, done: true, done_reason: "stop", total_duration: 1840213000, prompt_eval_count: 412, eval_count: 23 }), "end", (S) => { S.stop = "done_reason: stop"; S.usage = "입력 412 · 출력 23"; });
+    }
+    return E;
+  }
+  let E, i, S;
+  const fm = SV.seg("ss-f", () => reset());
+  function reset() { E = events(fm()); i = 0; S = { text: "", tool: null, args: "", stop: null, usage: null, bytes: 0, nt: 0, na: 0 }; SV.el("ss-wire").innerHTML = ""; render(); }
+  const K = { meta: "user", text: "accent", tool: "accent-2", arg: "accent-2", end: "env" };
+  function one() {
+    if (i >= E.length) return false;
+    const e = E[i++];
+    if (e.apply) e.apply(S);
+    if (e.kind === "text") S.nt++; if (e.kind === "arg") S.na++;
+    S.bytes += new TextEncoder().encode(e.raw + "\n\n").length;
+    const d = document.createElement("div");
+    d.className = "new"; d.style.setProperty("--k", `var(--${K[e.kind]})`);
+    d.innerHTML = SV.esc(e.raw).replace(/^(event: [\w.]+)/m, '<span class="ev">$1</span>');
+    const w = SV.el("ss-wire"); w.appendChild(d); w.scrollTop = w.scrollHeight;
+    render();
+    return true;
+  }
+  function render() {
+    let ok = null; if (S.args) { try { JSON.parse(S.args); ok = true; } catch (e) { ok = false; } }
+    SV.el("ss-screen").innerHTML = `<div>${SV.esc(S.text)}${i < E.length && !S.tool ? '<span class="caret"></span>' : ""}</div>` +
+      (S.tool ? `<div class="tc">🔧 ${S.tool}(${SV.esc(S.args)}${i < E.length && !S.stop ? "▌" : ""})</div>` : "") +
+      (S.stop ? `<p class="fmt-meta" style="margin-top:10px">${SV.esc(S.stop)} · ${SV.esc(S.usage || "")}</p>` : "");
+    SV.set("ss-o1", `${i} / ${E.length}`);
+    SV.set("ss-o2", S.bytes.toLocaleString("ko-KR") + " B");
+    SV.set("ss-o3", `${S.nt} / ${S.na}`);
+    SV.set("ss-o4", ok == null ? "—" : ok ? "완성 · 파싱 성공" : "미완성", ok ? "good" : ok === false ? "warn" : "");
+  }
+  SV.sseBytes = () => ["chat", "anth", "resp", "ollama"].map((f) => { const ev = events(f); return f + ":" + ev.length + "ev/" + ev.reduce((s, e) => s + new TextEncoder().encode(e.raw + "\n\n").length, 0) + "B"; }).join(" ");
+  SV.el("ss-step").addEventListener("click", () => { if (!one()) reset(); });
+  SV.el("ss-reset").addEventListener("click", reset);
+  SV.wire(["ss-v"], () => {});
+  let acc = 0;
+  SV.player("ss-play", SV.el("sim-sse"), (dt) => { if (i >= E.length) reset(); acc += dt * SV.val("ss-v"); while (acc >= 1) { acc -= 1; if (!one()) return false; } });
+  reset();
+})();
+
+/* ---------------- 2. 부분 JSON 해독기 ---------------- */
+(function () {
+  const SC = {
+    write: '{"path": "src/auth.py", "content": "def login(user, password):\\n    if not user:\\n        raise ValueError(\\"user required\\")\\n    return check(user, password)\\n", "mode": "overwrite"}',
+    multi: '{"query": {"text": "결제 실패", "filters": {"since": "2026-11-01", "level": ["error", "fatal"]}}, "limit": 20, "fields": ["ts", "msg", "trace_id"]}',
+    broken: '{"path": "src/auth.py", "content": "def login(user):\\n    return check(user)\\n", "mode": "overwrite",}',
+  };
+  /* 관대한 파서: 열린 문자열·괄호를 닫아 보고, 안 되면 끝을 한 글자씩 잘라 본다 */
+  function closer(t) {
+    const st = []; let inS = false, esc = false;
+    for (const ch of t) {
+      if (inS) { if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') inS = false; continue; }
+      if (ch === '"') inS = true; else if (ch === "{") st.push("}"); else if (ch === "[") st.push("]"); else if (ch === "}" || ch === "]") st.pop();
+    }
+    if (esc) return null;
+    return (inS ? '"' : "") + st.reverse().join("");
+  }
+  function lenient(s) {
+    for (let cut = s.length; cut >= 0; cut--) {
+      const t = s.slice(0, cut).replace(/,\s*$/, ""), suf = closer(t);
+      if (suf == null) continue;
+      try { return JSON.parse(t + suf); } catch (e) { /* 더 잘라 본다 */ }
+    }
+    return undefined;
+  }
+  SV.lenient = lenient;
+  let frags, i, firstPath;
+  const sc = SV.seg("pj-sc", () => reset());
+  function split(s) { const r = SV.rng(s.length), out = []; let k = 0; while (k < s.length) { const n = 2 + Math.floor(r() * 6); out.push(s.slice(k, k + n)); k += n; } return out; }
+  function reset() { frags = split(SC[sc()]); i = 0; firstPath = null; render(); }
+  function render() {
+    const buf = frags.slice(0, i).join("");
+    let strict = false; try { JSON.parse(buf); strict = true; } catch (e) { strict = false; }
+    const v = lenient(buf);
+    if (firstPath == null && v && typeof v.path === "string" && buf.includes('"path": "' + v.path + '"')) firstPath = i;
+    SV.el("pj-buf").innerHTML = frags.slice(0, i).map((f, k) => `<span class="${k === i - 1 ? "gen" : ""}">${SV.esc(f)}</span>`).join("") + (i < frags.length ? '<span class="dim">▌</span>' : "");
+    SV.el("pj-val").innerHTML = v === undefined ? "(아직 읽을 수 있는 값 없음)" : SV.json(v);
+    const count = (o) => (o && typeof o === "object" ? Object.keys(o).reduce((s, k) => s + 1 + (typeof o[k] === "object" && !Array.isArray(o[k]) ? count(o[k]) : 0), 0) : 0);
+    SV.set("pj-o1", `${i} / ${frags.length}`);
+    SV.set("pj-o2", strict ? "성공" : i ? "실패" : "—", strict ? "good" : i ? "bad" : "");
+    SV.set("pj-o3", v === undefined ? "0" : String(count(v)));
+    SV.set("pj-o4", firstPath == null ? "—" : `조각 ${firstPath} / ${frags.length}`, firstPath != null ? "good" : "");
+  }
+  SV.partialRun = (k) => { SV.$$("#pj-sc button").find((b) => b.dataset.v === k).click(); let strictAt = null; for (i = 0; i <= frags.length; i++) { let ok = false; try { JSON.parse(frags.slice(0, i).join("")); ok = true; } catch (e) {} if (ok && strictAt == null) strictAt = i; render(); } i = frags.length; render(); return { n: frags.length, strictAt, firstPath, final: lenient(frags.join("")) }; };
+  SV.el("pj-step").addEventListener("click", () => { if (i >= frags.length) reset(); else { i++; render(); } });
+  SV.el("pj-reset").addEventListener("click", reset);
+  let acc = 0;
+  SV.player("pj-play", SV.el("sim-partial"), (dt) => { if (i >= frags.length) reset(); acc += dt; if (acc > 0.12) { acc = 0; i++; render(); if (i >= frags.length) return false; } });
+  reset();
+})();
+
+/* ---------------- 3. 체감 지연 타임라인 ---------------- */
+(function () {
+  function model() {
+    const T = SV.val("pc-t"), sp = SV.val("pc-s"), N = SV.val("pc-n"), rd = SV.val("pc-r"), K = SV.val("pc-k"), X = SV.val("pc-x");
+    const gen = N / sp, end = T + gen;
+    const readOff = end + N / rd, readOn = Math.max(end, T + N / rd);
+    /* 에이전트: 출력 끝부분에 K개의 도구 호출이 차례로 완성된다(호출당 60토큰).
+       도구마다 실행 시간이 다르다: 첫 호출이 가장 길고 뒤로 갈수록 25%씩 짧다. */
+    const callTok = 60, preTok = Math.max(0, N - K * callTok);
+    const dur = Array.from({ length: K }, (_, k) => X * Math.max(0.25, 1 - 0.25 * k));
+    const done = Array.from({ length: K }, (_, k) => T + (preTok + (k + 1) * callTok) / sp);
+    const agOff = end + Math.max(...dur), agOn = Math.max(...done.map((d, k) => d + dur[k]));
+    return { T, sp, N, rd, K, X, gen, end, readOff, readOn, done, dur, agOff, agOn };
+  }
+  const cv = SV.canvas("pc-cv", { aspect: 0.86, draw });
+  function panel(c, w, y0, hh, tMax, rows, M) {
+    const L = Math.min(120, w * 0.26), R = w - 12, X = (t) => L + (t / tMax) * (R - L), rh = (hh - 22) / rows.length;
+    const bar = (x0, x1, y, k, a = 0.8, th = 0.42) => { c.fillStyle = SV.alpha(SV.col(k), a); c.fillRect(X(x0), y, Math.max(1, X(x1) - X(x0)), rh * th); };
+    const step = tMax > 40 ? 10 : tMax > 16 ? 5 : tMax > 6 ? 2 : 1;
+    for (let t = 0; t <= tMax; t += step) { c.strokeStyle = SV.col("grid"); c.beginPath(); c.moveTo(X(t), y0); c.lineTo(X(t), y0 + hh - 18); c.stroke(); SV.text(c, t + "s", X(t), y0 + hh - 8, { size: 10, mono: true, align: "center", color: SV.col("text-faint") }); }
+    rows.forEach(([lb, kind], i) => {
+      const y = y0 + i * rh + 2;
+      SV.text(c, lb, L - 8, y + rh * 0.21, { size: 11, align: "right", color: SV.col("text-dim") });
+      if (kind === "off") { bar(0, M.end, y, "state", 0.35); bar(M.end, M.readOff, y + rh * 0.48, "env"); }
+      if (kind === "on") { bar(0, M.T, y, "state", 0.35); bar(M.T, M.end, y, "accent"); bar(M.T, M.readOn, y + rh * 0.48, "env"); }
+      if (kind === "agoff") { bar(0, M.end, y, "state", 0.35); M.dur.forEach((d, k) => bar(M.end, M.end + d, y + rh * 0.48 + k * (rh * 0.5 / M.K), "accent-2", 0.75, 0.4 / M.K)); }
+      if (kind === "agon") { bar(0, M.T, y, "state", 0.35); bar(M.T, M.end, y, "accent", 0.6); M.done.forEach((d, k) => { bar(d, d + M.dur[k], y + rh * 0.48 + k * (rh * 0.5 / M.K), "accent-2", 0.75, 0.4 / M.K); c.fillStyle = SV.col("accent-2"); c.beginPath(); c.arc(X(d), y + rh * 0.21, 3.5, 0, 7); c.fill(); }); }
+    });
+  }
+  function draw(c, w, h) {
+    const M = model(), hh = (h - 10) / 2;
+    panel(c, w, 4, hh, Math.max(M.readOff, 1) * 1.04, [["사람 · 끔", "off"], ["사람 · 켬", "on"]], M);
+    panel(c, w, hh + 10, hh, M.agOff * 1.04, [["에이전트 · 끝에서", "agoff"], ["에이전트 · 조기", "agon"]], M);
+    SV.set("pc-o1", `${SV.ms(M.end)} / ${SV.ms(M.T)}`, "good");
+    SV.set("pc-o2", `${SV.ms(M.readOff)} / ${SV.ms(M.readOn)}`);
+    SV.set("pc-o3", `${SV.ms(M.agOff)} / ${SV.ms(M.agOn)}`);
+    SV.set("pc-o4", SV.ms(M.agOff - M.agOn), M.agOff - M.agOn > 0.5 ? "good" : "");
+  }
+  SV.perc = model;
+  SV.wire(["pc-t", "pc-s", "pc-n", "pc-r", "pc-k", "pc-x"], () => cv.redraw(), { "pc-t": (v) => v.toFixed(1), "pc-x": (v) => v.toFixed(1) });
+})();
+</script>
+</body>
+</html>

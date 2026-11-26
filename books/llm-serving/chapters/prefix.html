@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>프리픽스 캐싱과 프롬프트 캐시 · ServeBook</title>
+<meta name="description" content="vLLM의 블록 해시 체인, SGLang의 래딕스 트리, Anthropic·OpenAI·Gemini의 프롬프트 캐시 가격과 TTL, 그리고 에이전트 프롬프트의 배치 순서가 캐시 적중을 어떻게 바꾸는지 실험으로 본다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="prefix">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 07</div>
+    <h1>프리픽스 캐싱과 프롬프트 캐시</h1>
+    <p class="lead">에이전트의 요청은 대부분 지난 요청의 반복이다. 도구 정의, 시스템 프롬프트, 지금까지의 대화가 그대로 있고, 끝에 도구 결과 하나가 붙을 뿐이다. 서버가 상태를 기억하지 않는 API라서 에이전트는 매번 전체를 다시 보내지만, 서버가 그 앞부분의 KV를 기억해 두면 다시 계산할 필요가 없다. 이것이 <span class="term">프리픽스 캐싱</span><span class="en">prefix caching</span>이다. 엔진 안에서는 프리필 시간을, API 청구서에서는 입력 토큰 비용을 크게 줄인다. 단, 조건이 있다. <b>앞에서부터 한 토큰도 다르지 않아야 한다.</b></p>
+    <ul class="objectives">
+      <li>블록 해시 체인으로 프리픽스를 찾는 원리와, 앞부분의 작은 변화가 뒤의 모든 블록을 무효로 만드는 이유를 설명할 수 있다.</li>
+      <li>래딕스 트리가 여러 요청의 공통 앞부분을 공유하고 LRU로 쫓아내는 모습을 설명할 수 있다.</li>
+      <li>제공자 프롬프트 캐시의 가격 구조와 TTL을 이해하고, 캐시가 잘 먹도록 에이전트 프롬프트를 배치할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="hash">
+    <h2>블록 해시 체인: 앞부분이 같아야 같은 블록</h2>
+    <p>vLLM은 프롬프트를 KV 블록 크기(기본 16토큰)로 자르고, 블록마다 <b>“앞 블록의 해시 + 이 블록의 토큰”</b>으로 해시를 만든다. 블록의 해시가 같으면 그 블록까지의 앞부분 전체가 같다는 뜻이므로, 이미 계산된 KV 블록을 그대로 가져다 쓴다. 해시에는 LoRA 어댑터, 이미지 같은 멀티모달 입력의 해시, 테넌트를 나누는 <code>cache_salt</code>도 섞인다. 다 찬 블록만 캐시되고, 쓰지 않는 블록은 LRU 순서로 회수된다. V1 엔진에서는 기본으로 켜져 있다.</p>
+    <div class="formula"><div class="eq">hash(<var>b</var><sub><var>i</var></sub>) = H( hash(<var>b</var><sub><var>i</var>−1</sub>), 토큰<sub>16<var>i</var> … 16<var>i</var>+15</sub>, 추가 키 ) &nbsp;·&nbsp; 적중 토큰 = 16 × (처음으로 해시가 다른 블록의 번호)</div>
+      <div class="where">체인 구조라서 블록 3이 다르면 블록 4, 5, 6…의 해시도 모두 달라진다. 내용이 같아도 위치가 다르면 다른 블록이다. 그래서 프롬프트의 앞쪽에 매번 바뀌는 것(현재 시각, 요청 ID, 무작위 순서의 도구 목록)이 있으면 캐시가 통째로 무력해진다.</div></div>
+    <div class="sim" id="sim-hash">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>해시 체인 탐지기 — 어디서부터 캐시가 깨지는가</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row">
+          <div class="ctrl"><span>두 번째 요청을 이렇게 바꾸면</span><div class="seg" id="hs-sc"><button data-v="append" class="on">다음 턴 (뒤에 추가)</button><button data-v="date">맨 앞 날짜 갱신</button><button data-v="tools">도구 순서 바뀜</button><button data-v="space">중간에 공백 하나</button><button data-v="edit">직접 편집</button></div></div>
+          <label class="ctrl" style="min-width:140px"><span>블록 크기 <output id="hs-b-out"></output></span><input type="range" id="hs-b" min="4" max="16" step="4" value="8"></label>
+        </div>
+        <div class="two">
+          <label class="ctrl"><span>요청 1 (캐시에 있음)</span><textarea id="hs-a" rows="5" readonly></textarea></label>
+          <label class="ctrl"><span>요청 2 (새로 도착)</span><textarea id="hs-c" rows="5"></textarea></label>
+        </div>
+        <div class="sim-view"><canvas id="hs-cv"></canvas></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">적중 블록</span><span class="v" id="hs-o1">—</span></div>
+        <div class="stat"><span class="k">적중 토큰 / 전체</span><span class="v" id="hs-o2">—</span></div>
+        <div class="stat"><span class="k">처음 깨진 블록</span><span class="v" id="hs-o3">—</span></div>
+        <div class="stat"><span class="k">아낀 프리필</span><span class="v" id="hs-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 네모 하나가 KV 블록이고, 위의 16진수가 그 블록의 해시 앞 네 자리다. 초록은 캐시에서 찾은 블록, 빨강은 다시 계산할 블록, 회색은 덜 차서 캐시되지 않는 마지막 블록이다. ① “다음 턴”은 끝에 내용이 붙을 뿐이라 요청 1의 블록이 전부 적중한다. ② “맨 앞 날짜 갱신”은 첫 블록부터 해시가 달라져 전부 미스다. 시스템 프롬프트 첫 줄에 현재 시각을 넣는 하네스가 흔히 저지르는 실수다. ③ “도구 순서 바뀜”은 내용이 같은데도 순서가 달라 그 지점 이후가 모두 미스다. 도구 목록을 딕셔너리 순회나 집합으로 만들면 생긴다. ④ “중간에 공백 하나”조차 그 블록부터 끝까지 무효로 만든다. ⑤ ‘직접 편집’을 골라 요청 2를 마음대로 바꿔 보자. 토큰은 장난감 토크나이저로 자른 것이다.</div>
+    </div>
+  </section>
+
+  <section id="radix">
+    <h2>래딕스 트리: 여러 요청이 나무를 함께 키운다</h2>
+    <p>SGLang의 <span class="term">RadixAttention</span><span class="en">RadixAttention</span>(Zheng 외, 2024)은 캐시된 모든 시퀀스를 하나의 <span class="term">래딕스 트리</span><span class="en">radix tree</span>로 관리한다. 공통 앞부분은 한 가지(edge)를 공유하고, 갈라지는 지점에서 가지가 나뉜다. 새 요청이 오면 뿌리부터 따라 내려가며 가장 긴 일치를 찾고, 나머지만 계산해 새 가지로 붙인다. 메모리가 차면 지금 아무도 쓰지 않는 <b>잎</b>부터 오래된 순서(LRU)로 잘라 낸다. 블록 해시 방식과 원리는 같고, 표현이 다르다.</p>
+    <div class="sim" id="sim-radix">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>래딕스 트리 키우기 — 요청이 올 때마다 가지가 붙고 잘린다</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row">
+          <div class="ctrl"><span>트래픽</span><div class="seg" id="rx-sc"><button data-v="agent" class="on">에이전트 세션 4개</button><button data-v="shots">퓨샷 공통 예시</button><button data-v="chat">여러 사용자 채팅</button></div></div>
+          <label class="ctrl" style="flex:1;min-width:160px"><span>캐시 용량 (천 토큰) <output id="rx-c-out"></output></span><input type="range" id="rx-c" min="10" max="120" step="5" value="60"></label>
+          <div class="btns"><button class="btn primary" id="rx-play">▶ 재생</button><button class="btn" id="rx-step">요청 1개</button><button class="btn" id="rx-reset">초기화</button></div>
+        </div>
+        <div class="sim-view"><canvas id="rx-cv"></canvas></div>
+        <p class="fmt-meta" id="rx-last"></p>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">처리한 요청</span><span class="v" id="rx-o1">—</span></div>
+        <div class="stat"><span class="k">누적 적중률 (토큰)</span><span class="v" id="rx-o2">—</span></div>
+        <div class="stat"><span class="k">트리 크기 / 용량</span><span class="v" id="rx-o3">—</span></div>
+        <div class="stat"><span class="k">잘라 낸 가지</span><span class="v" id="rx-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 왼쪽이 뿌리, 오른쪽으로 갈수록 뒷부분이다. 마디의 너비는 토큰 수에 비례한다. 방금 온 요청의 경로는 굵게, 적중한 부분은 초록, 새로 계산한 부분은 노랑, 잘려 나간 가지는 빨강으로 잠시 남는다. ① 에이전트 세션은 턴마다 같은 가지 끝에 마디가 하나씩 붙어 적중률이 90% 가까이 오른다. ② 퓨샷은 긴 공통 예시를 모든 요청이 공유해 트리가 빗자루 모양이 된다. ③ 용량을 줄이면 오래 쉰 세션의 잎이 잘리고, 그 세션이 돌아오면 잘린 만큼 다시 계산한다. 세션이 많을수록 같은 서버로 보내는 것(캐시 인지 라우팅, 12장)이 중요해진다.</div>
+    </div>
+  </section>
+
+  <section id="provider">
+    <h2>API의 프롬프트 캐시: 가격, 최소 길이, 유지 시간</h2>
+    <p>클라우드 API도 같은 원리의 캐시를 판다. 다만 사용자에게 보이는 것은 블록이 아니라 <b>가격표</b>다. 주요 제공자의 방식은 이렇게 다르다(2026년 기준, 세부는 모델마다 다르니 문서를 확인하자).</p>
+    <div class="scroll-x"><table class="tbl">
+      <tr><th></th><th>Anthropic Messages</th><th>OpenAI</th><th>Google Gemini</th><th>자체 vLLM·SGLang</th></tr>
+      <tr><td>켜는 법</td><td><code>cache_control: {"type": "ephemeral"}</code>로 중단점 표시 (최대 4개)</td><td>자동. 1,024토큰 이상이면 적용, <code>prompt_cache_key</code>로 라우팅 힌트</td><td>2.5 이후 모델은 암묵적 캐시 자동, 명시적 캐시는 <code>cachedContents</code> 생성</td><td>기본 켜짐 (<code>--enable-prefix-caching</code>)</td></tr>
+      <tr><td>가격</td><td>쓰기 1.25× (1시간 TTL은 2×), 읽기 0.1×</td><td>캐시된 입력 할인 (모델에 따라 50~90%)</td><td>캐시 토큰 할인 + 명시적 캐시는 보관료</td><td>돈 대신 GPU 시간(TTFT)을 아낀다</td></tr>
+      <tr><td>유지 시간</td><td>기본 5분, 쓰일 때마다 갱신. 1시간 옵션</td><td>보통 5~10분 비활성 후 만료, 최대 1시간 남짓 (연장 옵션 있음)</td><td>명시적 캐시는 TTL 지정</td><td>메모리가 찰 때까지 (LRU)</td></tr>
+      <tr><td>확인</td><td><code>usage.cache_read_input_tokens</code>, <code>cache_creation_input_tokens</code></td><td><code>usage.prompt_tokens_details.cached_tokens</code></td><td><code>usageMetadata.cachedContentTokenCount</code></td><td><code>/metrics</code>의 프리픽스 캐시 적중 지표</td></tr>
+    </table></div>
+    <p>Anthropic의 캐시는 <b>도구 → 시스템 → 메시지</b> 순서로 앞부분을 잘라 본다. 도구 정의를 바꾸면 뒤의 모든 캐시가 깨지고, 메시지만 바꾸면 도구와 시스템 부분은 살아 있다. 어느 제공자든 원칙은 같다. <b>바뀌지 않는 것을 앞에, 자주 바뀌는 것을 뒤에.</b></p>
+    <div class="sim" id="sim-layout">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>프롬프트 배치 퍼즐 — 10턴 에이전트의 캐시 적중을 85% 위로</h3></div>
+      <div class="sim-body side">
+        <div>
+          <div class="layout-list" id="ly-list"></div>
+          <div class="sim-controls" style="margin-top:10px">
+            <div class="ctrl"><span>가격 방식</span><div class="seg" id="ly-p"><button data-v="anth" class="on">쓰기 1.25× · 읽기 0.1×</button><button data-v="oai">자동 · 읽기 0.5×</button></div></div>
+            <label class="ctrl"><span>턴 사이 시간 (도구 실행 포함, 분) <output id="ly-g-out"></output></span><input type="range" id="ly-g" min="0.5" max="12" step="0.5" value="1"></label>
+            <div class="ctrl"><span>캐시 유지 시간</span><div class="seg" id="ly-t"><button data-v="5" class="on">5분</button><button data-v="60">1시간 (쓰기 2×)</button></div></div>
+            <div class="btns"><button class="btn" id="ly-shuffle">처음 배치로</button></div>
+          </div>
+        </div>
+        <div class="sim-view"><canvas id="ly-cv"></canvas></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">평균 캐시 적중률</span><span class="v" id="ly-o1">—</span></div>
+        <div class="stat"><span class="k">10턴 입력 비용</span><span class="v" id="ly-o2">—</span></div>
+        <div class="stat"><span class="k">캐시 없을 때 대비</span><span class="v" id="ly-o3">—</span></div>
+        <div class="stat"><span class="k">판정</span><span class="v" id="ly-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: 왼쪽 목록이 프롬프트의 위에서 아래 순서다. 점선 테두리는 매 턴 바뀌거나 자라는 부분이다. ▲▼로 순서를 바꿔 적중률 85%를 넘겨 보자. 매 턴 새 메시지와 답은 새로 계산해야 하므로 최선이 90% 안팎이다. 입력 가격은 100만 토큰당 3달러로 두었다. ① 처음 배치는 현재 시각이 맨 위라 매 턴 전부 미스다. 캐시 쓰기 할증(1.25×) 때문에 캐시가 없을 때보다 오히려 비싸다. ② 정답의 원칙: 고정된 것(도구, 시스템, 사용자 메모리) → 자라는 것(대화 기록) → 새로 온 것(새 메시지) 순서. 현재 시각처럼 매 턴 바뀌는 정보는 맨 뒤 새 메시지 쪽으로 옮긴다. ③ 턴 사이 시간을 6분으로 늘리면 5분 TTL이 만료되어 배치가 완벽해도 적중이 0이 된다. 도구 실행이 긴 에이전트는 1시간 TTL을 고려한다. ④ ‘자동 · 읽기 0.5×’는 쓰기 할증이 없어 실패해도 손해가 없지만, 성공했을 때의 할인도 작다.</div>
+    </div>
+    <div class="callout warn"><b class="h">캐시와 보안</b>프리픽스 캐시는 “누군가 같은 앞부분을 최근에 보냈는가”를 응답 속도로 드러낼 수 있다(타이밍 부채널). 여러 고객이 같은 엔진을 쓰는 경우 테넌트별로 캐시를 나눈다. vLLM의 <code>cache_salt</code>는 요청마다 소금 값을 해시에 섞어 다른 테넌트와 블록을 공유하지 않게 한다. 클라우드 API의 캐시는 보통 조직 단위로 격리된다.</div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>프리픽스 캐시는 앞에서부터 완전히 같은 부분만 재사용한다. 블록 해시가 체인이라 앞의 작은 변화가 뒤 전체를 무효로 만든다.</li>
+      <li>래딕스 트리는 여러 요청의 공통 앞부분을 한 가지로 공유하고, 메모리가 차면 오래 안 쓴 잎부터 자른다.</li>
+      <li>API 캐시는 쓰기 할증·읽기 할인·최소 길이·TTL로 팔린다. 적중이 없으면 쓰기 할증만큼 손해다.</li>
+      <li>고정된 것 → 자라는 것 → 새로운 것 순서로 배치하고, 시각·ID·무작위 순서를 앞에 두지 않는다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 시스템 프롬프트 첫 줄에 “현재 시각: 09:14:03”을 매 요청 넣는 에이전트의 프리픽스 캐시 적중률은?</p><div class="opts">
+        <button class="opt">시각 줄만 빼고 거의 다 적중</button>
+        <button class="opt" data-correct>첫 블록부터 해시가 달라져 사실상 0</button>
+        <button class="opt">절반 정도</button>
+      </div><div class="quiz-exp">해시가 체인이라 첫 블록이 다르면 이후 모든 블록이 다르다.</div></div>
+      <div class="quiz-q"><p>2. 래딕스 트리에서 메모리가 찼을 때 먼저 잘리는 것은?</p><div class="opts">
+        <button class="opt">뿌리에 가까운 공통 앞부분</button>
+        <button class="opt" data-correct>지금 아무도 쓰지 않는 오래된 잎</button>
+        <button class="opt">가장 최근에 붙은 가지</button>
+      </div><div class="quiz-exp">LRU로 잎부터 자른다. 뿌리 쪽은 많은 요청이 공유하므로 남긴다.</div></div>
+      <div class="quiz-q"><p>3. Anthropic 프롬프트 캐시에서 매 턴 캐시를 쓰기만 하고 한 번도 읽지 못하면?</p><div class="opts">
+        <button class="opt">캐시가 없을 때와 비용이 같다</button>
+        <button class="opt" data-correct>쓰기 할증(1.25×)만큼 더 비싸다</button>
+        <button class="opt">10%만 낸다</button>
+      </div><div class="quiz-exp">읽기 할인은 적중했을 때만 받는다. 적중이 없으면 쓰기 할증만 남는다.</div></div>
+      <div class="quiz-q"><p>4. 도구 실행에 매번 8분이 걸리는 에이전트가 5분 TTL 캐시를 쓰면?</p><div class="opts">
+        <button class="opt" data-correct>다음 요청 때 캐시가 만료되어 적중하지 못한다</button>
+        <button class="opt">TTL은 대화가 끝날 때까지 유지된다</button>
+        <button class="opt">더 싸진다</button>
+      </div><div class="quiz-exp">TTL은 마지막 사용 이후 시간이다. 긴 공백이 있으면 더 긴 TTL 옵션을 쓰거나 중간에 캐시를 데운다.</div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 해시 체인 탐지기 ---------------- */
+(function () {
+  const SYS = "[2026-11-27] 너는 코딩 에이전트다. 저장소를 읽고 테스트를 고친다.";
+  const T1 = "도구: read_file(path) · run_tests() · apply_patch(diff)";
+  const T2 = "도구: run_tests() · read_file(path) · apply_patch(diff)";
+  const H = "사용자: 로그인 테스트가 깨졌어 고쳐 줘\n도우미: read_file(\"auth.py\")\n결과: def login(user): return check(user)";
+  const A = SYS + "\n" + T1 + "\n" + H;
+  const NEXT = "\n도우미: run_tests()\n결과: 3 failed, 12 passed";
+  const SC = {
+    append: A + NEXT,
+    date: SYS.replace("27", "28") + "\n" + T1 + "\n" + H + NEXT,
+    tools: SYS + "\n" + T2 + "\n" + H + NEXT,
+    space: A.replace("사용자: 로그인", "사용자:  로그인") + NEXT,
+  };
+  const ta = SV.el("hs-a"), tc = SV.el("hs-c");
+  ta.value = A;
+  const sc = SV.seg("hs-sc", (v) => { if (v !== "edit") tc.value = SC[v]; tc.readOnly = v !== "edit"; cv.redraw(); });
+  tc.value = SC.append; tc.readOnly = true;
+  tc.addEventListener("input", () => cv.redraw());
+  const fnv = (s, h0) => { let h = h0 >>> 0 || 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
+  function chain(text, bs) {
+    const toks = SV.toyTok(text), blocks = [];
+    let parent = 0;
+    for (let i = 0; i < toks.length; i += bs) { const t = toks.slice(i, i + bs), full = t.length === bs; const h = fnv(t.join("\u0001"), parent ^ 0x9e3779b9); blocks.push({ t, h, full }); parent = h; }
+    return { toks, blocks };
+  }
+  const cv = SV.canvas("hs-cv", { height: (w) => (w < 560 ? 300 : 220), draw });
+  function draw(c, w, h) {
+    const bs = SV.val("hs-b"), a = chain(ta.value, bs), b = chain(tc.value, bs);
+    const have = new Set(a.blocks.filter((x) => x.full).map((x) => x.h));
+    let firstMiss = -1, hitTok = 0;
+    b.blocks.forEach((x, i) => { x.hit = x.full && have.has(x.h) && firstMiss < 0; if (!x.hit && firstMiss < 0 && x.full) firstMiss = i; if (x.hit) hitTok += x.t.length; });
+    const n = b.blocks.length, cols = Math.max(4, Math.floor((w - 16) / 64)), bw = (w - 16) / cols, bh = 44;
+    b.blocks.forEach((x, i) => {
+      const cx = 8 + (i % cols) * bw, cy = 6 + Math.floor(i / cols) * (bh + 22);
+      const col = !x.full ? "text-faint" : x.hit ? "env" : "guard";
+      c.fillStyle = SV.alpha(SV.col(col), 0.18); SV.rrect(c, cx + 2, cy + 14, bw - 4, bh, 6); c.fill();
+      c.strokeStyle = SV.col(col); c.lineWidth = 1.4; c.stroke(); c.lineWidth = 1;
+      SV.text(c, x.h.toString(16).padStart(8, "0").slice(0, 4), cx + bw / 2, cy + 6, { size: 10, mono: true, align: "center", color: SV.col(col) });
+      c.save(); c.beginPath(); c.rect(cx + 5, cy + 14, bw - 10, bh); c.clip(); SV.text(c, x.t.join("").replace(/\n/g, "↵"), cx + 6, cy + 14 + bh / 2, { size: 10.5, mono: true, color: SV.col("text-dim") }); c.restore();
+      if (i < n - 1 && (i + 1) % cols) SV.arrow(c, cx + bw - 3, cy + 14 + bh / 2, cx + bw + 3, cy + 14 + bh / 2, SV.col("text-faint"), { hs: 4 });
+    });
+    const total = b.toks.length, fullBlocks = b.blocks.filter((x) => x.full).length, hitB = b.blocks.filter((x) => x.hit).length;
+    SV.set("hs-o1", `${hitB} / ${fullBlocks}`, hitB === fullBlocks ? "good" : hitB === 0 ? "bad" : "warn");
+    SV.set("hs-o2", `${hitTok} / ${total}`);
+    SV.set("hs-o3", firstMiss < 0 ? "없음" : `#${firstMiss}`);
+    SV.set("hs-o4", SV.pct(hitTok / Math.max(1, total)), hitTok / total > 0.6 ? "good" : "bad");
+  }
+  SV.hashRun = (k) => { SV.$$("#hs-sc button").find((b) => b.dataset.v === k).click(); return [...SV.$$("#sim-hash .stat .v")].map((e) => e.textContent).join(" | "); };
+  SV.wire(["hs-b"], () => cv.redraw());
+})();
+
+/* ---------------- 2. 래딕스 트리 ---------------- */
+(function () {
+  const SEG = {};
+  const seg = (id, size, label) => (SEG[id] = { id, size, label }, id);
+  seg("SYS", 1800, "시스템"); seg("TOOLS", 3200, "도구 정의"); seg("SHOTS", 6000, "퓨샷 예시 8개");
+  function gen(kind) {
+    const r = SV.rng(17), out = [];
+    if (kind === "agent") {
+      const S = 4, turns = new Array(S).fill(0);
+      for (let k = 0; k < 44; k++) {
+        const s = k < 8 ? k % S : (r() < 0.7 ? k % S : Math.floor(r() * S));
+        turns[s]++;
+        const req = ["SYS", "TOOLS", seg(`U${s}`, 300, `세션${s + 1} 질문`)];
+        for (let t = 1; t < turns[s]; t++) req.push(seg(`A${s}_${t}`, 900 + Math.floor(SV.rng(s * 100 + t)() * 1400), `턴${t}`));
+        out.push({ req, who: `세션 ${s + 1}, 턴 ${turns[s]}` });
+      }
+    } else if (kind === "shots") {
+      for (let k = 0; k < 40; k++) out.push({ req: ["SYS", "SHOTS", seg(`Q${k}`, 200 + Math.floor(r() * 500), `질문${k + 1}`)], who: `질문 ${k + 1}` });
+    } else {
+      const U = 10, turns = new Array(U).fill(0);
+      for (let k = 0; k < 44; k++) {
+        const u = Math.floor(r() * U); turns[u]++;
+        const req = ["SYS"];
+        for (let t = 1; t <= turns[u]; t++) req.push(seg(`C${u}_${t}`, 400 + Math.floor(SV.rng(u * 50 + t)() * 900), `사용자${u + 1}-${t}`));
+        out.push({ req, who: `사용자 ${u + 1}, 턴 ${turns[u]}` });
+      }
+    }
+    return out;
+  }
+  let T, reqs, k, stats, clock, flash, last;
+  const sc = SV.seg("rx-sc", () => reset());
+  function reset() { T = { kids: new Map(), size: 0, id: "root", last: 0 }; reqs = gen(sc()); k = 0; clock = 0; stats = { hit: 0, all: 0, evict: 0 }; flash = []; last = null; cv && cv.redraw(); }
+  const treeSize = (n) => { let s = n.size; n.kids.forEach((c) => (s += treeSize(c))); return s; };
+  function evict(cap, keep) {
+    let guard = 0;
+    while (treeSize(T) > cap && guard++ < 500) {
+      const leaves = []; const walk = (n) => { if (!n.kids.size && n !== T && !keep.has(n)) leaves.push(n); n.kids.forEach(walk); }; walk(T);
+      if (!leaves.length) break;
+      leaves.sort((a, b) => a.last - b.last);
+      const v = leaves[0]; v.parent.kids.delete(v.id); stats.evict++; flash.push({ label: SEG[v.id].label, t: 1.2 });
+    }
+  }
+  function insert() {
+    if (k >= reqs.length) return false;
+    const { req, who } = reqs[k++]; clock++;
+    let node = T, hit = 0, all = 0, path = new Set(), newSegs = [], created = new Set();
+    req.forEach((sid) => {
+      all += SEG[sid].size;
+      let ch = node.kids.get(sid);
+      if (ch && !newSegs.length) hit += SEG[sid].size;
+      else if (!ch) { ch = { id: sid, size: SEG[sid].size, kids: new Map(), parent: node, last: 0 }; node.kids.set(sid, ch); newSegs.push(sid); created.add(ch); }
+      ch.last = clock; path.add(ch); node = ch;
+    });
+    stats.hit += hit; stats.all += all;
+    evict(SV.val("rx-c") * 1000, path);
+    last = { path, who, hit, all, created };
+    SV.el("rx-last").textContent = `${who}: ${all.toLocaleString()} 토큰 중 ${hit.toLocaleString()} 토큰 적중 (${SV.pct(hit / all)}), 새로 계산 ${(all - hit).toLocaleString()} 토큰`;
+    return true;
+  }
+  const cv = SV.canvas("rx-cv", { height: (w) => (w < 560 ? 360 : 330), draw });
+  function draw(c, w, h) {
+    if (!T) return;
+    /* 배치: 깊이별 누적 폭, 잎 순서로 y */
+    let leafY = 0; const pos = new Map();
+    const maxDepthW = (n, d) => { let m = d; n.kids.forEach((ch) => (m = Math.max(m, maxDepthW(ch, d + Math.log(1 + ch.size))))); return m; };
+    const total = Math.max(8, maxDepthW(T, 0)), sx = (w - 40) / total;
+    const place = (n, x) => { const ws = n === T ? 0 : Math.log(1 + n.size) * sx; const kids = [...n.kids.values()]; let ys = []; kids.forEach((ch) => ys.push(place(ch, x + ws))); const y = kids.length ? (Math.min(...ys) + Math.max(...ys)) / 2 : leafY++; pos.set(n, { x, w: ws, y }); return y; };
+    place(T, 10);
+    const rows = Math.max(1, leafY), rh = Math.min(24, (h - 30) / rows), Y = (y) => 14 + y * rh + rh / 2;
+    pos.forEach((p, n) => {
+      if (n === T) return;
+      const pp = pos.get(n.parent), on = last && last.path.has(n);
+      c.strokeStyle = SV.alpha(SV.col("text-faint"), 0.6); c.beginPath(); c.moveTo(pp.x + pp.w, Y(pp.y)); c.bezierCurveTo(pp.x + pp.w + 8, Y(pp.y), p.x - 8, Y(p.y), p.x, Y(p.y)); c.stroke();
+      const isNew = on && last.created.has(n);
+      const col = SEG[n.id].id === "SYS" || SEG[n.id].id === "TOOLS" || SEG[n.id].id === "SHOTS" ? "ctx" : "state";
+      c.fillStyle = on ? SV.alpha(SV.col(isNew ? "tool" : "env"), 0.8) : SV.alpha(SV.col(col), 0.35);
+      SV.rrect(c, p.x, Y(p.y) - Math.min(8, rh * 0.4), Math.max(4, p.w - 2), Math.min(16, rh * 0.8), 4); c.fill();
+      if (on) { c.strokeStyle = SV.col(isNew ? "tool" : "env"); c.lineWidth = 2; c.stroke(); c.lineWidth = 1; }
+      if (p.w > 46) SV.text(c, SEG[n.id].label, p.x + 4, Y(p.y), { size: 9.5, color: SV.col("text") });
+    });
+    flash.forEach((f, i) => SV.text(c, `✂ ${f.label}`, w - 10, 14 + i * 14, { size: 10.5, align: "right", color: SV.alpha(SV.col("guard"), Math.min(1, f.t)), weight: 700 }));
+    SV.set("rx-o1", `${k} / ${reqs.length}`);
+    SV.set("rx-o2", stats.all ? SV.pct(stats.hit / stats.all) : "—", stats.hit / stats.all > 0.8 ? "good" : "");
+    SV.set("rx-o3", `${(treeSize(T) / 1000).toFixed(1)}K / ${SV.val("rx-c")}K`);
+    SV.set("rx-o4", String(stats.evict), stats.evict ? "warn" : "");
+  }
+  SV.radixRun = (kind, cap) => { SV.$$("#rx-sc button").find((b) => b.dataset.v === kind).click(); SV.el("rx-c").value = cap; SV.el("rx-c").dispatchEvent(new Event("input")); reset(); while (insert()); cv.redraw(); return { hit: stats.hit / stats.all, evict: stats.evict }; };
+  reset();
+  SV.wire(["rx-c"], () => cv.redraw());
+  SV.el("rx-reset").addEventListener("click", reset);
+  SV.el("rx-step").addEventListener("click", () => { if (!insert()) reset(); cv.redraw(); });
+  let acc = 0;
+  SV.player("rx-play", SV.el("sim-radix"), (dt) => { acc += dt; flash.forEach((f) => (f.t -= dt)); flash = flash.filter((f) => f.t > 0); if (acc > 0.55) { acc = 0; if (!insert()) { cv.redraw(); return false; } } cv.redraw(); });
+  for (let i = 0; i < 6; i++) insert();
+  cv.redraw();
+})();
+
+/* ---------------- 3. 프롬프트 배치 퍼즐 ---------------- */
+(function () {
+  const COMP = {
+    time: { n: "현재 시각", sz: 20, dyn: "매 턴 바뀜", k: "guard" },
+    tools: { n: "도구 정의 (12개)", sz: 3500, dyn: "", k: "ctx" },
+    sys: { n: "시스템 프롬프트", sz: 1500, dyn: "", k: "ctx" },
+    mem: { n: "사용자 메모리", sz: 400, dyn: "", k: "state" },
+    hist: { n: "대화 기록", sz: 0, dyn: "턴마다 자람", k: "accent" },
+    msg: { n: "새 메시지 · 도구 결과", sz: 0, dyn: "매 턴 새것", k: "accent-2" },
+  };
+  const START = ["time", "tools", "sys", "msg", "mem", "hist"];
+  let order = START.slice();
+  const TURNS = 10, PRICE = 3;
+  const turnSize = (t) => 600 + ((t * 37) % 5) * 150;
+  function chunks(comp, t) {
+    if (comp === "time") return [["time" + t, 20]];
+    if (comp === "hist") { const out = []; for (let i = 1; i < t; i++) out.push(["u" + i, turnSize(i)], ["a" + i, 350]); return out; }
+    if (comp === "msg") return [["u" + t, turnSize(t)]];
+    return [[comp, COMP[comp].sz]];
+  }
+  function model() {
+    const prov = pv(), gap = SV.val("ly-g"), ttl = +tl();
+    const wMul = prov === "anth" ? (ttl === 60 ? 2 : 1.25) : 1, rMul = prov === "anth" ? 0.1 : 0.5;
+    let prev = null, rows = [], cost = 0, base = 0;
+    for (let t = 1; t <= TURNS; t++) {
+      const seq = order.flatMap((c) => chunks(c, t)), all = seq.reduce((s, x) => s + x[1], 0);
+      let hit = 0;
+      if (prev && gap <= ttl) { for (let i = 0; i < Math.min(seq.length, prev.length); i++) { if (seq[i][0] !== prev[i][0]) break; hit += seq[i][1]; } }
+      if (hit < 1024) hit = 0;
+      const miss = all - hit;
+      const c = (hit * rMul + miss * wMul) * PRICE / 1e6;
+      cost += c; base += all * PRICE / 1e6;
+      rows.push({ t, all, hit, miss, c });
+      prev = seq;
+    }
+    const hr = rows.slice(1).reduce((s, r) => s + r.hit, 0) / rows.slice(1).reduce((s, r) => s + r.all, 0);
+    return { rows, cost, base, hr };
+  }
+  const pv = SV.seg("ly-p", () => cv.redraw()), tl = SV.seg("ly-t", () => cv.redraw());
+  function list() {
+    SV.el("ly-list").innerHTML = order.map((k, i) => `<div class="it${COMP[k].dyn ? " dyn" : ""}" style="--k:var(--${COMP[k].k})"><span class="tx">${COMP[k].n}<br><small>${COMP[k].dyn || "고정 · " + COMP[k].sz.toLocaleString() + " 토큰"}</small></span><button data-i="${i}" data-d="-1" aria-label="위로">▲</button><button data-i="${i}" data-d="1" aria-label="아래로">▼</button></div>`).join("");
+    SV.$$("#ly-list button").forEach((b) => b.addEventListener("click", () => { const i = +b.dataset.i, j = i + +b.dataset.d; if (j < 0 || j >= order.length) return; [order[i], order[j]] = [order[j], order[i]]; list(); cv.redraw(); }));
+  }
+  const cv = SV.canvas("ly-cv", { aspect: 0.95, draw });
+  function draw(c, w, h) {
+    const M = model(), mx = Math.max(...M.rows.map((r) => r.all));
+    const box = { l: 50, t: 14, r: w - 10, b: h - 40 };
+    const A = SV.axes(c, { box, x: [0.5, TURNS + 0.5], y: [0, mx * 1.05], xt: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], yt: [0, Math.round(mx / 2), Math.round(mx)], yf: (v) => SV.si(v), xl: "턴", yl: "입력 토큰" });
+    const bw = ((box.r - box.l) / TURNS) * 0.66;
+    M.rows.forEach((r) => {
+      const x = A.X(r.t) - bw / 2;
+      c.fillStyle = SV.alpha(SV.col("env"), 0.85); c.fillRect(x, A.Y(r.hit), bw, box.b - A.Y(r.hit));
+      c.fillStyle = SV.alpha(SV.col("tool"), 0.85); c.fillRect(x, A.Y(r.all), bw, A.Y(r.hit) - A.Y(r.all));
+    });
+    SV.text(c, "초록 = 캐시 읽기 · 노랑 = 새로 계산(캐시 쓰기)", box.l + 4, box.t + 4, { size: 10.5, color: SV.col("text-dim") });
+    SV.set("ly-o1", SV.pct(M.hr), M.hr >= 0.85 ? "good" : M.hr < 0.3 ? "bad" : "warn");
+    SV.set("ly-o2", "$" + M.cost.toFixed(3));
+    SV.set("ly-o3", SV.pct(M.cost / M.base), M.cost < M.base ? "good" : "bad");
+    SV.set("ly-o4", M.hr >= 0.85 ? "통과 · 캐시 친화적" : M.cost > M.base ? "캐시가 오히려 손해" : "더 옮겨 보세요", M.hr >= 0.85 ? "good" : "bad");
+  }
+  SV.layout = (o) => { if (o) { order = o.slice(); list(); } cv.redraw(); const M = model(); return { hr: M.hr, cost: M.cost, base: M.base }; };
+  SV.el("ly-shuffle").addEventListener("click", () => { order = START.slice(); list(); cv.redraw(); });
+  SV.wire(["ly-g"], () => cv.redraw(), { "ly-g": (v) => v.toFixed(1) });
+  list();
+})();
+</script>
+</body>
+</html>

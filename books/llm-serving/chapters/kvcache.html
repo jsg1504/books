@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KV 캐시와 PagedAttention · ServeBook</title>
+<meta name="description" content="KV 캐시의 크기를 모델 구조(MHA, GQA, MLA)와 정밀도로 계산하고, 연속 예약과 페이지 단위 할당의 메모리 낭비를 비교하고, 블록 테이블과 쓰기 시 복사로 병렬 샘플링이 메모리를 나눠 쓰는 모습을 본다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="kvcache">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 05</div>
+    <h1>KV 캐시와 PagedAttention</h1>
+    <p class="lead">3장에서 새 토큰은 앞선 토큰들의 키와 값만 있으면 된다는 것을 봤다. 그것을 층마다 저장해 두는 메모리가 <span class="term">KV 캐시</span><span class="en">KV cache</span>다. 디코드가 빠른 것은 KV 캐시 덕분이지만, 서빙 엔진이 한 번에 몇 명을 태울 수 있는지를 정하는 것도 KV 캐시다. 가중치는 모든 요청이 나눠 쓰지만 KV 캐시는 요청마다 따로 필요하고, 대화가 길어질수록 계속 자란다. vLLM은 이 메모리를 운영체제의 가상 메모리처럼 <b>고정 크기 블록</b>으로 나눠 관리하자는 아이디어, PagedAttention에서 출발했다.</p>
+    <ul class="objectives">
+      <li>모델 구조와 정밀도로 토큰당·요청당 KV 캐시 크기를 계산하고, MHA·GQA·MLA의 차이를 설명할 수 있다.</li>
+      <li>요청마다 최대 길이를 연속으로 예약하는 방식이 메모리를 낭비하는 세 가지 이유를 말할 수 있다.</li>
+      <li>블록 테이블, 참조 횟수, 쓰기 시 복사로 여러 시퀀스가 같은 프롬프트 블록을 공유하는 원리를 설명할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="size">
+    <h2>KV 캐시는 얼마나 큰가</h2>
+    <p>토큰 하나가 남기는 KV는 층마다 키 벡터와 값 벡터 하나씩, 각각 KV 헤드 수 × 헤드 차원 크기다. 쿼리 헤드마다 따로 K·V를 두는 원래의 <b>MHA</b>는 이 값이 크다. <span class="term">GQA</span><span class="en">grouped-query attention</span>는 쿼리 헤드 여러 개가 K·V 헤드 하나를 나눠 써서 KV를 그 비율만큼 줄인다. Llama 3 8B는 쿼리 헤드 32개에 KV 헤드 8개라 MHA의 1/4이다. DeepSeek의 <span class="term">MLA</span><span class="en">multi-head latent attention</span>는 K·V를 작은 잠재 벡터 하나로 압축해 저장한다.</p>
+    <div class="formula"><div class="eq">KV/토큰 = 2 × <var>L</var> × <var>h</var><sub>kv</sub> × <var>d</var><sub>head</sub> × 바이트 &nbsp;·&nbsp; Llama 3.1 8B: 2 × 32 × 8 × 128 × 2 B = 128 KiB &nbsp;·&nbsp; KV/요청 = KV/토큰 × 컨텍스트</div>
+      <div class="where">앞의 2는 키와 값. MLA는 <var>L</var> × (잠재 차원 512 + RoPE 차원 64) × 바이트로, DeepSeek-V3는 61층 × 576 × 2 B ≈ 69 KiB다. 8B 모델이 32K 토큰 대화 하나에 4 GiB, 70B 모델은 128K 토큰 대화 하나에 40 GiB를 쓴다.</div></div>
+    <div class="sim" id="sim-kvsize">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>KV 캐시 계산기 — GPU 메모리를 누가 먹는가</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="ks-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>모델</span><select id="ks-m"><option value="l8" selected>Llama 3.1 8B (GQA 8)</option><option value="q7">Qwen2.5 7B (GQA 4)</option><option value="l2">Llama 2 7B (MHA 32)</option><option value="l70">Llama 3.1 70B (GQA 8)</option><option value="ds3">DeepSeek-V3 (MLA, FP8 가중치)</option></select></label>
+          <label class="ctrl"><span>GPU</span><select id="ks-g"><option value="h100" selected>H100 80GB</option><option value="h200">H200 141GB</option><option value="l40s">L40S 48GB</option><option value="r4090">RTX 4090 24GB</option></select></label>
+          <label class="ctrl"><span>GPU 수 (텐서 병렬) <output id="ks-n-out"></output></span><input type="range" id="ks-n" min="1" max="8" step="1" value="1"></label>
+          <div class="ctrl"><span>KV 정밀도</span><div class="seg" id="ks-d"><button data-v="2" class="on">BF16</button><button data-v="1">FP8</button></div></div>
+          <label class="ctrl"><span>요청당 컨텍스트 <output id="ks-t-out"></output></span><input type="range" id="ks-t" min="1024" max="131072" step="1024" value="16384"></label>
+          <label class="ctrl"><span>동시 요청 <output id="ks-c-out"></output></span><input type="range" id="ks-c" min="1" max="256" step="1" value="32"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">토큰당 KV</span><span class="v" id="ks-o1">—</span></div>
+        <div class="stat"><span class="k">요청당 KV</span><span class="v" id="ks-o2">—</span></div>
+        <div class="stat"><span class="k">전체 KV · 들어가는가</span><span class="v" id="ks-o3">—</span></div>
+        <div class="stat"><span class="k">이 컨텍스트로 최대 동시 요청</span><span class="v" id="ks-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 기본값(8B, H100, 16K × 32명)은 KV가 64 GiB로 가중치의 네 배가 넘어 GPU 한 장에 들어가지 않는다. 동시 요청을 줄이거나 GPU를 늘려야 한다. ② 모델을 Llama 2 7B(MHA)로 바꾸면 토큰당 KV가 512 KiB로 네 배가 된다. GQA가 없던 시절 긴 컨텍스트 서빙이 비쌌던 이유다. ③ KV 정밀도를 FP8로 바꾸면 KV가 절반이 되어 동시 요청이 거의 두 배가 된다(11장). ④ DeepSeek-V3는 가중치가 671 GB(FP8)라 H200 8장이 필요하지만, MLA 덕분에 토큰당 KV는 8B 모델의 절반 남짓이다. ⑤ 그래프 아래쪽 막대는 모델별 토큰당 KV 비교다. 이 계산은 활성값과 CUDA 그래프용 여유를 무시한 근사다.</div>
+    </div>
+  </section>
+
+  <section id="paged">
+    <h2>연속 예약의 낭비와 PagedAttention</h2>
+    <p>초기 서빙 시스템은 요청이 들어오면 <b>최대 길이만큼의 연속된 메모리</b>를 미리 잡았다. 출력이 몇 토큰이 될지 모르기 때문이다. 이 방식은 세 가지로 메모리를 버린다. ① <b>예약 낭비</b>: 아직 쓰지 않은(어쩌면 끝까지 쓰지 않을) 자리. ② <b>내부 단편화</b>: 실제로 생성한 길이가 최대 길이보다 짧아 남는 자리. ③ <b>외부 단편화</b>: 요청들이 끝나며 생긴 구멍이 새 요청의 연속 공간으로 쓰기엔 작은 경우. vLLM 논문(Kwon 외, SOSP 2023)은 기존 시스템이 KV 메모리의 60~80%만 실제로 쓴다고 보고했다.</p>
+    <p><span class="term">PagedAttention</span><span class="en">PagedAttention</span>은 KV 캐시를 16토큰 같은 고정 크기 블록으로 나누고, 요청이 자랄 때마다 빈 블록을 <b>아무 곳에서나</b> 하나씩 가져온다. 요청의 논리적 순서는 <span class="term">블록 테이블</span><span class="en">block table</span>이 기억한다. 어텐션 커널은 블록 테이블을 따라 흩어진 블록에서 K·V를 읽는다. 낭비는 요청마다 마지막 블록의 빈자리뿐이라 4% 미만으로 줄었고, 같은 메모리에 훨씬 많은 요청을 태워 처리량이 2~4배 올랐다.</p>
+    <div class="sim" id="sim-paged">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>같은 요청, 두 가지 할당 — 연속 예약 vs 페이지 블록</h3></div>
+      <div class="sim-body">
+        <div class="sim-view"><canvas id="pg-cv"></canvas></div>
+        <div class="sim-controls row">
+          <label class="ctrl" style="flex:1;min-width:160px"><span>연속 예약 최대 길이 <output id="pg-max-out"></output></span><input type="range" id="pg-max" min="64" max="256" step="16" value="160"></label>
+          <label class="ctrl" style="flex:1;min-width:160px"><span>블록 크기 (토큰) <output id="pg-bs-out"></output></span><input type="range" id="pg-bs" min="4" max="32" step="4" value="8"></label>
+          <label class="ctrl" style="flex:1;min-width:160px"><span>요청 도착 간격 (단계) <output id="pg-ar-out"></output></span><input type="range" id="pg-ar" min="1" max="12" step="1" value="4"></label>
+          <div class="btns"><button class="btn primary" id="pg-play">▶ 재생</button><button class="btn" id="pg-fast">200단계 빨리</button><button class="btn" id="pg-reset">초기화</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">실행 중 요청 (연속 / 페이지)</span><span class="v" id="pg-o1">—</span></div>
+        <div class="stat"><span class="k">실제 KV가 든 칸 비율</span><span class="v" id="pg-o2">—</span></div>
+        <div class="stat"><span class="k">대기 중 요청 (연속 / 페이지)</span><span class="v" id="pg-o3">—</span></div>
+        <div class="stat"><span class="k">완료한 요청 (연속 / 페이지)</span><span class="v" id="pg-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 두 메모리 지도는 같은 512칸(칸 하나 = 토큰 하나)이고, 같은 순서로 같은 요청이 도착한다. 색칠된 칸은 실제 KV가 든 칸, 같은 색의 옅은 빗금은 예약만 되고 빈 칸이다. ① 연속 예약 쪽은 요청마다 최대 길이만큼 빗금이 깔려 동시 요청이 3~4개에서 막히고 대기열이 길어진다. ② 페이지 쪽은 블록 단위로 필요할 때만 늘어나 같은 메모리에 두세 배의 요청이 들어간다. 빗금은 각 요청의 마지막 블록에만 있다. 그래도 메모리가 꽉 차면 가장 늦게 들어온 요청을 내려 블록을 회수한다(선점, 6장). ③ ‘200단계 빨리’를 두 번 누르면 완료한 요청 수가 두 배 넘게 벌어진다. 같은 GPU에서 처리량이 그만큼 차이 난다. ④ 블록 크기를 32로 키우면 마지막 블록의 빈자리가 늘고, 4로 줄이면 낭비는 줄지만 블록 테이블과 커널 오버헤드가 커진다. vLLM의 기본값은 16이다.</div>
+    </div>
+  </section>
+
+  <section id="table">
+    <h2>블록 테이블과 공유: 쓰기 시 복사</h2>
+    <p>블록 단위 관리의 또 다른 선물은 <b>공유</b>다. <code>n=3</code>으로 같은 프롬프트에서 답 세 개를 뽑는 병렬 샘플링을 생각해 보자. 프롬프트의 KV는 세 시퀀스가 똑같으니 물리 블록 하나를 세 블록 테이블이 함께 가리키면 된다. 블록마다 <b>참조 횟수</b>를 두고, 누군가 공유 블록에 새 토큰을 써야 할 때만 복사본을 만든다. 운영체제의 <span class="term">쓰기 시 복사</span><span class="en">copy-on-write</span>와 같다. 이 원리가 그대로 확장된 것이 7장의 프리픽스 캐싱이다. 서로 다른 요청이라도 앞부분이 같으면 블록을 공유한다.</p>
+    <div class="sim" id="sim-blocks">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>블록 테이블 탐험 — 병렬 샘플링 n개가 프롬프트를 나눠 쓰기</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row">
+          <div class="ctrl"><span>시퀀스 수 n</span><div class="seg" id="bk-n"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3" class="on">3</button><button data-v="4">4</button></div></div>
+          <label class="check"><input type="checkbox" id="bk-share" checked> 프롬프트 블록 공유</label>
+          <div class="btns"><button class="btn primary" id="bk-step">토큰 4개 생성 ▶</button><button class="btn" id="bk-reset">초기화</button></div>
+        </div>
+        <div class="sim-view"><canvas id="bk-cv"></canvas></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">생성한 토큰 (시퀀스당)</span><span class="v" id="bk-o1">—</span></div>
+        <div class="stat"><span class="k">쓰인 물리 블록</span><span class="v" id="bk-o2">—</span></div>
+        <div class="stat"><span class="k">공유 없을 때 필요한 블록</span><span class="v" id="bk-o3">—</span></div>
+        <div class="stat"><span class="k">쓰기 시 복사 횟수</span><span class="v" id="bk-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 왼쪽은 시퀀스마다의 블록 테이블(논리 블록 번호 → 물리 블록 번호), 오른쪽은 GPU의 물리 블록이다. 블록 크기는 16토큰, 프롬프트는 40토큰이라 세 번째 블록이 반쯤 차 있다. 블록 위 숫자는 참조 횟수다. ① 처음에는 세 시퀀스가 물리 블록 세 개를 함께 가리킨다(참조 3). ② 첫 생성에서 각 시퀀스가 반쯤 찬 공유 블록에 서로 다른 토큰을 써야 하므로 쓰기 시 복사가 일어난다. 한 시퀀스는 원본을 쓰고 나머지는 복사본을 받는다. ③ 그 뒤로는 각자 새 블록을 받는다. 꽉 찬 프롬프트 블록 두 개는 끝까지 공유된다. ④ 공유를 끄면 처음부터 시퀀스마다 프롬프트를 통째로 복사한다. 프롬프트가 길고 n이 클수록 절약이 커진다.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>KV/토큰 = 2 × 층 × KV 헤드 × 헤드 차원 × 바이트. GQA·MLA·FP8 KV는 이 값을 줄여 동시 요청 수를 늘린다.</li>
+      <li>가중치는 모두가 나눠 쓰지만 KV는 요청마다 따로 자란다. 동시 요청 수의 상한은 대개 KV 메모리가 정한다.</li>
+      <li>최대 길이 연속 예약은 예약·내부·외부 단편화로 메모리를 버린다. PagedAttention은 블록 단위 할당으로 낭비를 4% 미만으로 줄였다.</li>
+      <li>블록 테이블과 참조 횟수 덕분에 같은 KV를 여러 시퀀스가 공유하고, 바꿀 때만 복사한다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 층 40개, KV 헤드 8개, 헤드 차원 128, BF16인 모델의 토큰당 KV는?</p><div class="opts">
+        <button class="opt">80 KiB</button>
+        <button class="opt" data-correct>160 KiB</button>
+        <button class="opt">1.25 MiB</button>
+      </div><div class="quiz-exp">2 × 40 × 8 × 128 × 2 B = 163,840 B = 160 KiB.</div></div>
+      <div class="quiz-q"><p>2. GQA가 KV 캐시를 줄이는 방법은?</p><div class="opts">
+        <button class="opt">층 수를 줄인다</button>
+        <button class="opt" data-correct>여러 쿼리 헤드가 하나의 K·V 헤드를 나눠 쓴다</button>
+        <button class="opt">오래된 토큰을 지운다</button>
+      </div><div class="quiz-exp">KV 헤드 수가 쿼리 헤드 수보다 적어 저장할 K·V가 그 비율만큼 준다.</div></div>
+      <div class="quiz-q"><p>3. 최대 길이 연속 예약에서 생기지 않는 낭비는?</p><div class="opts">
+        <button class="opt">아직 생성하지 않은 토큰 자리의 예약</button>
+        <button class="opt">요청들 사이의 쓸 수 없는 작은 구멍</button>
+        <button class="opt" data-correct>같은 프롬프트를 공유해서 생기는 손실</button>
+      </div><div class="quiz-exp">공유는 낭비가 아니라 절약이다. 연속 예약은 오히려 공유가 어렵다.</div></div>
+      <div class="quiz-q"><p>4. n=4 병렬 샘플링에서 쓰기 시 복사가 일어나는 시점은?</p><div class="opts">
+        <button class="opt">프롬프트를 처리할 때마다</button>
+        <button class="opt" data-correct>공유 중인, 덜 찬 블록에 시퀀스가 서로 다른 토큰을 쓰려 할 때</button>
+        <button class="opt">요청이 끝날 때</button>
+      </div><div class="quiz-exp">공유 블록을 바꾸려는 순간에만 복사한다. 꽉 찬 블록은 계속 공유한다.</div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. KV 캐시 계산기 ---------------- */
+(function () {
+  const dt = SV.seg("ks-d", () => cv.redraw());
+  function model() {
+    const mk = SV.el("ks-m").value, m = SV.MODELS[mk], g = SV.GPUS[SV.el("ks-g").value], n = SV.val("ks-n"), b = +dt(), T = SV.val("ks-t"), C = SV.val("ks-c");
+    const wB = m.P * 1e9 * (mk === "ds3" ? 1 : 2), mem = g.mem * 1e9 * n, usable = mem * 0.9;
+    const kt = SV.kvBytesPerToken(m, b), kr = kt * T, kv = kr * C;
+    const room = usable - wB, maxC = Math.max(0, Math.floor(room / kr));
+    return { mk, m, g, n, b, T, C, wB, mem, usable, kt, kr, kv, room, maxC, fits: wB + kv <= usable };
+  }
+  const cv = SV.canvas("ks-cv", { aspect: 0.82, draw });
+  function draw(c, w, h) {
+    const M = model(), L = 12, R = w - 12, bw = R - L;
+    SV.text(c, `GPU ${M.n}장 메모리 ${M.g.mem * M.n} GB`, L, 14, { size: 12, weight: 700 });
+    const scale = Math.max(M.mem, M.wB + M.kv) * 1.02, X = (v) => L + (v / scale) * bw;
+    const y = 28, hh = 42;
+    c.fillStyle = SV.col("surface"); SV.rrect(c, L, y, X(M.mem) - L, hh, 6); c.fill();
+    c.fillStyle = SV.alpha(SV.col("state"), 0.75); c.fillRect(L, y, X(M.wB) - L, hh);
+    c.fillStyle = SV.alpha(SV.col(M.fits ? "tool" : "guard"), 0.75); c.fillRect(X(M.wB), y, X(M.wB + M.kv) - X(M.wB), hh);
+    c.save(); c.strokeStyle = SV.col("text"); c.setLineDash([4, 3]); c.beginPath(); c.moveTo(X(M.usable), y - 6); c.lineTo(X(M.usable), y + hh + 6); c.stroke(); c.restore();
+    SV.text(c, "90% 선", X(M.usable), y + hh + 14, { size: 10, align: "center", color: SV.col("text-dim") });
+    SV.text(c, `가중치 ${SV.bytes(M.wB)}`, L + 4, y + hh + 30, { size: 11, color: SV.col("state"), weight: 700 });
+    SV.text(c, `KV ${SV.bytes(M.kv)}${M.fits ? "" : " — 넘침"}`, L + 4, y + hh + 46, { size: 11, color: SV.col(M.fits ? "tool" : "guard"), weight: 700 });
+    /* 모델별 토큰당 KV 비교 */
+    const ks = ["l2", "l70", "l8", "q7", "ds3"], y0 = y + hh + 74, rh = Math.min(30, (h - y0 - 8) / ks.length), mx = SV.kvBytesPerToken(SV.MODELS.l2, 2);
+    SV.text(c, "토큰당 KV (현재 정밀도)", L, y0 - 8, { size: 11.5, weight: 700, color: SV.col("text-dim") });
+    ks.forEach((k, i) => {
+      const m = SV.MODELS[k], v = SV.kvBytesPerToken(m, M.b), yy = y0 + i * rh, lw = Math.min(150, w * 0.36);
+      SV.text(c, m.name.replace(/ \(.*/, ""), L + lw - 6, yy + rh / 2, { size: 11, align: "right", weight: k === M.mk ? 800 : 400, color: k === M.mk ? SV.col("text") : SV.col("text-dim") });
+      c.fillStyle = SV.alpha(SV.col(k === M.mk ? "tool" : "text-faint"), k === M.mk ? 0.85 : 0.4); SV.rrect(c, L + lw, yy + 4, Math.max(3, ((bw - lw - 70) * v) / mx), rh - 8, 3); c.fill();
+      SV.text(c, SV.bytes(v), L + lw + ((bw - lw - 70) * v) / mx + 6, yy + rh / 2, { size: 10.5, mono: true, color: SV.col("text-dim") });
+    });
+    SV.set("ks-o1", SV.bytes(M.kt));
+    SV.set("ks-o2", SV.bytes(M.kr));
+    SV.set("ks-o3", `${SV.bytes(M.kv)} · ${M.fits ? "들어감" : "넘침"}`, M.fits ? "good" : "bad");
+    SV.set("ks-o4", M.room <= 0 ? "가중치도 안 들어감" : M.maxC.toLocaleString("ko-KR") + "개", M.room <= 0 ? "bad" : "");
+  }
+  SV.kvCalc = model;
+  ["ks-m", "ks-g"].forEach((id) => SV.el(id).addEventListener("change", () => cv.redraw()));
+  SV.wire(["ks-n", "ks-t", "ks-c"], () => cv.redraw(), { "ks-t": (v) => v.toLocaleString("ko-KR") });
+})();
+
+/* ---------------- 2. 연속 예약 vs 페이지 블록 ---------------- */
+(function () {
+  const CAP = 512;
+  let world, acc = 0;
+  function arrivals(seed) { const r = SV.rng(seed), out = []; for (let i = 0; i < 400; i++) out.push({ id: i, p: 12 + Math.floor(r() * 50), o: 6 + Math.floor(r() * (r() < 0.2 ? 90 : 40)), hue: i % 6 }); return out; }
+  function mk() { return { mem: new Array(CAP).fill(-1), resv: new Array(CAP).fill(-1), run: [], wait: [], done: 0, pre: 0 }; }
+  function reset() { world = { t: 0, next: 0, list: arrivals(42), C: mk(), P: mk() }; }
+  /* 연속: 최대 길이 연속 구간 first-fit */
+  function tryContig(S, q, MAX) {
+    for (let s = 0; s + MAX <= CAP; s++) {
+      let ok = true; for (let k = s; k < s + MAX; k++) if (S.resv[k] !== -1) { ok = false; s = k; break; }
+      if (ok) { for (let k = s; k < s + MAX; k++) S.resv[k] = q.id; for (let k = s; k < s + q.p; k++) S.mem[k] = q.id; S.run.push({ ...q, start: s, len: q.p, g: 0 }); return true; }
+    }
+    return false;
+  }
+  function freeBlocks(S, BS) { const f = []; for (let b = 0; b < CAP / BS; b++) if (S.resv[b * BS] === -1) f.push(b); return f; }
+  function tryPaged(S, q, BS) {
+    const need = Math.ceil((q.p + 1) / BS), f = freeBlocks(S, BS);
+    if (f.length < need + 1) return false;
+    const blocks = f.slice(0, need);
+    blocks.forEach((b) => { for (let k = 0; k < BS; k++) S.resv[b * BS + k] = q.id; });
+    for (let i = 0; i < q.p; i++) S.mem[blocks[Math.floor(i / BS)] * BS + (i % BS)] = q.id;
+    S.run.push({ ...q, blocks, len: q.p, g: 0 });
+    return true;
+  }
+  function stepOne() {
+    const MAX = SV.val("pg-max"), BS = SV.val("pg-bs"), AR = SV.val("pg-ar");
+    world.t++;
+    if (world.t % AR === 0 && world.next < world.list.length) { const q = world.list[world.next++]; world.C.wait.push(q); world.P.wait.push(q); }
+    /* 연속 */
+    const C = world.C;
+    C.run = C.run.filter((r) => {
+      if (r.g >= Math.min(r.o, MAX - r.p)) { for (let k = 0; k < CAP; k++) if (C.resv[k] === r.id) { C.resv[k] = -1; C.mem[k] = -1; } C.done++; return false; }
+      C.mem[r.start + r.len] = r.id; r.len++; r.g++; return true;
+    });
+    while (C.wait.length && tryContig(C, C.wait[0], MAX)) C.wait.shift();
+    /* 페이지: 블록이 모자라면 가장 늦게 들어온 요청을 선점(재계산)한다 */
+    const P = world.P;
+    const free = (r) => r.blocks.forEach((b) => { for (let k = 0; k < BS; k++) { P.resv[b * BS + k] = -1; P.mem[b * BS + k] = -1; } });
+    P.run = P.run.filter((r) => { if (r.g >= r.o) { free(r); P.done++; return false; } return true; });
+    for (const r of P.run.slice()) {
+      if (!P.run.includes(r)) continue;
+      if (r.len >= r.blocks.length * BS) {
+        let f = freeBlocks(P, BS);
+        while (!f.length) { const v = P.run[P.run.length - 1]; if (v === r) break; free(v); P.run.pop(); P.wait.unshift({ id: v.id, hue: v.hue, p: v.len, o: v.o - v.g }); P.pre++; f = freeBlocks(P, BS); }
+        if (!f.length) continue;
+        const b = f[0]; r.blocks.push(b); for (let k = 0; k < BS; k++) P.resv[b * BS + k] = r.id;
+      }
+      P.mem[r.blocks[Math.floor(r.len / BS)] * BS + (r.len % BS)] = r.id; r.len++; r.g++;
+    }
+    while (P.wait.length && tryPaged(P, P.wait[0], BS)) P.wait.shift();
+  }
+  const HUE = ["accent", "ctx", "state", "env", "accent-2", "tool"];
+  const cv = SV.canvas("pg-cv", { height: (w) => (w < 620 ? 470 : 250), draw });
+  function grid(c, S, x0, y0, gw, title, BS) {
+    const cols = 32, cell = Math.min(gw / cols, 13), rows = CAP / cols;
+    SV.text(c, title, x0, y0 - 10, { size: 12, weight: 700 });
+    for (let k = 0; k < CAP; k++) {
+      const x = x0 + (k % cols) * cell, y = y0 + Math.floor(k / cols) * cell, id = S.mem[k], rv = S.resv[k];
+      if (id >= 0) { c.fillStyle = SV.alpha(SV.col(HUE[id % 6]), 0.85); c.fillRect(x + 0.5, y + 0.5, cell - 1, cell - 1); }
+      else if (rv >= 0) { c.fillStyle = SV.alpha(SV.col(HUE[rv % 6]), 0.16); c.fillRect(x + 0.5, y + 0.5, cell - 1, cell - 1); c.strokeStyle = SV.alpha(SV.col(HUE[rv % 6]), 0.45); c.beginPath(); c.moveTo(x + 1, y + cell - 1); c.lineTo(x + cell - 1, y + 1); c.stroke(); }
+      else { c.fillStyle = SV.col("surface"); c.fillRect(x + 0.5, y + 0.5, cell - 1, cell - 1); }
+    }
+    if (BS) { c.strokeStyle = SV.alpha(SV.col("text-faint"), 0.5); for (let b = 0; b < CAP / BS; b++) { const k = b * BS; c.strokeRect(x0 + (k % cols) * cell, y0 + Math.floor(k / cols) * cell, BS * cell, cell); } }
+    const used = S.mem.filter((v) => v >= 0).length, res = S.resv.filter((v) => v >= 0).length;
+    SV.text(c, `실제 ${used}칸 · 예약 ${res}칸 · 실행 ${S.run.length} · 대기 ${S.wait.length}${BS ? " · 선점 " + S.pre : ""}`, x0, y0 + rows * cell + 12, { size: 10.5, mono: true, color: SV.col("text-dim") });
+    return rows * cell;
+  }
+  function draw(c, w, h) {
+    const narrow = w < 620, gw = narrow ? w - 20 : (w - 40) / 2;
+    grid(c, world.C, 10, 26, gw, `연속 예약 (최대 ${SV.val("pg-max")}토큰)`, 0);
+    if (narrow) grid(c, world.P, 10, 26 + 235, gw, `페이지 블록 (${SV.val("pg-bs")}토큰)`, SV.val("pg-bs"));
+    else grid(c, world.P, w / 2 + 10, 26, gw, `페이지 블록 (${SV.val("pg-bs")}토큰)`, SV.val("pg-bs"));
+    const C = world.C, P = world.P, uC = C.mem.filter((v) => v >= 0).length, uP = P.mem.filter((v) => v >= 0).length, rC = C.resv.filter((v) => v >= 0).length, rP = P.resv.filter((v) => v >= 0).length;
+    SV.set("pg-o1", `${C.run.length} / ${P.run.length}`, P.run.length > C.run.length ? "good" : "");
+    SV.set("pg-o2", `${rC ? SV.pct(uC / rC) : "—"} / ${rP ? SV.pct(uP / rP) : "—"}`);
+    SV.set("pg-o3", `${C.wait.length} / ${P.wait.length}`, C.wait.length > P.wait.length + 2 ? "warn" : "");
+    SV.set("pg-o4", `${C.done} / ${P.done}`);
+  }
+  SV.pagedRun = (n) => { reset(); for (let i = 0; i < n; i++) stepOne(); cv.redraw(); return { C: world.C.done, P: world.P.done, runC: world.C.run.length, runP: world.P.run.length }; };
+  reset();
+  SV.wire(["pg-max", "pg-bs", "pg-ar"], () => { reset(); cv.redraw(); });
+  SV.el("pg-reset").addEventListener("click", () => { reset(); cv.redraw(); });
+  SV.el("pg-fast").addEventListener("click", () => { for (let i = 0; i < 200; i++) stepOne(); cv.redraw(); });
+  SV.player("pg-play", SV.el("sim-paged"), (dt) => { acc += dt; while (acc > 0.08) { acc -= 0.08; stepOne(); } cv.redraw(); });
+  for (let i = 0; i < 40; i++) stepOne();
+  cv.redraw();
+})();
+
+/* ---------------- 3. 블록 테이블과 쓰기 시 복사 ---------------- */
+(function () {
+  const BS = 16, PROMPT = 40;
+  let S;
+  const nSel = SV.seg("bk-n", () => reset());
+  SV.el("bk-share").addEventListener("change", () => reset());
+  function reset() {
+    const n = +nSel(), share = SV.el("bk-share").checked;
+    S = { n, share, phys: [], seqs: [], gen: 0, cow: 0 };
+    const pb = Math.ceil(PROMPT / BS);
+    const alloc = (fill, src) => { S.phys.push({ ref: 1, fill, src }); return S.phys.length - 1; };
+    if (share) { const ids = []; for (let i = 0; i < pb; i++) ids.push(alloc(Math.min(BS, PROMPT - i * BS), "p")); ids.forEach((id) => (S.phys[id].ref = n)); for (let s = 0; s < n; s++) S.seqs.push({ table: ids.slice(), len: PROMPT }); }
+    else for (let s = 0; s < n; s++) { const ids = []; for (let i = 0; i < pb; i++) ids.push(alloc(Math.min(BS, PROMPT - i * BS), "p")); S.seqs.push({ table: ids, len: PROMPT }); }
+    cv && cv.redraw();
+  }
+  function genOne() {
+    S.seqs.forEach((q, si) => {
+      const li = Math.floor(q.len / BS);
+      if (li >= q.table.length) { S.phys.push({ ref: 1, fill: 0, src: "g" + si }); q.table.push(S.phys.length - 1); }
+      let pid = q.table[li];
+      if (S.phys[pid].ref > 1) { S.phys[pid].ref--; S.phys.push({ ref: 1, fill: S.phys[pid].fill, src: "c" + si }); pid = S.phys.length - 1; q.table[li] = pid; S.cow++; }
+      S.phys[pid].fill = Math.max(S.phys[pid].fill, (q.len % BS) + 1);
+      q.len++;
+    });
+    S.gen++;
+  }
+  const HUE = ["accent", "env", "accent-2", "ctx"];
+  const cv = SV.canvas("bk-cv", { height: (w) => (w < 560 ? 380 : 300), draw });
+  function draw(c, w, h) {
+    const narrow = w < 560, lw = narrow ? w - 20 : w * 0.46;
+    SV.text(c, "블록 테이블 (논리 → 물리)", 10, 12, { size: 12, weight: 700 });
+    S.seqs.forEach((q, si) => {
+      const y = 28 + si * 34;
+      SV.text(c, `seq ${si}`, 10, y + 12, { size: 11, mono: true, weight: 700, color: SV.col(HUE[si]) });
+      q.table.forEach((pid, li) => { const x = 58 + li * 40; if (x + 36 > lw) return; c.fillStyle = SV.alpha(SV.col(HUE[si]), 0.14); SV.rrect(c, x, y, 36, 24, 4); c.fill(); c.strokeStyle = SV.col(HUE[si]); c.stroke(); SV.text(c, `→${pid}`, x + 18, y + 12, { size: 10.5, mono: true, align: "center" }); });
+    });
+    const px = narrow ? 10 : w * 0.52, py = narrow ? 40 + S.seqs.length * 34 : 28, cols = Math.max(4, Math.floor((w - px - 10) / 48));
+    SV.text(c, "GPU 물리 블록 (참조 횟수 · 채운 토큰)", px, py - 16, { size: 12, weight: 700 });
+    S.phys.forEach((b, pid) => {
+      const x = px + (pid % cols) * 48, y = py + Math.floor(pid / cols) * 52;
+      if (b.ref === 0) return;
+      const owners = S.seqs.map((q, si) => (q.table.includes(pid) ? si : -1)).filter((v) => v >= 0);
+      const col = owners.length > 1 ? "tool" : HUE[owners[0] || 0];
+      c.fillStyle = SV.col("surface"); SV.rrect(c, x, y, 42, 44, 5); c.fill();
+      c.fillStyle = SV.alpha(SV.col(col), 0.7); c.fillRect(x, y + 44 - (44 * b.fill) / BS, 42, (44 * b.fill) / BS);
+      c.strokeStyle = SV.col(col); c.lineWidth = b.src[0] === "c" ? 2.2 : 1; SV.rrect(c, x, y, 42, 44, 5); c.stroke(); c.lineWidth = 1;
+      SV.text(c, `#${pid}`, x + 21, y + 11, { size: 10, mono: true, align: "center", weight: 700 });
+      SV.text(c, `×${b.ref} · ${b.fill}`, x + 21, y + 32, { size: 10, mono: true, align: "center" });
+    });
+    const used = S.phys.filter((b) => b.ref > 0).length, noShare = S.seqs.reduce((s, q) => s + Math.ceil(q.len / BS), 0);
+    SV.set("bk-o1", String(S.gen));
+    SV.set("bk-o2", String(used));
+    SV.set("bk-o3", String(noShare), noShare > used ? "good" : "");
+    SV.set("bk-o4", String(S.cow));
+  }
+  SV.blockSim = (n, steps, share = true) => { SV.$$("#bk-n button").find((b) => b.dataset.v === String(n)).click(); SV.el("bk-share").checked = share; reset(); for (let i = 0; i < steps; i++) genOne(); cv.redraw(); return { used: S.phys.filter((b) => b.ref > 0).length, cow: S.cow }; };
+  reset();
+  SV.el("bk-step").addEventListener("click", () => { if (S.gen >= 40) return; for (let i = 0; i < 4; i++) genOne(); cv.redraw(); });
+  SV.el("bk-reset").addEventListener("click", reset);
+  cv.redraw();
+})();
+</script>
+</body>
+</html>

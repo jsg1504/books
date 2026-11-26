@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>요청 하나의 여행: 에이전트에서 GPU까지 · ServeBook</title>
+<meta name="description" content="에이전트가 보낸 HTTP 요청 하나가 API 서버, 채팅 템플릿, 토크나이저, 스케줄러, KV 캐시, GPU, 샘플러, 도구 호출 파서, SSE 스트림을 거쳐 돌아오기까지 층마다 오가는 데이터를 애니메이션과 지연 분해 실험으로 본다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="stack">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 01</div>
+    <h1>요청 하나의 여행: 에이전트에서 GPU까지</h1>
+    <p class="lead">에이전트 코드에서 LLM을 부르는 줄은 대개 한 줄이다. <code>client.chat.completions.create(...)</code>. 그 한 줄 뒤에서 요청은 적어도 열 번 모양을 바꾼다. 파이썬 딕셔너리가 JSON 바이트가 되고, HTTP 요청이 되고, 특수 토큰이 박힌 한 줄의 텍스트가 되고, 정수 배열이 되고, GPU 위의 텐서가 되고, 다음 토큰의 확률 분포가 되고, 다시 글자가 되고, SSE 이벤트가 되어 돌아온다. 이 장은 그 여행 전체를 한 번 훑는다. 뒤의 장들은 이 지도의 한 칸씩을 확대한다.</p>
+    <ul class="objectives">
+      <li>에이전트, API 서버, 엔진 코어, 모델(GPU)의 네 층이 각각 무엇을 하는지 구분할 수 있다.</li>
+      <li>층과 층 사이를 오가는 데이터의 형태(JSON, 텍스트, 토큰 ID, 텐서, 로짓, SSE)를 말할 수 있다.</li>
+      <li>요청 한 번의 지연을 네트워크, 대기, 프리필, 디코드, 도구 실행으로 나누어 어디를 줄일지 판단할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="map">
+    <h2>네 개의 층</h2>
+    <p>에이전트와 GPU 사이를 크게 네 층으로 나누면 대부분의 서빙 시스템을 같은 틀로 읽을 수 있다. vLLM, SGLang, TensorRT-LLM 같은 오픈 소스 엔진이든, 클라우드 API 뒤에 숨은 제공자의 엔진이든 구조는 비슷하다.</p>
+    <div class="cards3">
+      <div style="--k:var(--accent)"><b>① 에이전트 (클라이언트)</b>대화 기록(messages)과 도구 목록(tools)을 들고 있다. 요청을 만들고, 응답을 읽고, 도구를 실행하고, 결과를 붙여 다시 부른다. 상태는 대부분 여기 있다.</div>
+      <div style="--k:var(--ctx)"><b>② API 서버 (프런트엔드)</b>HTTP를 받고, JSON을 검증하고, <b>채팅 템플릿</b>으로 대화를 한 줄의 텍스트로 렌더링해 토큰 ID로 바꾼다. 나오는 길에는 토큰을 글자로 되돌리고, 도구 호출을 파싱하고, SSE로 흘려보낸다.</div>
+      <div style="--k:var(--ctx)"><b>③ 엔진 코어 (스케줄러)</b>매 단계(step) 어떤 요청을 몇 토큰씩 처리할지 정하고, KV 캐시 블록을 할당하고, 프리픽스 캐시를 찾아 이미 계산한 앞부분을 건너뛴다. 초당 수십 번 도는 루프다.</div>
+      <div style="--k:var(--state)"><b>④ 모델 실행기 (GPU)</b>배치로 묶인 토큰들을 받아 forward를 한 번 돌리고, 요청마다 다음 토큰의 로짓을 내고, 샘플러가 토큰 하나씩을 고른다. 가중치와 KV 캐시가 GPU 메모리에 있다.</div>
+    </div>
+    <figure class="diagram">
+      <svg viewBox="0 0 860 330" role="img" aria-label="vLLM V1의 프로세스 구조. API 서버 프로세스에는 FastAPI, OpenAI 형식 처리, 채팅 템플릿과 토크나이저, 출력 처리(디토크나이즈, 도구 호출 파서, SSE)가 있다. 엔진 코어 프로세스에는 스케줄러, KV 캐시 관리자, 실행기가 있다. GPU 작업자는 모델 러너와 샘플러를 가진다. 둘 사이는 ZMQ로 토큰 ID를 주고받는다.">
+        <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--ctx)"/></marker><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker></defs>
+        <g transform="translate(10,40)"><rect width="110" height="240" rx="12" class="f-acc-soft"/><text x="55" y="26" text-anchor="middle" class="t-b">에이전트</text><text x="55" y="60" text-anchor="middle" class="t-mono" style="font-size:10px">openai SDK</text><text x="55" y="76" text-anchor="middle" class="t-mono" style="font-size:10px">httpx</text><text x="55" y="120" text-anchor="middle" class="t-mono" style="font-size:10px">messages[]</text><text x="55" y="136" text-anchor="middle" class="t-mono" style="font-size:10px">tools[]</text><text x="55" y="180" text-anchor="middle" class="t-mono" style="font-size:10px">도구 실행기</text></g>
+        <path d="M124 120 H150" stroke="var(--accent)" stroke-width="2" marker-end="url(#a2)"/><path d="M150 200 H124" stroke="var(--ctx)" stroke-width="2" marker-end="url(#a1)"/>
+        <text x="137" y="110" text-anchor="middle" class="t-mono" style="font-size:9px">JSON</text><text x="137" y="216" text-anchor="middle" class="t-mono" style="font-size:9px">SSE</text>
+        <g transform="translate(154,20)"><rect width="280" height="280" rx="14" fill="none" stroke="var(--ctx)" stroke-dasharray="6 4"/><text x="14" y="22" class="t-b" style="fill:var(--ctx)">프로세스 1 · API 서버</text>
+          <rect x="14" y="36" width="252" height="40" rx="8" class="soft-ctx"/><text x="140" y="60" text-anchor="middle" class="t">FastAPI · /v1/chat/completions · 인증</text>
+          <rect x="14" y="86" width="252" height="54" rx="8" class="soft-ctx"/><text x="140" y="108" text-anchor="middle" class="t">요청 처리: 채팅 템플릿 렌더링</text><text x="140" y="126" text-anchor="middle" class="t-mono" style="font-size:10px">tools → 시스템 프롬프트 · 토크나이즈</text>
+          <rect x="14" y="150" width="252" height="70" rx="8" class="soft-ctx"/><text x="140" y="172" text-anchor="middle" class="t">출력 처리</text><text x="140" y="190" text-anchor="middle" class="t-mono" style="font-size:10px">디토크나이즈 · 정지 문자열 · 도구 호출 파서</text><text x="140" y="206" text-anchor="middle" class="t-mono" style="font-size:10px">· 추론 파서 · SSE 조각 만들기</text>
+          <text x="140" y="250" text-anchor="middle" class="t-dim">CPU에서 도는 일. GPU 루프를 막지 않게 분리</text></g>
+        <path d="M438 120 H468" stroke="var(--ctx)" stroke-width="2" marker-end="url(#a1)"/><path d="M468 200 H438" stroke="var(--ctx)" stroke-width="2" marker-end="url(#a1)"/>
+        <text x="453" y="110" text-anchor="middle" class="t-mono" style="font-size:9px">토큰 ID</text><text x="453" y="216" text-anchor="middle" class="t-mono" style="font-size:9px">새 토큰</text><text x="453" y="164" text-anchor="middle" class="t-mono" style="font-size:9px">ZMQ</text>
+        <g transform="translate(472,20)"><rect width="200" height="280" rx="14" fill="none" stroke="var(--ctx)" stroke-dasharray="6 4"/><text x="14" y="22" class="t-b" style="fill:var(--ctx)">프로세스 2 · 엔진 코어</text>
+          <rect x="14" y="36" width="172" height="62" rx="8" class="soft-ctx"/><text x="100" y="60" text-anchor="middle" class="t">스케줄러</text><text x="100" y="78" text-anchor="middle" class="t-mono" style="font-size:10px">waiting · running 큐</text>
+          <rect x="14" y="108" width="172" height="62" rx="8" class="soft-tool"/><text x="100" y="132" text-anchor="middle" class="t">KV 캐시 관리자</text><text x="100" y="150" text-anchor="middle" class="t-mono" style="font-size:10px">블록 · 프리픽스 해시</text>
+          <rect x="14" y="180" width="172" height="44" rx="8" class="soft-ctx"/><text x="100" y="207" text-anchor="middle" class="t">실행기 (executor)</text>
+          <text x="100" y="254" text-anchor="middle" class="t-dim">매 단계 배치를 만든다</text></g>
+        <path d="M676 160 H700" stroke="var(--state)" stroke-width="2"/>
+        <g transform="translate(702,20)"><rect width="148" height="280" rx="14" class="soft-state"/><text x="74" y="22" text-anchor="middle" class="t-b">GPU 작업자</text>
+          <g transform="translate(18,40)"><rect width="112" height="12" rx="3" class="c-state" opacity=".3"/><rect y="16" width="112" height="12" rx="3" class="c-state" opacity=".45"/><rect y="32" width="112" height="12" rx="3" class="c-state" opacity=".6"/><rect y="48" width="112" height="12" rx="3" class="c-state" opacity=".8"/></g>
+          <text x="74" y="124" text-anchor="middle" class="t">모델 러너</text><text x="74" y="142" text-anchor="middle" class="t-mono" style="font-size:10px">가중치 · forward</text>
+          <rect x="18" y="160" width="112" height="40" rx="8" class="soft-tool"/><text x="74" y="185" text-anchor="middle" class="t-mono" style="font-size:10px">KV 캐시 텐서</text>
+          <text x="74" y="228" text-anchor="middle" class="t">샘플러</text><text x="74" y="246" text-anchor="middle" class="t-mono" style="font-size:10px">로짓 → 토큰 ID</text></g>
+      </svg>
+      <figcaption><b>그림 1-1.</b> vLLM V1 엔진의 프로세스 구조(단순화). API 서버 프로세스는 HTTP와 JSON, 템플릿, 토크나이저, 디토크나이저, 도구 호출 파서처럼 CPU에서 도는 일을 맡고, 엔진 코어 프로세스는 스케줄러와 KV 캐시 관리자를 돌리며 GPU 작업자에게 매 단계 배치를 넘긴다. 두 프로세스 사이에는 텍스트가 아니라 토큰 ID가 오간다. 텐서 병렬로 GPU가 여러 개면 작업자도 여러 개다.</figcaption>
+    </figure>
+    <p>중요한 관찰 하나: <b>모델은 JSON을 모른다.</b> 모델이 보는 것은 언제나 정수 배열이고, 내놓는 것은 다음 정수 하나의 확률이다. “tools”라는 필드, “role”이라는 필드, “tool_calls”라는 구조는 모두 API 서버가 텍스트로 펴고 다시 접는 약속이다. 에이전트를 만들 때 이상한 일이 생기면 대개 이 펴고 접는 경계에서 생긴다. 템플릿이 도구 설명을 어떻게 넣었는지, 모델이 낸 원문을 파서가 어떻게 해석했는지를 보면 원인이 보인다.</p>
+  </section>
+
+  <section id="journey">
+    <h2>요청 하나를 따라가기</h2>
+    <p>아래 실험은 에이전트가 “서울 날씨 보고 우산 챙겨야 할지 알려 줘”라는 질문으로 Qwen2.5 계열 모델을 서빙하는 vLLM에 요청을 보내고, 모델이 <code>get_weather</code> 도구 호출로 답하는 첫 왕복을 열 개의 정거장으로 나눈다. 정거장마다 그 순간의 데이터가 실제로 어떤 모양인지 보여 준다. 시간은 H100 한 장, 한가한 서버를 가정한 대략값이다.</p>
+    <div class="sim" id="sim-journey">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>요청 하나의 여행 — 열 개의 정거장에서 데이터의 모양</h3></div>
+      <div class="sim-body">
+        <div class="sim-view"><canvas id="jy-cv"></canvas></div>
+        <div class="sim-controls row">
+          <div class="btns"><button class="btn" id="jy-prev">◀ 이전</button><button class="btn primary" id="jy-play">▶ 재생</button><button class="btn" id="jy-next">다음 ▶</button></div>
+          <div class="ctrl"><span>보기</span><div class="seg" id="jy-view"><button data-v="data" class="on">데이터</button><button data-v="why">하는 일</button></div></div>
+        </div>
+        <p class="stepcap" id="jy-cap"></p>
+        <pre class="raw" id="jy-data" style="max-height:300px"></pre>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">현재 정거장</span><span class="v" id="jy-o1">—</span></div>
+        <div class="stat"><span class="k">데이터 형태</span><span class="v" id="jy-o2">—</span></div>
+        <div class="stat"><span class="k">이 정거장 시간</span><span class="v" id="jy-o3">—</span></div>
+        <div class="stat"><span class="k">누적 시간</span><span class="v" id="jy-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: ① 2번(HTTP)까지는 JSON이고, 3번(템플릿)에서 처음으로 <b>도구 정의가 시스템 프롬프트 속 텍스트</b>가 된다. ② 4번 이후 엔진 안에서는 숫자 배열만 오간다. ③ 7번 프리필이 가장 큰 덩어리다. 그런데 5번에서 앞부분 256토큰이 프리픽스 캐시에 있었기 때문에 이만큼 짧다. ④ 8번 샘플러는 토큰 하나를 고를 뿐이다. 도구 호출 원문 <code>&lt;tool_call&gt;…&lt;/tool_call&gt;</code> 전체를 만들려면 디코드를 수십 번 돌아야 하고, 그 시간이 9번에 들어 있다. ⑤ 10번에서 API 서버가 원문을 <code>tool_calls</code> 구조로 접어 SSE로 보낸다. 에이전트는 이것을 받아 실제로 날씨 API를 부르고, 같은 여행을 다시 시작한다.</div>
+    </div>
+  </section>
+
+  <section id="latency">
+    <h2>지연은 어디서 생기는가</h2>
+    <p>사용자가 느끼는 시간은 두 숫자로 나뉜다. 첫 토큰이 보일 때까지의 <span class="term">TTFT</span><span class="en">time to first token</span>와, 그 뒤 토큰 하나하나의 간격 <span class="term">TPOT</span><span class="en">time per output token</span>. 에이전트에게는 여기에 도구 실행 시간과 루프 횟수가 곱해진다.</p>
+    <div class="formula"><div class="eq">TTFT ≈ RTT + 대기 + 토큰화 + <span class="frac"><span>2 · <var>N</var> · (<var>P</var> − <var>P</var><sub>hit</sub>)</span><span>FLOPS · MFU</span></span><br>E2E ≈ TTFT + (<var>T</var><sub>out</sub> − 1) · TPOT &nbsp;·&nbsp; TPOT ≈ <span class="frac"><span>가중치 바이트 + KV 바이트</span><span>메모리 대역폭</span></span></div>
+      <div class="where"><var>N</var>: 파라미터 수, <var>P</var>: 프롬프트 토큰, <var>P</var><sub>hit</sub>: 프리픽스 캐시에서 찾은 토큰, MFU: 실제로 쓰는 연산 비율(프리필에서 보통 40~60%), <var>T</var><sub>out</sub>: 출력 토큰. 프리필은 연산량에, 디코드는 메모리 대역폭에 비례한다는 점이 핵심이다. 이유는 4장에서 본다.</div></div>
+    <div class="sim" id="sim-latency">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>지연 폭포 — 에이전트 한 턴, 그리고 열 턴</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="lt-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>모델 · GPU</span><select id="lt-m"><option value="l8">Llama 3.1 8B · H100 1장</option><option value="l70" selected>Llama 3.1 70B · H100 4장(TP4)</option></select></label>
+          <label class="ctrl"><span>프롬프트 토큰 P <output id="lt-p-out"></output></span><input type="range" id="lt-p" min="500" max="100000" step="500" value="20000"></label>
+          <label class="ctrl"><span>프리픽스 캐시 적중률 <output id="lt-h-out"></output></span><input type="range" id="lt-h" min="0" max="0.99" step="0.01" value="0.9"></label>
+          <label class="ctrl"><span>출력 토큰 <output id="lt-o-out"></output></span><input type="range" id="lt-o" min="10" max="2000" step="10" value="300"></label>
+          <label class="ctrl"><span>동시 요청 수 (배치) <output id="lt-b-out"></output></span><input type="range" id="lt-b" min="1" max="128" step="1" value="16"></label>
+          <label class="ctrl"><span>네트워크 RTT (ms) <output id="lt-r-out"></output></span><input type="range" id="lt-r" min="1" max="300" step="1" value="40"></label>
+          <label class="ctrl"><span>도구 실행 시간 (s) <output id="lt-t-out"></output></span><input type="range" id="lt-t" min="0" max="20" step="0.5" value="2"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">TTFT</span><span class="v" id="lt-o1">—</span></div>
+        <div class="stat"><span class="k">TPOT · 토큰/초</span><span class="v" id="lt-o2">—</span></div>
+        <div class="stat"><span class="k">한 턴 (LLM + 도구)</span><span class="v" id="lt-o3">—</span></div>
+        <div class="stat"><span class="k">10턴 에이전트 작업</span><span class="v" id="lt-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 기본값(70B, 2만 토큰, 적중 90%)에서 한 턴의 대부분은 디코드다. 출력 300토큰을 한 토큰씩 쓰기 때문이다. ② 적중률을 0으로 내리면 프리필이 0.15초에서 1.4초로 커져 TTFT가 일곱 배 가까이 된다. 긴 에이전트 대화에서 프리픽스 캐시가 하는 일이다(7장). ③ 동시 요청 수를 1에서 128로 올리면 TPOT가 17 ms에서 100 ms로 늘어난다. 가중치는 한 번 읽어 배치 전체가 나눠 쓰지만, 2만 토큰짜리 KV 캐시는 요청마다 따로 읽어야 하기 때문이다(4장). ④ 도구 실행 시간을 20초로 올리면 10턴 작업이 100초에서 280초로 늘고 LLM의 몫은 30%로 줄어든다. 에이전트의 지연은 모델 서빙만의 문제가 아니다. 이 모형의 MFU는 프리필 50%, 디코드는 대역폭의 75%를 쓴다고 가정했다.</div>
+    </div>
+    <div class="callout"><b class="h">대기 시간은 왜 따로 셀까</b>한가한 서버에서는 대기가 0이지만, 요청이 몰리면 스케줄러는 새 요청을 바로 받지 못한다. KV 캐시가 꽉 찼거나 한 단계의 토큰 예산을 이미 다 썼기 때문이다. 부하가 처리 용량의 80~90%를 넘으면 대기 시간이 급격히 늘어나는 “무릎”이 나온다. 6장의 부하 실험에서 직접 본다.</div>
+  </section>
+
+  <section id="who">
+    <h2>누가 무엇을 하는가</h2>
+    <p>문제가 생겼을 때 어느 층을 볼지 아는 것이 서빙을 이해하는 첫걸음이다. 도구 인자가 깨진 JSON으로 온다면? 모델이 형식을 어긴 것일 수도, 파서가 원문을 잘못 읽은 것일 수도 있다. 대기가 길다면? 스케줄러의 KV 캐시가 모자란 것일 수 있다. 아래 게임에서 일마다 담당 층을 골라 보자.</p>
+    <div class="sim" id="sim-who">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>담당 층 맞히기 — 이 일은 어느 층이 하는가</h3></div>
+      <div class="sim-body">
+        <div class="sort-card" id="who-card"></div>
+        <div class="bins">
+          <button data-v="agent" style="--k:var(--accent)">① 에이전트</button>
+          <button data-v="api" style="--k:var(--ctx)">② API 서버</button>
+          <button data-v="core" style="--k:var(--ctx)">③ 엔진 코어</button>
+          <button data-v="gpu" style="--k:var(--state)">④ 모델 · GPU</button>
+        </div>
+        <div class="verdict" id="who-fb">층을 고르면 해설이 나옵니다.</div>
+        <div class="budget"><i id="who-bar" style="width:0"></i></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">진행</span><span class="v" id="who-o1">—</span></div>
+        <div class="stat"><span class="k">맞힌 수</span><span class="v" id="who-o2">0</span></div>
+      </div>
+      <div class="sim-note">이 구분은 vLLM을 기준으로 했다. 다른 엔진은 경계가 조금 다르다. 예를 들어 llama.cpp 서버는 한 프로세스 안에서 모두 하고, 클라우드 API는 앞단에 게이트웨이(인증, 속도 제한, 라우팅)를 하나 더 둔다.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>에이전트 → API 서버 → 엔진 코어 → 모델(GPU)의 네 층으로 나누면 대부분의 서빙 시스템을 읽을 수 있다.</li>
+      <li>모델은 정수 배열만 본다. messages, tools, tool_calls는 API 서버가 채팅 템플릿과 파서로 펴고 접는 약속이다.</li>
+      <li>TTFT는 대기와 프리필이, TPOT는 메모리 대역폭이 정한다. 프리픽스 캐시는 프리필을, 배치는 처리량을 바꾼다.</li>
+      <li>에이전트 작업 시간 = 턴 수 × (TTFT + 출력 × TPOT + 도구 실행). 어느 항이 큰지부터 본다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 에이전트가 보낸 tools 배열은 모델에게 어떤 형태로 전달되는가?</p><div class="opts">
+        <button class="opt">JSON 객체 그대로 모델의 별도 입력 채널로</button>
+        <button class="opt" data-correct>채팅 템플릿이 프롬프트 텍스트 안에 써 넣은 뒤 토큰 ID로</button>
+        <button class="opt">GPU 메모리에 따로 올려 두는 함수 테이블로</button>
+      </div><div class="quiz-exp">모델의 입력은 토큰 배열 하나뿐이다. 도구 설명은 템플릿이 시스템 프롬프트 등에 텍스트로 넣는다.</div></div>
+      <div class="quiz-q"><p>2. vLLM에서 모델이 낸 <code>&lt;tool_call&gt;{…}&lt;/tool_call&gt;</code> 원문을 tool_calls 구조로 바꾸는 곳은?</p><div class="opts">
+        <button class="opt">GPU 샘플러</button>
+        <button class="opt" data-correct>API 서버의 도구 호출 파서</button>
+        <button class="opt">에이전트 SDK</button>
+      </div><div class="quiz-exp">--tool-call-parser로 고른 파서가 출력 처리 단계에서 원문을 읽어 OpenAI 형식의 tool_calls로 접는다.</div></div>
+      <div class="quiz-q"><p>3. 프롬프트가 아주 길고 캐시 적중이 없을 때 가장 크게 늘어나는 것은?</p><div class="opts">
+        <button class="opt" data-correct>TTFT</button>
+        <button class="opt">TPOT</button>
+        <button class="opt">도구 실행 시간</button>
+      </div><div class="quiz-exp">프리필 연산량은 처리할 프롬프트 토큰 수에 비례하고, 프리필이 끝나야 첫 토큰이 나온다.</div></div>
+      <div class="quiz-q"><p>4. 도구 실행에 매번 15초가 걸리는 10턴 에이전트에서 LLM 디코드 속도를 두 배로 올리면?</p><div class="opts">
+        <button class="opt">작업 시간이 절반이 된다</button>
+        <button class="opt" data-correct>작업 시간이 조금만 준다. 도구 시간이 대부분이기 때문이다</button>
+        <button class="opt">작업 시간이 늘어난다</button>
+      </div><div class="quiz-exp">전체 = 턴 수 × (LLM 시간 + 도구 시간). 큰 항을 줄여야 전체가 준다.</div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 요청 하나의 여행 ---------------- */
+(function () {
+  const ST = [
+    { n: "에이전트", s: "에이전트", k: "accent", shape: "Python dict", ms: 0.5,
+      cap: "에이전트가 대화 기록과 도구 목록으로 요청 본문을 만든다. 이 시점의 데이터는 프로그래밍 언어의 객체다.",
+      why: "대화 상태(messages)를 쥐고 있는 쪽은 에이전트다. 서버는 요청마다 전체 대화를 다시 받는다(상태 없는 API). 무엇을 넣고 뺄지, 도구를 몇 개 줄지가 여기서 정해진다.",
+      d: () => SV.json({ model: "Qwen/Qwen2.5-7B-Instruct", messages: [{ role: "system", content: "너는 친절한 비서야." }, { role: "user", content: "서울 날씨 보고 우산 챙겨야 할지 알려 줘" }], tools: [{ type: "function", function: { name: "get_weather", description: "도시의 현재 날씨", parameters: { type: "object", properties: { city: { type: "string" } }, required: ["city"] } } }], temperature: 0.7, stream: true }) },
+    { n: "HTTP", s: "HTTP", k: "user", shape: "HTTP + JSON 바이트", ms: 20,
+      cap: "SDK가 객체를 JSON 바이트로 직렬화해 HTTP POST로 보낸다. 대화가 길수록 매 요청 본문이 커진다.",
+      why: "네트워크 왕복(RTT)과 TLS, 본문 업로드 시간이 든다. 같은 데이터센터면 1ms, 대륙을 건너면 100ms 이상. 서버는 인증과 속도 제한을 검사하고 JSON 스키마를 검증한다.",
+      d: () => SV.esc('POST /v1/chat/completions HTTP/1.1\nHost: llm.internal:8000\nAuthorization: Bearer sk-••••••\nContent-Type: application/json\nAccept: text/event-stream\nContent-Length: 612\n\n{"model":"Qwen/Qwen2.5-7B-Instruct","messages":[{"role":"system","content":"너는 친절한 비서야."},{"role":"user","content":"서울 날씨 보고 우산 챙겨야 할지 알려 줘"}],"tools":[…],"temperature":0.7,"stream":true}') },
+    { n: "템플릿", s: "템플릿", k: "ctx", shape: "텍스트 한 줄", ms: 0.4,
+      cap: "API 서버가 채팅 템플릿(Jinja)으로 messages와 tools를 모델이 학습한 형식의 문자열로 렌더링한다. 도구 정의가 시스템 프롬프트 안의 텍스트가 된다.",
+      why: "모델마다 템플릿이 다르다(2장). 끝에 ‘<|im_start|>assistant’를 붙여야 모델이 답을 시작한다. 템플릿이 틀리면 모델은 학습 때와 다른 글을 읽고 성능이 떨어진다.",
+      d: () => '<span class="sp">&lt;|im_start|&gt;</span>system\n너는 친절한 비서야.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <span class="tl">&lt;tools&gt;&lt;/tools&gt;</span> XML tags:\n<span class="tl">&lt;tools&gt;</span>\n{"type": "function", "function": {"name": "get_weather", "description": "도시의 현재 날씨", "parameters": {…}}}\n<span class="tl">&lt;/tools&gt;</span>\n\nFor each function call, return a json object with function name and arguments within <span class="tl">&lt;tool_call&gt;&lt;/tool_call&gt;</span> XML tags: …<span class="sp">&lt;|im_end|&gt;</span>\n<span class="sp">&lt;|im_start|&gt;</span>user\n서울 날씨 보고 우산 챙겨야 할지 알려 줘<span class="sp">&lt;|im_end|&gt;</span>\n<span class="sp">&lt;|im_start|&gt;</span>assistant\n<span class="gen">▌ 여기서부터 모델이 쓴다</span>' },
+    { n: "토크나이저", s: "토큰화", k: "ctx", shape: "정수 배열 (412개)", ms: 1.2,
+      cap: "토크나이저가 문자열을 정수 ID 배열로 바꾼다. 특수 토큰은 하나의 ID로, 한글은 대개 글자 하나가 토큰 하나 남짓으로 쪼개진다.",
+      why: "이제부터 엔진 안에서는 숫자만 오간다. 이 배열의 길이가 곧 프롬프트 토큰 수이고, 비용과 프리필 시간의 기준이다.",
+      d: () => '[<span class="sp">151644</span>, 8948, 198, …, <span class="sp">151645</span>, 198,\n <span class="sp">151644</span>, 872, 198, …(질문 토큰들)…, <span class="sp">151645</span>, 198,\n <span class="sp">151644</span>, 77091, 198]\n\n<span class="dim">151644 = &lt;|im_start|&gt; · 151645 = &lt;|im_end|&gt; · 198 = "\\n"\n8948 = "system" · 872 = "user" · 77091 = "assistant" (Qwen2.5 어휘 기준)\n길이 412 (예시)</span>' },
+    { n: "스케줄러", s: "스케줄러", k: "ctx", shape: "배치 계획", ms: 3,
+      cap: "엔진 코어의 스케줄러가 이 요청을 대기열(waiting)에서 꺼내 이번 단계 배치에 넣는다. 이미 실행 중인 다른 요청 7개는 디코드 토큰 1개씩을 낸다.",
+      why: "스케줄러는 매 단계 토큰 예산(max_num_batched_tokens)과 KV 블록 여유를 보고 배치를 짠다. 바쁜 서버라면 이 정거장에서 수백 ms를 기다릴 수 있다(6장).",
+      d: () => 'step 18,204 · 토큰 예산 8,192\n┌──────────────┬──────────┬─────────┐\n│ 요청          │ 단계      │ 토큰     │\n├──────────────┼──────────┼─────────┤\n│ <b>req-7f3a (이것)</b> │ 프리필    │ 156     │  ← 412 중 256은 캐시 적중\n│ req-11c0      │ 디코드    │ 1       │\n│ req-2b9e      │ 디코드    │ 1       │\n│ …  (5개 더)    │ 디코드    │ 1 × 5   │\n└──────────────┴──────────┴─────────┘\n합계 163 토큰 → 한 번의 forward' },
+    { n: "KV 캐시", s: "KV 블록", k: "tool", shape: "블록 테이블", ms: 0.1,
+      cap: "KV 캐시 관리자가 프롬프트를 16토큰 블록으로 나눠 해시를 계산하고, 같은 해시의 블록이 이미 있으면 재사용한다. 시스템 프롬프트와 도구 정의 256토큰(16블록)이 적중했다.",
+      why: "적중한 블록은 다시 계산하지 않는다. 남은 156토큰을 위해 새 블록 10개를 할당한다. 블록 테이블이 논리 블록을 흩어진 물리 블록에 이어 준다(5장, 7장).",
+      d: () => '논리 블록 → 물리 블록   (block_size = 16)\n <span class="hit"> 0 → #4411 </span> <span class="hit"> 1 → #4412 </span> <span class="hit"> 2 → #930  </span> … <span class="hit">15 → #2207 </span>   ← 프리픽스 캐시 적중 16블록 = 256 토큰\n 16 → #5120   17 → #77    18 → #6031  …  25 → #1408   ← 새로 할당 10블록\n\nhash(block 15) = H(hash(block 14), 토큰 240..255)\n사용 중 블록 21,604 / 27,880 (77%)' },
+    { n: "프리필", s: "프리필", k: "state", shape: "텐서 [163, 3584]", ms: 18,
+      cap: "GPU가 배치 전체(이 요청의 156토큰 + 다른 요청의 디코드 7토큰)를 28개 층에 한 번 통과시킨다. 이 요청의 156토큰 키·값이 KV 캐시에 쓰이고, 마지막 위치에서 다음 토큰의 로짓이 나온다.",
+      why: "프리필은 큰 행렬 곱이라 GPU 연산 장치를 꽉 채운다. 연산량 ≈ 2 × 7.6B × 156 ≈ 2.4 TFLOP. 캐시 적중이 없었다면 412토큰 전부를 계산했을 것이다.",
+      d: () => 'input_ids      [163]\nhidden         [163, 3584]   bf16\n× 28 층: RMSNorm → QKV 투영 → RoPE → 어텐션(KV 블록 읽기/쓰기) → MLP\n               q [163, 28, 128] · k,v [163, 4, 128]   ← GQA: KV 헤드 4개\nlogits         [8, 152064]   ← 요청마다 마지막 위치만\n\n이 요청: 새 KV 156 토큰 × 28 층 × 2 × 4 × 128 × 2 B ≈ 8.5 MiB' },
+    { n: "샘플러", s: "샘플러", k: "state", shape: "로짓 → 토큰 ID", ms: 0.1,
+      cap: "샘플러가 로짓에 temperature 0.7을 적용하고 확률 분포에서 토큰 하나를 뽑는다. 가장 확률이 높은 것은 도구 호출의 시작을 뜻하는 <tool_call>이다.",
+      why: "샘플러는 토큰을 딱 하나 고른다. 나머지 도구 호출 원문은 디코드 단계를 반복하며 한 토큰씩 나온다. 이 요청은 이제 running 큐에서 디코드를 계속한다.",
+      d: () => '다음 토큰 후보 (temperature 0.7 적용 후)\n <span class="sp">&lt;tool_call&gt;</span>   0.912  ██████████████████\n "서울"          0.041  █\n "날씨"          0.019  ▌\n "우산"          0.008  \n "네"            0.006  \n → 뽑힌 토큰: <span class="sp">&lt;tool_call&gt;</span> (id 151657)' },
+    { n: "디코드", s: "디코드 ×24", k: "state", shape: "토큰 24개", ms: 24 * 9,
+      cap: "디코드 단계를 24번 반복해 도구 호출 원문을 끝까지 쓴다. 단계마다 이 요청은 토큰 1개만 처리하지만, 가중치 15 GB와 자기 KV 캐시를 모두 읽어야 한다.",
+      why: "디코드는 메모리 대역폭에 묶인다. 배치에 다른 요청이 많을수록 같은 가중치 읽기를 나눠 쓰므로 효율이 좋아진다(4장). </tool_call> 다음 <|im_end|>가 나오면 멈춘다.",
+      d: () => '<span class="sp">&lt;tool_call&gt;</span>\n{"name": "get_weather", "arguments": {"city": "Seoul"}}\n<span class="sp">&lt;/tool_call&gt;</span><span class="sp">&lt;|im_end|&gt;</span>\n\n<span class="dim">한 단계 ≈ 9 ms (배치 8, 15 GB 가중치 + KV 읽기)\n24 토큰 × 9 ms ≈ 216 ms</span>' },
+    { n: "파서 · SSE", s: "파서·SSE", k: "user", shape: "SSE 이벤트", ms: 20,
+      cap: "API 서버의 도구 호출 파서(hermes)가 원문을 읽어 tool_calls 구조로 접고, SSE 이벤트로 흘려보낸다. 마지막 조각의 finish_reason은 tool_calls다.",
+      why: "에이전트는 이 구조를 받아 get_weather(\"Seoul\")을 실제로 실행한다. 결과를 role: tool 메시지로 붙여 다시 POST하면 여행이 처음부터 다시 시작된다. 이것이 ReAct 루프다(10장).",
+      d: () => SV.esc('data: {"id":"chatcmpl-7f3a","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"role":"assistant","content":""}}]}\n\ndata: {"id":"chatcmpl-7f3a","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"chatcmpl-tool-91be","type":"function","function":{"name":"get_weather","arguments":""}}]}}]}\n\ndata: {"id":"chatcmpl-7f3a","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\\"city\\": \\"Seoul\\"}"}}]}}]}\n\ndata: {"id":"chatcmpl-7f3a","object":"chat.completion.chunk","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}\n\ndata: [DONE]') },
+  ];
+  let cur = 0, prog = 1, view = "data";
+  const cv = SV.canvas("jy-cv", { height: (w) => (w < 560 ? 250 : 190), draw });
+  function pos(i, w, h) {
+    const two = w < 560, per = two ? 5 : 10;
+    const row = Math.floor(i / per), col = i % per, n = per;
+    const x = two ? (row === 0 ? 30 + col * ((w - 60) / (n - 1)) : w - 30 - col * ((w - 60) / (n - 1))) : 34 + col * ((w - 68) / (n - 1));
+    const y = two ? 62 + row * 110 : 80;
+    return [x, y];
+  }
+  function draw(c, w, h) {
+    const P = ST.map((_, i) => pos(i, w, h));
+    for (let i = 0; i < ST.length - 1; i++) SV.arrow(c, P[i][0], P[i][1], P[i + 1][0], P[i + 1][1], SV.alpha(SV.col(ST[i + 1].k), i < cur ? 0.9 : 0.3), { r1: 17, r2: 19, w: i < cur ? 2 : 1.2 });
+    /* 귀환: 마지막 → 첫 정거장 */
+    const [lx, ly] = P[ST.length - 1], [fx, fy] = P[0];
+    c.save(); c.strokeStyle = SV.alpha(SV.col("accent-2"), 0.5); c.setLineDash([4, 4]); c.lineWidth = 1.4; c.beginPath();
+    if (w < 560) { c.moveTo(lx, ly + 20); c.lineTo(lx, h - 14); c.lineTo(8, h - 14); c.lineTo(8, fy); c.lineTo(fx - 18, fy); }
+    else { c.moveTo(lx, ly + 20); c.lineTo(lx, h - 22); c.lineTo(fx, h - 22); c.lineTo(fx, fy + 20); }
+    c.stroke(); c.restore();
+    SV.text(c, "tool_calls → 도구 실행 → 결과를 붙여 다시 POST", w < 560 ? w / 2 : w / 2, h - (w < 560 ? 22 : 30), { size: 10.5, align: "center", color: SV.col("accent-2") });
+    ST.forEach((s, i) => {
+      const [x, y] = P[i];
+      SV.node(c, x, y, 16, s.k, String(i + 1), { glow: i === cur ? 1 : 0, dim: i > cur, fill: i === cur ? 0.35 : 0.16 });
+      SV.text(c, s.s, x, y + 30, { size: 11, weight: i === cur ? 800 : 600, align: "center", color: i === cur ? SV.col(s.k) : SV.col("text-dim") });
+    });
+    /* 이동 중인 패킷 */
+    if (cur > 0 && prog < 1) {
+      const [ax, ay] = P[cur - 1], [bx, by] = P[cur], e = SV.ease(prog);
+      c.fillStyle = SV.col(ST[cur].k); c.beginPath(); c.arc(SV.lerp(ax, bx, e), SV.lerp(ay, by, e), 6, 0, 7); c.fill();
+    }
+    const t = ST.slice(0, cur + 1).reduce((s, x) => s + x.ms, 0);
+    SV.text(c, `누적 ${t >= 1000 ? (t / 1000).toFixed(2) + " s" : t.toFixed(1) + " ms"}`, w - 10, 16, { size: 11, mono: true, align: "right", color: SV.col("text-dim") });
+  }
+  function show() {
+    const s = ST[cur];
+    const cap = SV.el("jy-cap");
+    cap.style.setProperty("--k", `var(--${s.k})`);
+    cap.innerHTML = `<b>${cur + 1}. ${s.n}</b> — ${SV.esc(s.cap)}`;
+    SV.el("jy-data").innerHTML = view === "data" ? s.d() : SV.esc(s.why);
+    SV.set("jy-o1", `${cur + 1}/${ST.length} ${s.n}`);
+    SV.set("jy-o2", s.shape);
+    SV.set("jy-o3", s.ms >= 1 ? s.ms.toFixed(s.ms < 10 ? 1 : 0) + " ms" : s.ms + " ms");
+    const t = ST.slice(0, cur + 1).reduce((a, x) => a + x.ms, 0);
+    SV.set("jy-o4", t >= 1000 ? (t / 1000).toFixed(2) + " s" : t.toFixed(1) + " ms");
+    cv.redraw();
+  }
+  const go = (i) => { cur = (i + ST.length) % ST.length; prog = 1; show(); };
+  SV.el("jy-prev").addEventListener("click", () => go(cur - 1));
+  SV.el("jy-next").addEventListener("click", () => go(cur + 1));
+  SV.seg("jy-view", (v) => { view = v; show(); });
+  let hold = 0;
+  SV.player("jy-play", SV.el("sim-journey"), (dt) => {
+    if (prog < 1) { prog = Math.min(1, prog + dt * 2.2); cv.redraw(); return; }
+    hold += dt;
+    if (hold > 2.2) { hold = 0; if (cur >= ST.length - 1) { go(0); return false; } cur++; prog = 0; show(); }
+  });
+  SV.journey = ST;
+  show();
+})();
+
+/* ---------------- 2. 지연 폭포 ---------------- */
+(function () {
+  const CFG = { l8: { N: 8.0e9, wB: 16e9, flops: 989e12, bw: 3.35e12, kvTok: 131072, tp: 1 }, l70: { N: 70.6e9, wB: 141e9, flops: 4 * 989e12, bw: 4 * 3.35e12, kvTok: 327680, tp: 4 } };
+  function model() {
+    const m = CFG[SV.el("lt-m").value], P = SV.val("lt-p"), hr = SV.val("lt-h"), O = SV.val("lt-o"), B = SV.val("lt-b"), rtt = SV.val("lt-r") / 1000, tool = SV.val("lt-t");
+    const miss = P * (1 - hr);
+    const prefill = (2 * m.N * miss) / (m.flops * 0.5) + (m.tp > 1 ? 0.004 : 0.002);
+    const tok = 0.0004 + P * 2e-7;
+    const queue = B > 48 ? (B - 48) * 0.006 : 0;
+    /* 디코드 한 단계: 가중치 1번 + 배치 전체의 KV. 평균 컨텍스트는 P + O/2 */
+    const step = (m.wB + B * m.kvTok * (P + O / 2)) / (m.bw * 0.75) + 0.002;
+    const decode = (O - 1) * step;
+    const net = rtt + (P * 4) / 50e6;
+    const ttft = net + queue + tok + prefill + step;
+    const turn = ttft + decode + 0.002;
+    return { m, P, O, B, net, queue, tok, prefill, step, decode, ttft, turn, tool, ten: 10 * (turn + tool) };
+  }
+  SV.latency = model;
+  const cv = SV.canvas("lt-cv", { aspect: 0.82, draw });
+  function draw(c, w, h) {
+    const M = model();
+    const rows = [["네트워크", M.net, "user"], ["대기", M.queue, "user"], ["토큰화·템플릿", M.tok, "ctx"], ["프리필", M.prefill, "state"], ["첫 토큰 디코드", M.step, "state"], ["나머지 디코드", M.decode, "accent"], ["도구 실행", M.tool, "accent-2"]];
+    const total = rows.reduce((s, r) => s + r[1], 0);
+    const L = Math.min(118, w * 0.32), R = w - 16, top = 16, rh = Math.min(34, (h * 0.62) / rows.length);
+    let acc = 0;
+    rows.forEach(([lb, v, k], i) => {
+      const y = top + i * rh, x0 = L + (acc / total) * (R - L), ww = Math.max(2, (v / total) * (R - L));
+      SV.text(c, lb, L - 8, y + rh / 2, { size: 11.5, align: "right", color: SV.col("text-dim") });
+      c.fillStyle = SV.alpha(SV.col(k), 0.85); SV.rrect(c, x0, y + 5, ww, rh - 10, 4); c.fill();
+      const lab = SV.ms(v);
+      const tw = c.measureText(lab).width;
+      SV.text(c, lab, x0 + ww + 6 + tw > R ? x0 - 6 : x0 + ww + 6, y + rh / 2, { size: 10.5, mono: true, align: x0 + ww + 6 + tw > R ? "right" : "left", color: SV.col("text") });
+      acc += v;
+    });
+    const yT = top + rows.length * rh + 6;
+    const xTT = L + ((M.net + M.queue + M.tok + M.prefill + M.step) / total) * (R - L);
+    c.save(); c.strokeStyle = SV.col("env"); c.setLineDash([4, 3]); c.beginPath(); c.moveTo(xTT, top); c.lineTo(xTT, yT); c.stroke(); c.restore();
+    SV.text(c, "첫 토큰", xTT, yT + 8, { size: 10.5, align: "center", weight: 700, color: SV.col("env") });
+    /* 10턴 띠 */
+    const yb = yT + 34, bw = R - L, unit = bw / 10;
+    SV.text(c, "10턴", L - 8, yb + 10, { size: 11.5, align: "right", color: SV.col("text-dim") });
+    for (let t = 0; t < 10; t++) {
+      const x = L + t * unit, f = M.turn / (M.turn + M.tool || 1);
+      c.fillStyle = SV.alpha(SV.col("state"), 0.75); c.fillRect(x + 1, yb, (unit - 2) * f, 20);
+      c.fillStyle = SV.alpha(SV.col("accent-2"), 0.75); c.fillRect(x + 1 + (unit - 2) * f, yb, (unit - 2) * (1 - f), 20);
+    }
+    SV.text(c, `LLM ${Math.round((100 * M.turn) / (M.turn + M.tool || 1))}% · 도구 ${Math.round((100 * M.tool) / (M.turn + M.tool || 1))}%`, L, yb + 36, { size: 11, color: SV.col("text-dim") });
+    SV.set("lt-o1", SV.ms(M.ttft), M.ttft > 2 ? "bad" : M.ttft < 0.5 ? "good" : "");
+    SV.set("lt-o2", `${(M.step * 1000).toFixed(1)} ms · ${Math.round(1 / M.step)}/s`);
+    SV.set("lt-o3", SV.ms(M.turn + M.tool));
+    SV.set("lt-o4", SV.ms(M.ten));
+  }
+  SV.el("lt-m").addEventListener("change", () => cv.redraw());
+  SV.wire(["lt-p", "lt-h", "lt-o", "lt-b", "lt-r", "lt-t"], () => cv.redraw(), { "lt-p": (v) => v.toLocaleString("ko-KR"), "lt-h": (v) => SV.pct(v), "lt-t": (v) => v.toFixed(1) });
+})();
+
+/* ---------------- 3. 담당 층 맞히기 ---------------- */
+SV.sortGame({ root: "sim-who", prefix: "who", names: { agent: "① 에이전트", api: "② API 서버", core: "③ 엔진 코어", gpu: "④ 모델 · GPU" }, cards: [
+  ["도구 결과를 role: \"tool\" 메시지로 messages 배열 끝에 붙인다.", "agent", "대화 상태는 에이전트가 들고 있다. 서버는 요청마다 전체 대화를 새로 받는다."],
+  ["messages와 tools를 <|im_start|>…가 박힌 한 줄의 텍스트로 바꾼다.", "api", "채팅 템플릿 렌더링은 API 서버(프런트엔드)의 일이다."],
+  ["이번 단계에 어떤 요청을 몇 토큰씩 넣을지 정한다.", "core", "스케줄러가 토큰 예산과 KV 여유를 보고 매 단계 배치를 짠다."],
+  ["프롬프트 블록의 해시를 계산해 이미 계산된 KV 블록을 찾는다.", "core", "프리픽스 캐시는 엔진 코어의 KV 캐시 관리자가 관리한다."],
+  ["앞선 토큰들의 키와 현재 토큰의 쿼리로 어텐션 가중치를 계산한다.", "gpu", "어텐션은 GPU 위 모델 forward의 일부다."],
+  ["모델이 쓴 <tool_call>{…}</tool_call> 원문을 tool_calls JSON 구조로 바꾼다.", "api", "vLLM의 도구 호출 파서는 API 서버의 출력 처리 단계에서 돈다."],
+  ["get_weather(\"Seoul\")을 실제로 호출해 날씨를 받아 온다.", "agent", "서버는 도구를 실행하지 않는다. 호출하겠다는 의사를 텍스트로 낼 뿐이다(서버 쪽 내장 도구를 가진 일부 API 제외)."],
+  ["temperature를 적용한 확률 분포에서 다음 토큰 하나를 뽑는다.", "gpu", "vLLM의 샘플러는 GPU 작업자의 모델 러너 안에서 로짓에 바로 적용된다."],
+  ["KV 캐시가 모자라 실행 중이던 요청 하나를 대기열로 내린다.", "core", "선점(preemption)은 스케줄러의 결정이다."],
+  ["생성된 토큰 ID를 글자로 되돌리고 SSE 조각으로 감싸 보낸다.", "api", "디토크나이즈와 스트리밍은 API 서버 쪽 출력 처리다."],
+  ["대화가 너무 길어지자 오래된 턴을 요약해 컨텍스트를 줄인다.", "agent", "컨텍스트 관리(압축, 요약)는 에이전트 하네스의 책임이다. 서버는 넘치면 오류를 낼 뿐이다."],
+  ["Authorization 헤더의 API 키를 검사하고 초당 요청 수를 제한한다.", "api", "인증과 속도 제한은 HTTP 앞단의 일이다. 클라우드에서는 별도 게이트웨이가 맡기도 한다."],
+]});
+</script>
+</body>
+</html>

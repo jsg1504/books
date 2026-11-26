@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>도구 호출과 ReAct 루프의 API 흐름 · ServeBook</title>
+<meta name="description" content="ReAct 에이전트가 한 작업을 끝내는 동안 오가는 모든 HTTP 요청과 응답, 엔진 안의 렌더링과 생성 원문, 도구 실행을 시퀀스 다이어그램으로 따라가고, 턴마다 커지는 컨텍스트와 비용, 도구 호출 파서와 제약 디코딩을 실험으로 본다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="react">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 10</div>
+    <h1>도구 호출과 ReAct 루프의 API 흐름</h1>
+    <p class="lead"><span class="term">ReAct</span><span class="en">reasoning and acting</span>(Yao 외, 2022)는 모델이 생각하고(Reason), 도구를 부르고(Act), 결과를 관찰하는(Observe) 과정을 반복하게 하는 패턴이다. 오늘날의 코딩 에이전트와 비서형 에이전트는 거의 모두 이 루프 위에 있다. 서빙의 관점에서 보면 ReAct 루프는 <b>같은 대화를 조금씩 늘려 가며 같은 API를 여러 번 부르는 일</b>이다. 매 턴 무엇이 오가는지, 엔진 안에서는 무엇이 렌더링되고 생성되는지, 그리고 그 반복이 비용과 지연에 무엇을 하는지를 끝까지 따라가 본다.</p>
+    <ul class="objectives">
+      <li>ReAct 루프의 한 작업에서 오가는 요청·응답의 순서와 내용을 형식별로 적을 수 있다.</li>
+      <li>턴이 늘수록 입력 토큰이 누적되어 총비용이 턴 수의 제곱에 가깝게 자라는 이유와, 프리픽스 캐시가 그것을 어떻게 바꾸는지 설명할 수 있다.</li>
+      <li>엔진의 도구 호출 파서가 모델 원문을 tool_calls로 바꾸는 과정과, 제약 디코딩이 형식 오류를 원천 차단하는 원리를 설명할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="loop">
+    <h2>한 작업, 세 번의 왕복</h2>
+    <p>에이전트 루프의 뼈대는 몇 줄이다. 모델을 부른다 → 응답에 도구 호출이 있으면 실행하고 결과를 대화에 붙인다 → 다시 부른다 → 도구 호출이 없으면 끝. 종료 조건은 Chat Completions라면 <code>finish_reason</code>이 <code>"tool_calls"</code>가 아닐 때, Anthropic이라면 <code>stop_reason</code>이 <code>"tool_use"</code>가 아닐 때다(8장에서 본 것처럼 Gemini는 내용으로 판단한다).</p>
+    <div class="code"><div class="bar">agent_loop.py</div><pre><span class="k">while</span> <span class="k">True</span>:
+    resp = client.chat.completions.<span class="f">create</span>(model=M, messages=messages, tools=TOOLS)
+    msg = resp.choices[0].message
+    messages.<span class="f">append</span>(msg)                       <span class="c"># 모델의 응답(도구 호출 포함)을 대화에 붙인다</span>
+    <span class="k">if</span> resp.choices[0].finish_reason != <span class="s">"tool_calls"</span>:
+        <span class="k">break</span>                                    <span class="c"># 최종 답</span>
+    <span class="k">for</span> call <span class="k">in</span> msg.tool_calls:               <span class="c"># 병렬 호출이면 여러 개</span>
+        result = <span class="f">run_tool</span>(call.function.name, json.<span class="f">loads</span>(call.function.arguments))
+        messages.<span class="f">append</span>({<span class="s">"role"</span>: <span class="s">"tool"</span>, <span class="s">"tool_call_id"</span>: call.id, <span class="s">"content"</span>: result})</pre></div>
+    <p>아래 실험은 “서울 날씨 보고 우산 챙겨야 할지 알려 줘”라는 작업이 LLM 호출 세 번으로 끝나는 과정을 열여섯 단계로 나눈다. 1턴에서 현재 날씨를, 2턴에서 시간대별 예보를 부르고, 3턴에서 답한다. 단계를 누르면 그 순간 오가는 실제 데이터가 나온다.</p>
+    <div class="sim" id="sim-react">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>ReAct 루프 시퀀스 — 모든 요청과 응답 따라가기</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row">
+          <div class="ctrl"><span>API 형식</span><div class="seg" id="ra-f"><button data-v="chat" class="on">Chat Completions</button><button data-v="anth">Anthropic Messages</button></div></div>
+          <div class="btns"><button class="btn" id="ra-prev">◀</button><button class="btn primary" id="ra-play">▶ 재생</button><button class="btn" id="ra-next">▶|</button></div>
+        </div>
+        <div class="steps-bar" id="ra-steps"></div>
+        <div class="anat">
+          <div class="sim-view"><canvas id="ra-cv"></canvas></div>
+          <div><p class="stepcap" id="ra-cap"></p><pre class="jsonbox sm" id="ra-data" style="max-height:360px"></pre></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">LLM 호출</span><span class="v" id="ra-o1">—</span></div>
+        <div class="stat"><span class="k">누적 입력 토큰 (그중 캐시)</span><span class="v" id="ra-o2">—</span></div>
+        <div class="stat"><span class="k">누적 출력 토큰</span><span class="v" id="ra-o3">—</span></div>
+        <div class="stat"><span class="k">경과 시간</span><span class="v" id="ra-o4">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 세로줄은 참여자(사람, 에이전트, API 서버, 엔진·GPU, 도구)이고, 화살표 하나가 한 번의 전달이다. ① 2·8·13단계의 요청 본문을 비교해 보자. 매번 <b>대화 전체</b>가 다시 간다. 새로 붙은 것은 직전 응답과 도구 결과뿐이다. ② 3·9·14단계에서 엔진은 그 대화를 템플릿으로 렌더링하는데, 9·14단계에서는 앞부분이 프리픽스 캐시에 있어 새로 붙은 부분만 프리필한다. ③ 4·10단계의 원문은 <code>&lt;tool_call&gt;</code> 태그가 든 텍스트이고, 5·11단계에서 API 서버의 파서가 그것을 tool_calls 구조로 접는다. ④ 형식을 Anthropic으로 바꾸면 같은 흐름이 system 필드, tool_use 블록, user 역할의 tool_result 블록으로 적힌다. 토큰 수와 시간은 예시값이다.</div>
+    </div>
+  </section>
+
+  <section id="growth">
+    <h2>턴마다 다시 보내는 컨텍스트</h2>
+    <p>API는 상태가 없으므로 <var>t</var>번째 호출의 입력은 시스템·도구 정의에 지금까지의 모든 턴을 더한 것이다. 턴마다 Δ 토큰씩 늘어난다면 <var>T</var>턴 동안 보내는 입력 토큰의 합은 <var>T</var>²에 비례한다. 50턴짜리 코딩 작업이라면 마지막 요청 하나에 수만 토큰, 전체로는 수백만 토큰이 오간다. 프리픽스 캐시가 이 곡선을 누른다. 캐시된 부분은 다시 프리필하지 않고(시간), 할인된 가격으로 청구된다(돈). 컨텍스트 창이 차면 에이전트 하네스가 오래된 턴을 요약하거나 잘라 내는데, 그 순간 앞부분이 바뀌어 캐시가 한 번 깨진다.</p>
+    <div class="formula"><div class="eq">입력<sub><var>t</var></sub> = <var>S</var> + (<var>t</var> − 1) · Δ &nbsp;·&nbsp; Σ<sub><var>t</var>=1..<var>T</var></sub> 입력<sub><var>t</var></sub> = <var>T</var> · <var>S</var> + Δ · <var>T</var>(<var>T</var> − 1)/2 &nbsp;·&nbsp; 캐시가 있으면 새로 계산하는 몫 ≈ Δ (턴마다)</div>
+      <div class="where"><var>S</var>: 시스템 프롬프트 + 도구 정의, Δ: 한 턴에 붙는 토큰(모델 출력 + 도구 결과). 캐시 적중 부분은 읽기 가격(예: 0.1×)으로, 나머지는 쓰기 가격(예: 1.25×)으로 계산했다.</div></div>
+    <div class="sim" id="sim-growth">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>컨텍스트 성장 계산기 — 턴 수의 제곱과 캐시</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="gr-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>턴 수 T <output id="gr-t-out"></output></span><input type="range" id="gr-t" min="2" max="80" step="1" value="40"></label>
+          <label class="ctrl"><span>시스템 + 도구 정의 S <output id="gr-s-out"></output></span><input type="range" id="gr-s" min="500" max="30000" step="500" value="12000"></label>
+          <label class="ctrl"><span>턴당 도구 결과 <output id="gr-r-out"></output></span><input type="range" id="gr-r" min="100" max="8000" step="100" value="2500"></label>
+          <label class="ctrl"><span>턴당 모델 출력 <output id="gr-o-out"></output></span><input type="range" id="gr-o" min="50" max="2000" step="50" value="300"></label>
+          <label class="ctrl"><span>컨텍스트 창 (압축 시점) <output id="gr-w-out"></output></span><input type="range" id="gr-w" min="32000" max="1000000" step="8000" value="200000"></label>
+          <label class="check"><input type="checkbox" id="gr-c" checked> 프롬프트 캐시 (쓰기 1.25× · 읽기 0.1×)</label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">마지막 턴 입력</span><span class="v" id="gr-o1">—</span></div>
+        <div class="stat"><span class="k">전체 입력 토큰</span><span class="v" id="gr-o2">—</span></div>
+        <div class="stat"><span class="k">작업 비용 (캐시 없음 → 있음)</span><span class="v" id="gr-o3">—</span></div>
+        <div class="stat"><span class="k">압축 횟수</span><span class="v" id="gr-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: 막대 하나가 한 턴의 입력이다. 초록은 캐시에서 읽은 부분, 노랑은 새로 계산한 부분, 파랑은 모델 출력이다. 선은 누적 비용(입력 3달러, 출력 15달러 / 100만 토큰)이다. ① 기본값(40턴)에서 전체 입력이 마지막 턴 입력의 스무 배를 넘는다. 막대 넓이가 삼각형인 이유다. ② 캐시를 끄면 비용 선이 가파른 곡선이 되고, 켜면 거의 직선이 된다. ③ 도구 결과를 8,000토큰으로 키우면 스물네 번째 턴에서 컨텍스트 창 20만에 닿아 압축이 일어나고, 그 턴은 앞부분이 바뀌어 캐시가 깨진다(노랑 막대가 튄다). 도구 결과를 짧게 잘라 넣는 것이 비용과 캐시 모두에 좋다. ④ 이 계산은 단순화한 것이다. 실제 압축은 요약 생성에 추가 호출이 들고, 압축 후 대화 길이는 하네스마다 다르다.</div>
+    </div>
+  </section>
+
+  <section id="parser">
+    <h2>엔진 안의 도구 호출: 파서와 제약 디코딩</h2>
+    <p>오픈 모델을 직접 서빙하면 “도구 호출”이 어떻게 만들어지는지 보인다. 모델은 학습한 형식대로 <code>&lt;tool_call&gt;{"name": …, "arguments": …}&lt;/tool_call&gt;</code> 같은 텍스트를 쓸 뿐이다. vLLM은 <code>--enable-auto-tool-choice --tool-call-parser hermes</code>처럼 모델 계열에 맞는 <span class="term">도구 호출 파서</span><span class="en">tool-call parser</span>를 켜면 이 원문을 읽어 응답의 <code>tool_calls</code>로 바꾼다. 모델이 형식을 어기면(작은따옴표, 주석, 없는 인자, 없는 도구 이름) 파싱이 실패하거나 엉뚱한 호출이 된다.</p>
+    <p><span class="term">제약 디코딩</span><span class="en">constrained decoding</span>은 이 문제를 뿌리에서 막는다. JSON 스키마(도구의 parameters)를 문법으로 컴파일하고, 매 디코드 단계마다 <b>문법상 올 수 없는 토큰의 로짓을 −∞로 가린다.</b> 모델은 형식을 어길 수 없다. vLLM은 xgrammar, guidance 같은 백엔드로 <code>response_format</code>의 JSON 스키마나 <code>tool_choice: "required"</code>·특정 도구 지정을 이렇게 처리하고, 클라우드 API도 “strict” 스키마나 구조화 출력 옵션으로 같은 보장을 판다. 마스크 계산은 CPU에서 돌아 단계당 약간의 오버헤드가 있다.</p>
+    <div class="sim" id="sim-parser">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>토큰 마스크 실험 — 자유 생성 vs 제약 디코딩</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row">
+          <div class="ctrl"><span>디코딩</span><div class="seg" id="ps-m"><button data-v="free" class="on">자유 생성</button><button data-v="cons">제약 디코딩 (스키마)</button></div></div>
+          <div class="btns"><button class="btn primary" id="ps-play">▶ 생성</button><button class="btn" id="ps-step">토큰 1개</button><button class="btn" id="ps-reset">새 시드로 다시</button></div>
+        </div>
+        <div class="two">
+          <div><p class="fmt-meta"><b>이번 단계의 다음 토큰 후보</b> · 빗금 = 문법이 가린 토큰</p><div class="sim-view"><canvas id="ps-cv"></canvas></div></div>
+          <div><p class="fmt-meta"><b>모델 원문</b></p><pre class="raw" id="ps-raw" style="height:90px"></pre><p class="fmt-meta" style="margin-top:8px"><b>파서(hermes) 결과 → API 응답</b></p><pre class="jsonbox sm" id="ps-out" style="height:150px"></pre></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">생성한 토큰</span><span class="v" id="ps-o1">—</span></div>
+        <div class="stat"><span class="k">가려진 후보 (누적)</span><span class="v" id="ps-o2">—</span></div>
+        <div class="stat"><span class="k">파서 결과</span><span class="v" id="ps-o3">—</span></div>
+        <div class="stat"><span class="k">이 방식의 형식 오류 확률</span><span class="v" id="ps-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: 도구 스키마는 <code>get_weather(city: string)</code> 하나, 추가 속성 금지, tool_choice는 required다. ① 자유 생성으로 ‘새 시드로 다시’를 여러 번 눌러 보자. 대부분 성공하지만 가끔 작은따옴표, 주석, 스키마에 없는 unit 인자, 없는 도구 이름이 섞여 파싱이 실패하거나 잘못된 호출이 된다. 단계마다 98~99%로 형식을 지켜도 열두 단계가 곱해지면 열 번에 한 번 넘게 실패한다. ② 제약 디코딩으로 바꾸면 빗금 친 후보가 아예 뽑히지 않고 남은 후보끼리 확률이 다시 나뉜다. 형식 오류 확률이 0이 된다. ③ 단, 제약은 <b>형식</b>만 보장한다. 도시를 “Seoul”로 쓸지 “서울”로 쓸지 같은 내용의 옳고 그름은 여전히 모델의 몫이다. 후보와 확률은 예시값이다.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>ReAct 루프는 같은 대화를 늘려 가며 같은 API를 반복 호출하는 일이다. 매 요청에 대화 전체가 다시 간다.</li>
+      <li>종료 조건은 형식마다 다른 종료 이유(또는 도구 호출 유무)로 판단한다. 병렬 도구 호출은 결과를 모두 돌려줘야 한다.</li>
+      <li>입력 토큰의 합은 턴 수의 제곱으로 자란다. 프리픽스 캐시와 짧은 도구 결과가 그 곡선을 누른다. 압축은 캐시를 한 번 깬다.</li>
+      <li>엔진의 도구 호출 파서는 원문 텍스트를 tool_calls로 접는다. 제약 디코딩은 스키마 밖의 토큰을 가려 형식 오류를 없앤다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. ReAct 루프의 세 번째 LLM 호출 요청에 들어 있는 것은?</p><div class="opts">
+        <button class="opt">세 번째 질문만</button>
+        <button class="opt" data-correct>시스템·도구 정의와 처음부터의 모든 메시지, 도구 호출, 도구 결과</button>
+        <button class="opt">직전 도구 결과만</button>
+      </div><div class="quiz-exp">상태 없는 API에서는 대화 전체를 다시 보낸다. 서버 저장형(Responses의 previous_response_id)은 예외다.</div></div>
+      <div class="quiz-q"><p>2. 턴당 붙는 토큰이 일정할 때, 턴 수를 두 배로 늘리면 전체 입력 토큰은 대략?</p><div class="opts">
+        <button class="opt">두 배</button>
+        <button class="opt" data-correct>네 배에 가깝게</button>
+        <button class="opt">그대로</button>
+      </div><div class="quiz-exp">Σ(S + (t−1)Δ)의 Δ 항이 T²에 비례한다.</div></div>
+      <div class="quiz-q"><p>3. vLLM에서 모델이 쓴 <code>&lt;tool_call&gt;…&lt;/tool_call&gt;</code>을 tool_calls로 바꾸려면?</p><div class="opts">
+        <button class="opt">에이전트가 정규식으로 직접 찾는다 (유일한 방법)</button>
+        <button class="opt" data-correct>--enable-auto-tool-choice와 모델에 맞는 --tool-call-parser를 켠다</button>
+        <button class="opt">temperature를 0으로 둔다</button>
+      </div><div class="quiz-exp">서버 쪽 파서가 원문을 읽어 OpenAI 형식의 tool_calls로 바꿔 준다.</div></div>
+      <div class="quiz-q"><p>4. 제약 디코딩이 보장하는 것은?</p><div class="opts">
+        <button class="opt">인자 값이 사실과 맞는다</button>
+        <button class="opt" data-correct>출력이 스키마(문법)를 어기지 않는다</button>
+        <button class="opt">응답이 더 빨라진다</button>
+      </div><div class="quiz-exp">형식만 보장한다. 값의 옳고 그름은 모델이 정하고, 마스크 계산은 약간의 오버헤드가 든다.</div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. ReAct 루프 시퀀스 ---------------- */
+(function () {
+  const LANES = [["사람", "accent-2"], ["에이전트", "accent"], ["API 서버", "ctx"], ["엔진·GPU", "state"], ["도구", "accent-2"]];
+  const SYS = "너는 날씨 비서야. 필요하면 도구를 써.", Q = "서울 날씨 보고 우산 챙겨야 할지 알려 줘";
+  const TOOLS_C = [{ type: "function", function: { name: "get_weather", parameters: { type: "object", properties: { city: { type: "string" } }, required: ["city"] } } }, { type: "function", function: { name: "get_hourly_forecast", parameters: { type: "object", properties: { city: { type: "string" }, hours: { type: "integer" } }, required: ["city", "hours"] } } }];
+  const TOOLS_A = TOOLS_C.map((t) => ({ name: t.function.name, input_schema: t.function.parameters }));
+  const R1 = { temp: 18, sky: "흐림", rain_prob: 0.4 }, R2 = { hourly: [{ h: "15시", rain_prob: 0.2 }, { h: "18시", rain_prob: 0.7 }, { h: "21시", rain_prob: 0.8 }] };
+  const ANS = "지금은 흐리고 비 올 확률이 40%지만, 저녁 6시 이후 70~80%로 올라가요. 퇴근길을 생각하면 우산을 챙기세요.";
+  const C1 = { id: "call_a1", type: "function", function: { name: "get_weather", arguments: '{"city": "Seoul"}' } };
+  const C2 = { id: "call_b2", type: "function", function: { name: "get_hourly_forecast", arguments: '{"city": "Seoul", "hours": 12}' } };
+  const chatMsgs = (n) => { const m = [{ role: "system", content: SYS }, { role: "user", content: Q }]; if (n >= 2) m.push({ role: "assistant", content: null, tool_calls: [C1] }, { role: "tool", tool_call_id: "call_a1", content: JSON.stringify(R1) }); if (n >= 3) m.push({ role: "assistant", content: null, tool_calls: [C2] }, { role: "tool", tool_call_id: "call_b2", content: JSON.stringify(R2) }); return m; };
+  const U1 = { type: "tool_use", id: "toolu_a1", name: "get_weather", input: { city: "Seoul" } }, U2 = { type: "tool_use", id: "toolu_b2", name: "get_hourly_forecast", input: { city: "Seoul", hours: 12 } };
+  const anthMsgs = (n) => { const m = [{ role: "user", content: Q }]; if (n >= 2) m.push({ role: "assistant", content: [{ type: "text", text: "현재 날씨부터 볼게요." }, U1] }, { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_a1", content: JSON.stringify(R1) }] }); if (n >= 3) m.push({ role: "assistant", content: [{ type: "text", text: "저녁 예보도 확인할게요." }, U2] }, { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_b2", content: JSON.stringify(R2) }] }); return m; };
+  const P = [412, 498, 611], HIT = [0, 400, 496], O = [23, 31, 64], TT = [0.31, 0.12, 0.13];
+  const raw = (call) => `<|im_start|>assistant\n<tool_call>\n{"name": "${call.function.name}", "arguments": ${call.function.arguments}}\n</tool_call><|im_end|>`;
+  function steps(f) {
+    const A = f === "anth";
+    const req = (n) => A ? { _meta: "POST /v1/messages", model: "claude-sonnet-4-5", max_tokens: 1024, system: SYS, tools: TOOLS_A, messages: anthMsgs(n) } : { _meta: "POST /v1/chat/completions", model: "qwen2.5-7b", tools: TOOLS_C, messages: chatMsgs(n) };
+    const res = (n) => {
+      if (A) { const content = n === 1 ? [{ type: "text", text: "현재 날씨부터 볼게요." }, U1] : n === 2 ? [{ type: "text", text: "저녁 예보도 확인할게요." }, U2] : [{ type: "text", text: ANS }]; return { id: "msg_0" + n, type: "message", role: "assistant", content, stop_reason: n < 3 ? "tool_use" : "end_turn", usage: { input_tokens: P[n - 1] - HIT[n - 1], cache_read_input_tokens: HIT[n - 1], output_tokens: O[n - 1] } }; }
+      const message = n === 1 ? { role: "assistant", content: null, tool_calls: [C1] } : n === 2 ? { role: "assistant", content: null, tool_calls: [C2] } : { role: "assistant", content: ANS };
+      return { id: "chatcmpl-" + n, choices: [{ index: 0, message, finish_reason: n < 3 ? "tool_calls" : "stop" }], usage: { prompt_tokens: P[n - 1], completion_tokens: O[n - 1], prompt_tokens_details: { cached_tokens: HIT[n - 1] } } };
+    };
+    const eng = (n) => ({ _raw: true, s: (A ? "(Anthropic 엔진 내부는 비공개. 원리는 같다)\n" : "") + `렌더링된 프롬프트 ${P[n - 1]} 토큰\n` + (HIT[n - 1] ? `프리픽스 캐시 적중 ${HIT[n - 1]} 토큰 (${Math.round((100 * HIT[n - 1]) / P[n - 1])}%) → 새로 프리필 ${P[n - 1] - HIT[n - 1]} 토큰\n` : "캐시 적중 없음 → 전부 프리필\n") + `\n…<|im_start|>user\n${Q}<|im_end|>` + (n >= 2 ? `\n<|im_start|>assistant\n<tool_call>…get_weather…</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n${JSON.stringify(R1)}\n</tool_response><|im_end|>` : "") + (n >= 3 ? `\n<|im_start|>assistant\n<tool_call>…get_hourly_forecast…</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>…</tool_response><|im_end|>` : "") + "\n<|im_start|>assistant\n▌" });
+    const note = A ? "(Anthropic 모델의 내부 형식은 공개되지 않는다. 여기서는 오픈 모델의 형식으로 그렸다)\n\n" : "";
+    const gen = (n) => ({ _raw: true, s: note + (n === 1 ? raw(C1) : n === 2 ? raw(C2) : `<|im_start|>assistant\n${ANS}<|im_end|>`) + `\n\n${O[n - 1]} 토큰 디코드 · 약 ${Math.round(O[n - 1] * 9)} ms` });
+    return [
+      { a: 0, b: 1, lab: "질문", k: "accent-2", cap: "사람이 에이전트에게 일을 맡긴다.", d: { _raw: true, s: Q }, t: 0 },
+      { a: 1, b: 2, lab: "요청 #1", k: "accent", cap: "에이전트가 시스템 프롬프트, 질문, 도구 정의 두 개를 담아 첫 요청을 보낸다.", d: req(1), t: 0.04, call: 1 },
+      { a: 2, b: 3, lab: "렌더링 · 프리필", k: "ctx", cap: "API 서버가 템플릿으로 렌더링하고 토큰화한다. 첫 요청이라 캐시 적중이 없어 전부 프리필한다.", d: eng(1), t: 0.09 },
+      { a: 3, b: 2, lab: "원문 23토큰", k: "state", cap: "모델이 학습한 형식대로 도구 호출 원문을 쓴다. 이것은 그냥 텍스트다.", d: gen(1), t: 0.21 },
+      { a: 2, b: 1, lab: A ? "stop_reason: tool_use" : "finish_reason: tool_calls", k: "ctx", cap: A ? "응답 content에 text 블록과 tool_use 블록이 함께 온다. input은 이미 객체다." : "API 서버의 도구 호출 파서가 원문을 tool_calls로 접는다. arguments는 문자열이다.", d: res(1), t: 0.04, out: 1 },
+      { a: 1, b: 4, lab: "get_weather(Seoul)", k: "accent-2", cap: "에이전트가 도구를 실제로 실행한다. 서버는 이 일에 관여하지 않는다.", d: { _raw: true, s: 'get_weather(city="Seoul")\n→ GET https://weather.example/api/now?city=Seoul' }, t: 0.6 },
+      { a: 4, b: 1, lab: "결과", k: "accent-2", cap: "도구 결과가 돌아온다. 비 올 확률 40%는 애매하다.", d: R1, t: 0 },
+      { a: 1, b: 2, lab: "요청 #2", k: "accent", cap: "에이전트가 직전 응답(도구 호출)과 도구 결과를 대화에 붙여 다시 보낸다. 앞부분은 요청 #1과 똑같다.", d: req(2), t: 0.04, call: 2 },
+      { a: 2, b: 3, lab: "캐시 적중 400", k: "env", cap: "앞부분 400토큰이 프리픽스 캐시에 있다. 새로 붙은 98토큰만 프리필한다.", d: eng(2), t: 0.03 },
+      { a: 3, b: 2, lab: "원문 31토큰", k: "state", cap: "모델이 시간대별 예보가 필요하다고 판단해 두 번째 도구를 부른다.", d: gen(2), t: 0.28 },
+      { a: 2, b: 1, lab: A ? "stop_reason: tool_use" : "finish_reason: tool_calls", k: "ctx", cap: "다시 도구 호출로 끝난 응답. 루프는 계속된다.", d: res(2), t: 0.04, out: 2 },
+      { a: 1, b: 4, lab: "get_hourly_forecast", k: "accent-2", cap: "두 번째 도구 실행.", d: { _raw: true, s: 'get_hourly_forecast(city="Seoul", hours=12)' }, t: 0.8 },
+      { a: 4, b: 1, lab: "결과", k: "accent-2", cap: "저녁 6시 이후 비 올 확률이 높다.", d: R2, t: 0 },
+      { a: 1, b: 2, lab: "요청 #3", k: "accent", cap: "대화가 또 한 번 늘었다. 세 번째 요청에는 두 번의 도구 호출과 결과가 모두 들어 있다.", d: req(3), t: 0.04, call: 3 },
+      { a: 3, b: 2, lab: "캐시 496 · 답 64토큰", k: "env", cap: "캐시 적중으로 새 115토큰만 프리필하고, 이번에는 도구가 아니라 답을 쓴다.", d: gen(3), t: 0.6 },
+      { a: 2, b: 0, lab: A ? "end_turn → 답" : "stop → 답", k: "accent", cap: A ? "stop_reason이 end_turn이라 에이전트 루프가 끝나고 사람에게 답한다." : "finish_reason이 stop이라 에이전트 루프가 끝나고 사람에게 답한다.", d: res(3), t: 0.05, out: 3 },
+    ];
+  }
+  let S = steps("chat"), cur = 0, prog = 1;
+  const fm = SV.seg("ra-f", (v) => { S = steps(v); show(); });
+  SV.el("ra-steps").innerHTML = S.map((s, i) => `<button data-i="${i}">${i + 1}</button>`).join("");
+  SV.$$("#ra-steps button").forEach((b) => b.addEventListener("click", () => { cur = +b.dataset.i; prog = 1; show(); }));
+  const cv = SV.canvas("ra-cv", { height: (w) => 70 + 16 * 25, draw });
+  function draw(c, w, h) {
+    const n = LANES.length, X = (i) => 20 + (i + 0.5) * ((w - 40) / n), top = 44, rh = 25;
+    LANES.forEach(([nm, k], i) => {
+      const hw = Math.min(76, (w - 40) / n - 4);
+      c.fillStyle = SV.alpha(SV.col(k), 0.15); SV.rrect(c, X(i) - hw / 2, 6, hw, 26, 7); c.fill(); c.strokeStyle = SV.col(k); c.stroke();
+      SV.text(c, hw < 60 ? nm.replace("API 서버", "API").replace("엔진·GPU", "엔진") : nm, X(i), 19, { size: hw < 60 ? 10 : 11, weight: 700, align: "center" });
+      c.save(); c.strokeStyle = SV.alpha(SV.col(k), 0.4); c.setLineDash([3, 4]); c.beginPath(); c.moveTo(X(i), 34); c.lineTo(X(i), h - 6); c.stroke(); c.restore();
+    });
+    S.forEach((s, i) => {
+      if (i > cur) return;
+      const y = top + i * rh + 10, on = i === cur, x1 = X(s.a), x2 = X(s.b), e = on ? SV.ease(prog) : 1;
+      const xe = SV.lerp(x1, x2, e);
+      SV.arrow(c, x1, y, xe, y, SV.alpha(SV.col(s.k), on ? 1 : 0.5), { w: on ? 2.4 : 1.4, hs: on ? 8 : 6 });
+      SV.text(c, s.lab, (x1 + x2) / 2, y - 7, { size: on ? 10.5 : 9.5, weight: on ? 800 : 500, align: "center", color: on ? SV.col(s.k) : SV.col("text-dim") });
+      SV.text(c, String(i + 1), 8, y, { size: 9.5, mono: true, color: SV.col("text-faint") });
+    });
+  }
+  function show() {
+    const s = S[cur];
+    SV.$$("#ra-steps button").forEach((b, i) => { b.classList.toggle("on", i === cur); b.classList.toggle("done", i < cur); b.style.setProperty("--k", `var(--${S[i].k})`); });
+    const cap = SV.el("ra-cap"); cap.style.setProperty("--k", `var(--${s.k})`);
+    cap.innerHTML = `<b>${cur + 1}. ${SV.esc(LANES[s.a][0])} → ${SV.esc(LANES[s.b][0])}</b> — ${SV.esc(s.cap)}`;
+    const box = SV.el("ra-data");
+    if (s.d && s.d._raw) { box.className = "raw"; box.style.maxHeight = "360px"; box.textContent = s.d.s; }
+    else { box.className = "jsonbox sm"; const d = { ...s.d }; const meta = d._meta; delete d._meta; box.innerHTML = (meta ? `<span class="dim">${SV.esc(meta)}</span>\n` : "") + SV.json(d, ["tool_calls", "tool_call_id", "tool_use", "tool_result", "finish_reason", "stop_reason", "cached_tokens", "cache_read_input_tokens"]); }
+    const calls = S.slice(0, cur + 1).filter((x) => x.call).length, outs = S.slice(0, cur + 1).filter((x) => x.out).map((x) => x.out);
+    const inTok = outs.reduce((a, n) => a + P[n - 1], 0), hit = outs.reduce((a, n) => a + HIT[n - 1], 0), outTok = outs.reduce((a, n) => a + O[n - 1], 0);
+    SV.set("ra-o1", `${calls}회`);
+    SV.set("ra-o2", `${inTok.toLocaleString()} (${hit.toLocaleString()})`);
+    SV.set("ra-o3", outTok.toLocaleString());
+    SV.set("ra-o4", SV.ms(S.slice(0, cur + 1).reduce((a, x) => a + x.t, 0)));
+    cv.redraw();
+  }
+  SV.el("ra-prev").addEventListener("click", () => { cur = Math.max(0, cur - 1); prog = 1; show(); });
+  SV.el("ra-next").addEventListener("click", () => { cur = (cur + 1) % S.length; prog = 1; show(); });
+  let hold = 0;
+  SV.player("ra-play", SV.el("sim-react"), (dt) => {
+    if (prog < 1) { prog = Math.min(1, prog + dt * 2.5); cv.redraw(); return; }
+    hold += dt; if (hold > 2.4) { hold = 0; if (cur >= S.length - 1) { cur = 0; prog = 1; show(); return false; } cur++; prog = 0; show(); }
+  });
+  SV.reactSteps = () => S.length;
+  show();
+})();
+
+/* ---------------- 2. 컨텍스트 성장 계산기 ---------------- */
+(function () {
+  const PIN = 3, POUT = 15;
+  function model() {
+    const T = SV.val("gr-t"), S = SV.val("gr-s"), R = SV.val("gr-r"), O = SV.val("gr-o"), W = SV.val("gr-w"), cache = SV.el("gr-c").checked;
+    const rows = []; let hist = 0, prevLen = 0, compact = 0, costN = 0, costC = 0, sumIn = 0;
+    for (let t = 1; t <= T; t++) {
+      let broke = false;
+      if (S + hist + 200 > W) { hist = Math.round((W - S) * 0.25); compact++; broke = true; }
+      const inp = S + hist + (t === 1 ? 200 : 0);
+      const hit = cache && t > 1 && !broke ? Math.min(prevLen, inp) : 0;
+      const miss = inp - hit;
+      costN += (inp * PIN + O * POUT) / 1e6;
+      costC += ((cache ? hit * 0.1 + miss * 1.25 : inp) * PIN + O * POUT) / 1e6;
+      rows.push({ t, inp, hit, miss, out: O, costN, costC, broke });
+      sumIn += inp;
+      prevLen = inp + O;
+      hist += O + R;
+    }
+    return { rows, sumIn, costN, costC, compact, last: rows[rows.length - 1] };
+  }
+  const cv = SV.canvas("gr-cv", { aspect: 0.82, draw });
+  function draw(c, w, h) {
+    const M = model(), T = M.rows.length, mx = Math.max(...M.rows.map((r) => r.inp + r.out)) * 1.05, cmax = Math.max(M.costN, M.costC) * 1.08;
+    const box = { l: 52, t: 14, r: w - 48, b: h - 40 };
+    const A = SV.axes(c, { box, x: [0.5, T + 0.5], y: [0, mx], xt: [1, Math.round(T / 4), Math.round(T / 2), Math.round((3 * T) / 4), T], yt: [0, mx / 2, mx].map((v) => Math.round(v)), yf: (v) => SV.si(v), xl: "턴", yl: "입력 토큰" });
+    const bw = Math.max(1.5, ((box.r - box.l) / T) * 0.72);
+    M.rows.forEach((r) => {
+      const x = A.X(r.t) - bw / 2;
+      c.fillStyle = SV.alpha(SV.col("env"), 0.8); c.fillRect(x, A.Y(r.hit), bw, box.b - A.Y(r.hit));
+      c.fillStyle = SV.alpha(SV.col(r.broke ? "guard" : "tool"), 0.85); c.fillRect(x, A.Y(r.inp), bw, A.Y(r.hit) - A.Y(r.inp));
+      c.fillStyle = SV.alpha(SV.col("accent"), 0.8); c.fillRect(x, A.Y(r.inp + r.out), bw, A.Y(r.inp) - A.Y(r.inp + r.out));
+    });
+    const YC = (v) => box.b - (v / cmax) * (box.b - box.t);
+    SV.line(c, M.rows.map((r) => [A.X(r.t), YC(r.costN)]), SV.col("guard"), 2.2, [5, 4]);
+    SV.line(c, M.rows.map((r) => [A.X(r.t), YC(r.costC)]), SV.col("text"), 2.2);
+    [0, 0.5, 1].forEach((f) => SV.text(c, "$" + (cmax * f).toFixed(2), box.r + 6, YC(cmax * f), { size: 10, mono: true, color: SV.col("text-dim") }));
+    SV.text(c, "— 캐시 있음 · - - 캐시 없음 (누적 $)", box.l + 6, box.t + 6, { size: 10.5, color: SV.col("text-dim") });
+    SV.set("gr-o1", SV.si(M.last.inp) + " 토큰");
+    SV.set("gr-o2", SV.si(M.sumIn) + ` (${(M.sumIn / M.last.inp).toFixed(1)}×)`);
+    SV.set("gr-o3", `$${M.costN.toFixed(2)} → $${M.costC.toFixed(2)}`, M.costC < M.costN * 0.6 ? "good" : "");
+    SV.set("gr-o4", `${M.compact}회`, M.compact ? "warn" : "");
+  }
+  SV.growth = model;
+  SV.el("gr-c").addEventListener("change", () => cv.redraw());
+  SV.wire(["gr-t", "gr-s", "gr-r", "gr-o", "gr-w"], () => cv.redraw(), { "gr-s": (v) => v.toLocaleString("ko-KR"), "gr-r": (v) => v.toLocaleString("ko-KR"), "gr-w": (v) => SV.si(v) });
+})();
+
+/* ---------------- 3. 토큰 마스크 실험 ---------------- */
+(function () {
+  /* [토큰, 확률, 문법상 유효] */
+  const STEPS = [
+    [["<tool_call>", 0.97, 1], ["서울", 0.015, 0], ["Sure", 0.01, 0], ["```json", 0.005, 0]],
+    [['\n{"', 0.99, 1], ["\n{'", 0.01, 0]],
+    [["name", 0.995, 1], ["function", 0.005, 0]],
+    [['": "', 1, 1]],
+    [["get_weather", 0.985, 1], ["get_forecast", 0.01, 0], ["weather", 0.005, 0]],
+    [['", "arguments": {"', 0.99, 1], ['", "args": {"', 0.01, 0]],
+    [["city", 0.985, 1], ["location", 0.01, 0], ["City", 0.005, 0]],
+    [['": "', 1, 1]],
+    [["Seoul", 0.72, 1], ["서울", 0.24, 1], ["Seoul, KR", 0.04, 1]],
+    [['"}}', 0.97, 1], ['", "unit": "c"}}', 0.02, 0], ['"}} // 서울', 0.01, 0]],
+    [["\n</tool_call>", 0.99, 1], ["\n", 0.01, 0]],
+    [["<|im_end|>", 0.985, 1], [" 날씨를 확인할게요", 0.015, 0]],
+  ];
+  let mode = "free", seed = 3, r, out, i, masked;
+  const md = SV.seg("ps-m", (v) => { mode = v; reset(true); });
+  function reset(keep) { if (!keep) seed++; r = SV.rng(seed * 7 + 1); out = []; i = 0; masked = 0; render(); }
+  function cands(k) { const C = STEPS[k].map(([t, p, v]) => ({ t, p, v, q: mode === "cons" && !v ? 0 : p })); const z = C.reduce((s, c) => s + c.q, 0); C.forEach((c) => (c.q /= z)); return C; }
+  function one() {
+    if (i >= STEPS.length) return false;
+    const C = cands(i); let u = r(), pick = C[C.length - 1];
+    for (const c of C) { if ((u -= c.q) <= 0) { pick = c; break; } }
+    if (mode === "cons") masked += C.filter((c) => !c.v).length;
+    out.push(pick); i++;
+    if (!pick.v && mode === "free" && (pick.t.includes("Sure") || pick.t.includes("서울") || pick.t.includes("날씨를"))) { /* 형식 이탈: 이후는 일반 텍스트로 끝난다 */ if (i === 1) { out.push({ t: " 서울 날씨를 알아볼게요.<|im_end|>", v: 0 }); i = STEPS.length; } }
+    render(); return true;
+  }
+  function parse(txt) {
+    const m = txt.match(/<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/);
+    if (!m) return { ok: false, why: "tool_call 태그 없음 → tool_calls 없이 content로 반환", resp: { role: "assistant", content: txt.replace(/<\|im_end\|>/, "").trim(), tool_calls: null } };
+    let o; try { o = JSON.parse(m[1]); } catch (e) { return { ok: false, why: "JSON 파싱 실패 → 원문이 content로 새어 나감", resp: { role: "assistant", content: txt.replace(/<\|im_end\|>/, "") } }; }
+    const args = o.arguments || o.args;
+    const okName = o.name === "get_weather", okArgs = o.arguments && Object.keys(o.arguments).length === 1 && typeof o.arguments.city === "string";
+    const resp = { role: "assistant", content: null, tool_calls: [{ id: "chatcmpl-tool-1", type: "function", function: { name: o.name, arguments: JSON.stringify(args || {}) } }] };
+    if (!okName) return { ok: false, why: `없는 도구 ${o.name} → 에이전트 실행 실패`, resp };
+    if (!okArgs) return { ok: false, why: "스키마 위반 인자 → 도구 쪽 검증에서 실패", resp };
+    if (!txt.trim().endsWith("<|im_end|>")) return { ok: false, why: "호출 뒤에 군더더기 텍스트", resp };
+    return { ok: true, why: "정상 tool_calls", resp };
+  }
+  const cv = SV.canvas("ps-cv", { aspect: 0.62, draw });
+  function draw(c, w, h) {
+    const k = Math.min(i, STEPS.length - 1), C = cands(k), L = Math.min(150, w * 0.42), R = w - 50, rh = Math.min(34, (h - 20) / 4);
+    SV.text(c, i >= STEPS.length ? "생성 끝 (마지막 단계 표시)" : `단계 ${i + 1} / ${STEPS.length}`, 6, 10, { size: 11, weight: 700, color: SV.col("text-dim") });
+    C.forEach((cd, j) => {
+      const y = 22 + j * rh;
+      SV.text(c, JSON.stringify(cd.t).slice(1, -1).slice(0, 22), L - 6, y + rh / 2, { size: 11, mono: true, align: "right", color: cd.v ? SV.col("text") : SV.col("guard") });
+      const ww = (R - L) * cd.q;
+      if (mode === "cons" && !cd.v) { c.save(); c.strokeStyle = SV.alpha(SV.col("guard"), 0.6); for (let x = L; x < L + 50; x += 5) { c.beginPath(); c.moveTo(x, y + rh - 6); c.lineTo(x + 5, y + 6); c.stroke(); } c.restore(); SV.text(c, "가림", L + 56, y + rh / 2, { size: 10.5, color: SV.col("guard") }); }
+      else { c.fillStyle = SV.alpha(SV.col(cd.v ? "state" : "guard"), 0.8); SV.rrect(c, L, y + 6, Math.max(2, ww), rh - 12, 3); c.fill(); SV.text(c, SV.pct(cd.q, 1), L + ww + 6, y + rh / 2, { size: 10.5, mono: true, color: SV.col("text-dim") }); }
+    });
+  }
+  function render() {
+    const txt = out.map((o) => o.t).join("");
+    SV.el("ps-raw").innerHTML = out.map((o) => `<span class="${o.v ? "" : "gen"}" style="${o.v ? "" : "color:var(--guard)"}">${SV.esc(o.t)}</span>`).join("") + (i < STEPS.length ? '<span class="dim">▌</span>' : "");
+    const done = i >= STEPS.length, P = done ? parse(txt) : null;
+    SV.el("ps-out").innerHTML = P ? SV.json(P.resp) : '<span class="dim">생성이 끝나면 파서가 원문을 읽습니다</span>';
+    const pFail = mode === "cons" ? 0 : 1 - STEPS.reduce((a, s) => a * s.filter((x) => x[2]).reduce((b, x) => b + x[1], 0), 1);
+    SV.set("ps-o1", `${out.length}`);
+    SV.set("ps-o2", String(masked));
+    SV.set("ps-o3", P ? (P.ok ? "✓ " : "✗ ") + P.why : "—", P ? (P.ok ? "good" : "bad") : "");
+    SV.set("ps-o4", SV.pct(pFail, 1), pFail > 0 ? "warn" : "good");
+    cv.redraw();
+  }
+  SV.parserRate = (m, N = 400) => { const save = mode; mode = m; let fail = 0; for (let s = 0; s < N; s++) { seed = 1000 + s; r = SV.rng(seed * 7 + 1); out = []; i = 0; masked = 0; while (one()); if (!parse(out.map((o) => o.t).join("")).ok) fail++; } mode = save; reset(true); return fail / N; };
+  SV.el("ps-step").addEventListener("click", () => { if (!one()) reset(); });
+  SV.el("ps-reset").addEventListener("click", () => reset());
+  let acc = 0;
+  SV.player("ps-play", SV.el("sim-parser"), (dt) => { if (i >= STEPS.length) reset(); acc += dt; if (acc > 0.35) { acc = 0; if (!one()) return false; } });
+  reset(true);
+})();
+</script>
+</body>
+</html>
