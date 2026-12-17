@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>언제 말을 걸까 · AideBook</title>
+<meta name="description" content="먼저 말을 거는 비서의 결정 이론. 거짓 알림과 놓친 도움의 값으로 문턱을 정하고, 지금·브리핑·침묵을 가르고, 신뢰가 닳는 속도와 아침 브리핑의 순위를 실험한다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<style>
+  .rank { display: grid; gap: 5px; }
+  .rank > div { display: grid; grid-template-columns: 22px minmax(0, 1fr) 74px; gap: 8px; align-items: center; font-size: 13.5px; line-height: 1.4; padding: 5px 8px; border-radius: 7px; border: 1px solid transparent; color: var(--text-dim); }
+  .rank > div.in { background: color-mix(in srgb, var(--accent) 9%, var(--bg)); border-color: color-mix(in srgb, var(--accent) 30%, transparent); color: var(--text); }
+  .rank .n { font-family: var(--mono); font-size: 12px; color: var(--text-faint); }
+  .rank .b { height: 7px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+  .rank .b i { display: block; height: 100%; background: var(--accent); }
+  .rank .need { font-size: 11px; color: var(--env); font-weight: 700; white-space: nowrap; }
+</style>
+</head>
+<body data-root="../" data-chapter="interrupt">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 04</div>
+    <h1>언제 말을 걸까</h1>
+    <p class="lead">비서가 깨어나 무언가를 발견했다. 지금 말할까, 나중에 말할까, 말하지 말까? 너무 자주 말하면 사람은 알림을 끄고, 너무 조용하면 있으나 마나다. 이 장은 이 고민을 감이 아니라 셈으로 다룬다. 끼어드는 값과 놓치는 값을 저울에 올리고, 신뢰가 닳는 속도를 재고, 아침 브리핑 한 통에 무엇을 담을지 정한다.</p>
+    <ul class="objectives">
+      <li>거짓 알림과 놓친 도움의 값으로 말을 걸 문턱을 계산할 수 있다.</li>
+      <li>소식을 지금, 브리핑, 침묵으로 가르는 기준을 말할 수 있다.</li>
+      <li>알림을 많이 보낼수록 전달되는 도움이 줄어드는 까닭을 설명할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="cost">
+    <h2>말해도 실수, 안 해도 실수</h2>
+    <p>비서가 틀리는 방법은 두 가지다. 쓸데없는 일로 부르는 <span class="term">거짓 알림</span><span class="en">false alarm</span>과, 필요한데도 입을 다무는 <span class="term">놓친 도움</span><span class="en">missed help</span>이다. 둘을 한꺼번에 없앨 수는 없다. 문턱을 높이면 거짓 알림이 줄고 놓친 도움이 는다. 그러니 물어야 할 것은 “어느 쪽 실수가 더 비싼가”다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 268" role="img" aria-label="말하기와 침묵, 필요했음과 필요 없었음으로 나눈 네 칸. 필요했고 말했으면 도움이 된다. 필요했는데 침묵했으면 놓친 도움으로 값 C_FN을 치른다. 필요 없는데 말했으면 거짓 알림으로 값 C_FA를 치른다. 필요 없고 침묵했으면 아무 일도 없다.">
+        <g transform="translate(150,48)">
+          <rect width="270" height="88" rx="12" class="soft-env"/><text x="135" y="36" text-anchor="middle" class="t-b" style="font-size:17px">도움이 됐다</text><text x="135" y="62" text-anchor="middle" class="t-dim">“회의가 겹쳐요”</text>
+          <g transform="translate(284,0)"><rect width="270" height="88" rx="12" class="soft-guard"/><text x="135" y="30" text-anchor="middle" class="t-b" style="font-size:17px">거짓 알림</text><text x="135" y="52" text-anchor="middle" class="t-dim">“할인이 곧 끝나요”</text><text x="135" y="74" text-anchor="middle" class="t-mono">값 C_FA: 집중이 깨지고 신뢰가 닳는다</text></g>
+          <g transform="translate(0,102)"><rect width="270" height="88" rx="12" class="soft-guard"/><text x="135" y="30" text-anchor="middle" class="t-b" style="font-size:17px">놓친 도움</text><text x="135" y="52" text-anchor="middle" class="t-dim">비행기가 당겨진 줄 몰랐다</text><text x="135" y="74" text-anchor="middle" class="t-mono">값 C_FN: 손해가 그대로 남는다</text></g>
+          <g transform="translate(284,102)"><rect width="270" height="88" rx="12" class="soft-user"/><text x="135" y="36" text-anchor="middle" class="t-b" style="font-size:17px">아무 일도 없다</text><text x="135" y="62" text-anchor="middle" class="t-dim">잘한 침묵. 아무도 모른다</text></g>
+        </g>
+        <text x="285" y="32" text-anchor="middle" class="t-b">필요한 일이었다</text><text x="569" y="32" text-anchor="middle" class="t-b">필요 없는 일이었다</text>
+        <text x="134" y="98" text-anchor="end" class="t-b">말을 걸었다</text><text x="134" y="200" text-anchor="end" class="t-b">침묵했다</text>
+        <g transform="translate(722,74)"><text y="0" class="t-dim">비서의 잘한 일 중</text><text y="18" class="t-dim">절반은 눈에</text><text y="36" class="t-dim">보이지 않는다</text><path d="M-6 50C-20 82 -16 100 -16 106" stroke="var(--axis)" fill="none" stroke-dasharray="3 3"/></g>
+      </svg>
+      <figcaption><b>그림 4-1.</b> 말하기의 네 가지 결과. 두 빨간 칸의 값은 사람과 상황에 따라 다르다. 새벽 3시의 거짓 알림은 오후 3시의 거짓 알림보다 훨씬 비싸다.</figcaption>
+    </figure>
+    <p>필요할 확률이 <var>p</var>라고 어림했다고 하자. 침묵하면 평균 <var>p</var>·C<sub>FN</sub>을 잃고, 말하면 평균 (1 − <var>p</var>)·C<sub>FA</sub>를 잃는다. 앞의 것이 더 크면 말하는 편이 낫다.</p>
+    <div class="formula"><div class="eq">말을 건다 &nbsp;⇔&nbsp; <var>p</var> ≥ <span class="frac"><span>C<sub>FA</sub></span><span>C<sub>FA</sub> + C<sub>FN</sub></span></span></div>
+      <div class="where">놓친 도움이 거짓 알림보다 네 배 비싸면 문턱은 1 ∕ (1 + 4) = 20%다. 2026년에 발표된 PRISM은 한 걸음 더 나아가 C<sub>FN</sub> 앞에 ‘정말 도움이 필요한 상황일 확률’을 곱했다. 필요가 적어 보일수록 문턱이 올라간다.<sup class="ref"><a href="#sources">1</a></sup></div></div>
+    <div class="sim" id="sim-threshold">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>말을 걸 문턱 정하기</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="th-cv"></canvas></div><div class="sim-view" style="margin-top:10px"><canvas id="th-cv2"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>지금 나는</span><div class="seg" id="th-w"><button data-v="1" class="on">낮, 쉬는 중</button><button data-v="4">회의 중</button><button data-v="12">자는 중</button></div></div>
+          <label class="ctrl"><span>말을 걸 문턱 p <output id="th-t-out"></output></span><input type="range" id="th-t" min="1" max="95" step="1" value="50"></label>
+          <label class="ctrl"><span>거짓 알림 한 번의 값 C_FA <output id="th-a-out"></output></span><input type="range" id="th-a" min="0.5" max="10" step="0.5" value="1"></label>
+          <label class="ctrl"><span>놓친 도움 한 번의 값 C_FN <output id="th-n-out"></output></span><input type="range" id="th-n" min="1" max="20" step="1" value="4"></label>
+          <label class="ctrl"><span>비서가 나를 아는 정도 <output id="th-d-out"></output></span><input type="range" id="th-d" min="0.5" max="3.5" step="0.1" value="1.6"></label>
+          <div class="btns"><button class="btn primary" id="th-go">가장 싼 문턱으로</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">하루 거짓 알림</span><span class="v" id="th-o1">—</span></div>
+        <div class="stat"><span class="k">하루 놓친 도움 (6번 중)</span><span class="v" id="th-o2">—</span></div>
+        <div class="stat"><span class="k">하루에 치르는 값</span><span class="v" id="th-o3">—</span></div>
+        <div class="stat"><span class="k">공식이 주는 문턱</span><span class="v" id="th-o4">—</span></div>
+      </div>
+      <div class="sim-note">하루에 소식 40건이 들어오고 그중 6건만 정말 필요하다고 가정한다. 언덕의 높이는 보기 쉽게 맞추었다. ① 문턱을 좌우로 움직여 아래 그림의 골짜기를 찾아보자. 공식이 준 20%가 바로 그 자리다. ② “자는 중”으로 바꾸면 깨우는 값이 12배가 되어 문턱이 75%로 뛴다. 같은 소식도 밤에는 아침까지 기다려야 한다. ③ 비서가 나를 아는 정도를 3으로 올려 보자. 두 언덕이 갈라지면서 치르는 값이 3분의 1로 떨어진다. 문턱을 잘 정하는 것보다 나를 잘 아는 것이 더 큰 개선이다(8장).</div>
+    </div>
+    <p>PRISM은 이렇게 문턱을 계산해 말을 걸 때와 아닐 때를 가르는 모델을 훈련했고, 강한 비교 모델보다 거짓 알림이 22.78% 줄고 F1 점수가 20.14% 올랐다고 보고했다.<sup class="ref"><a href="#sources">1</a></sup></p>
+  </section>
+
+  <section id="triage">
+    <h2>지금, 브리핑, 침묵</h2>
+    <p>선택지는 둘이 아니라 셋이다. 필요한 소식이지만 급하지 않으면 모아 두었다가 한 번에 전하면 된다. 끼어드는 값은 여러 건을 묶어도 한 번만 치르기 때문이다. 가르는 기준은 두 가지다. <b>중요한가</b>(놓치면 얼마나 손해인가), 그리고 <b>기다릴 수 있는가</b>(다음 브리핑까지 기다려도 손쓸 시간이 남는가).</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 330" role="img" aria-label="가로축은 기다릴 수 있는 정도, 세로축은 놓쳤을 때의 손해인 지도. 손해가 크고 기다릴 수 없으면 지금 알린다. 손해가 크지만 기다릴 수 있으면 브리핑에 담는다. 손해가 작으면 침묵하고 기록만 한다.">
+        <g transform="translate(90,16)">
+          <path d="M0 0H330C330 80 300 150 0 190Z" class="f-acc2-soft" style="stroke:none"/><path d="M330 0H720V190H0C300 150 330 80 330 0Z" class="soft-state" style="stroke:none"/><rect y="190" width="720" height="84" class="soft-user" style="stroke:none"/>
+          <path d="M0 0V274H720" stroke="var(--axis)" stroke-width="2" fill="none"/>
+          <text x="88" y="34" class="t-b" style="font-size:18px">지금 알린다</text><text x="560" y="34" class="t-b" style="font-size:18px">브리핑에 담는다</text><text x="560" y="262" class="t-b" style="font-size:18px">침묵하고 기록한다</text>
+          <g><circle cx="46" cy="76" r="6" fill="var(--accent-2)"/><text x="60" y="80" class="t">낯선 카드 결제</text><circle cx="100" cy="112" r="6" fill="var(--accent-2)"/><text x="114" y="116" class="t">한 시간 뒤 회의가 겹침</text><circle cx="70" cy="148" r="6" fill="var(--accent-2)"/><text x="84" y="152" class="t">지금 출발해야 안 늦음</text></g>
+          <g><circle cx="400" cy="80" r="6" fill="var(--state)"/><text x="414" y="84" class="t">금요일 비행기 시각 변경</text><circle cx="470" cy="118" r="6" fill="var(--state)"/><text x="484" y="122" class="t">사흘째 답장 못 한 메일</text><circle cx="396" cy="152" r="6" fill="var(--state)"/><text x="410" y="156" class="t">내일 마감인 공과금</text></g>
+          <g><circle cx="60" cy="226" r="6" fill="var(--user)"/><text x="74" y="230" class="t">오늘까지인 할인</text><circle cx="290" cy="216" r="6" fill="var(--user)"/><text x="304" y="220" class="t">택배 문 앞 도착</text><circle cx="230" cy="250" r="6" fill="var(--user)"/><text x="244" y="254" class="t">뉴스레터, 단톡방 잡담</text></g>
+        </g>
+        <text x="450" y="314" text-anchor="middle" class="t-dim">기다릴 수 있는 시간 →</text><text transform="translate(72,150) rotate(-90)" text-anchor="middle" class="t-dim">놓쳤을 때의 손해 →</text>
+      </svg>
+      <figcaption><b>그림 4-2.</b> 소식의 지도. 왼쪽 아래의 “오늘까지인 할인”을 눈여겨보자. 급해 보이지만 놓쳐도 손해가 작다. 급함과 중요함은 다르다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-inbox">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>내가 비서라면: 지금, 브리핑, 침묵</h3></div>
+      <div class="sim-body">
+        <div class="sort-card" id="ib-card"></div>
+        <div class="bins">
+          <button data-v="now" style="--k:var(--accent-2)">지금<br><small>바로 알린다</small></button>
+          <button data-v="brief" style="--k:var(--state)">브리핑<br><small>다음 묶음에 담는다</small></button>
+          <button data-v="mute" style="--k:var(--user)">침묵<br><small>기록만 한다</small></button>
+        </div>
+        <div class="verdict" id="ib-fb">지금 시각과 내 상황을 함께 읽고 고르세요.</div>
+        <div class="budget"><i id="ib-bar" style="width:0"></i></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">진행</span><span class="v" id="ib-o1">—</span></div>
+        <div class="stat"><span class="k">맞힌 수</span><span class="v" id="ib-o2">0</span></div>
+      </div>
+      <div class="sim-note">같은 소식도 상황이 바뀌면 답이 바뀐다. 정답은 이 책의 기준이고 사람마다 다를 수 있다. 그래서 좋은 비서는 내 반응을 보고 기준을 고쳐 간다. “이런 건 앞으로 안 알려 줘도 돼”라는 한마디가 값진 신호다.</div>
+    </div>
+  </section>
+
+  <section id="trust">
+    <h2>신뢰는 닳는다</h2>
+    <p>거짓 알림의 값은 그 순간의 짜증으로 끝나지 않는다. 쓸데없는 알림이 쌓이면 사람은 알림 전체를 무시하기 시작하고, 정작 중요한 소식까지 함께 묻힌다. 양치기 소년 이야기와 같다. 그래서 하루에 말을 걸 수 있는 횟수를 <b>예산</b>으로 정해 두고, 값진 것부터 쓰는 설계가 나온다. 질문을 한 번에서 세 번까지만 하게 묶은 2026년의 한 실험에서는 사용자의 주의를 쓰는 값이 36~73% 줄고, 과제 성과는 86~94%가 남았다.<sup class="ref"><a href="#sources">2</a></sup></p>
+    <div class="formula"><div class="eq">내일의 주의 = 오늘의 주의 + 회복 − 닳음 × (쓸데없는 알림 수) × 오늘의 주의<br>전달된 도움 = 주의 × (쓸모 있는 알림 수)</div>
+      <div class="where">주의는 알림이 왔을 때 실제로 읽을 확률이다. 알림을 늘리면 쓸모 있는 알림도 조금 늘지만 주의가 더 빨리 준다. 그래서 전달된 도움에는 꼭대기가 있다.</div></div>
+    <div class="sim" id="sim-budget">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>하루 몇 번까지 말을 걸까</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="bg-cv"></canvas></div><div class="sim-view" style="margin-top:10px"><canvas id="bg-cv2"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>하루 알림 수 <output id="bg-k-out"></output></span><input type="range" id="bg-k" min="1" max="30" step="1" value="12"></label>
+          <label class="ctrl"><span>비서의 눈썰미 <output id="bg-s-out"></output></span><input type="range" id="bg-s" min="1" max="12" step="0.5" value="4"></label>
+          <label class="ctrl"><span>쓸데없는 알림 하나에 닳는 주의 <output id="bg-l-out"></output></span><input type="range" id="bg-l" min="0.5" max="10" step="0.5" value="3"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">쓸모 있는 알림</span><span class="v" id="bg-o1">—</span></div>
+        <div class="stat"><span class="k">두 달 뒤 알림을 읽을 확률</span><span class="v" id="bg-o2">—</span></div>
+        <div class="stat"><span class="k">하루에 전달된 도움</span><span class="v" id="bg-o3">—</span></div>
+        <div class="stat"><span class="k">가장 좋은 알림 수</span><span class="v" id="bg-o4">—</span></div>
+      </div>
+      <div class="sim-note">비서는 알릴 만한 순서대로 줄을 세워 위에서부터 보낸다. 아래로 갈수록 쓸모 있을 확률이 떨어진다. ① 12번에서 시작해 4번까지 줄여 보자. 알림은 3분의 1인데 전달된 도움은 1.8배로 는다. ② 30번으로 올리면 쓸모 있는 알림은 4.3개로 조금 늘지만 읽을 확률이 10% 아래로 떨어져, 전달된 도움은 4번 보낼 때의 4분의 1도 안 된다. ③ 눈썰미를 10으로 올리면 가장 좋은 알림 수가 4번에서 7번으로 늘어난다. 더 말할 자격은 더 잘 맞혀야 생긴다. 모형의 숫자는 가정이다.</div>
+    </div>
+  </section>
+
+  <section id="brief">
+    <h2>아침 브리핑 한 통</h2>
+    <p>브리핑은 급하지 않은 소식을 모아 한 번에 전하는 그릇이다. 끼어드는 값을 하루 한 번으로 묶는 셈이니 값싸지만, 길어지면 아무도 읽지 않는다. 밤새 모인 열두 가지 소식에서 다섯 개만 고른다면 무엇을 기준으로 줄을 세울까?</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 330" role="img" aria-label="잘 만든 아침 브리핑의 해부. 첫 줄에 결정이 필요한 일, 그다음 바뀐 일정, 그다음 참고할 소식이 온다. 각 항목에는 근거 링크와 바로 누를 수 있는 행동이 붙어 있고, 맨 아래에는 담지 않은 것의 개수가 적혀 있다.">
+        <g transform="translate(290,10)"><rect width="280" height="310" rx="26" fill="var(--text)" opacity=".9"/><rect x="8" y="8" width="264" height="294" rx="20" class="f-elev"/>
+          <text x="26" y="38" class="t-b" style="font-size:15px">좋은 아침이에요</text><text x="254" y="38" text-anchor="end" class="t-mono">07:00</text>
+          <rect x="20" y="50" width="240" height="66" rx="9" class="f-acc2-soft"/><text x="32" y="72" class="t-b">지원 님 메일, 답장 사흘째</text><text x="32" y="90" class="t-dim">초안을 써 뒀어요</text><g transform="translate(172,84)"><rect width="76" height="24" rx="12" fill="var(--accent)"/><text x="38" y="16" text-anchor="middle" class="t-b" style="fill:var(--bg-elev);font-size:11.5px">보고 보내기</text></g>
+          <rect x="20" y="124" width="240" height="50" rx="9" class="soft-tool"/><text x="32" y="145" class="t-b">금요일 비행기 40분 앞당김</text><text x="32" y="163" class="t-dim">10:20 → 09:40 · 항공사 메일</text>
+          <rect x="20" y="182" width="240" height="38" rx="9" class="soft-tool"/><text x="32" y="205" class="t-b">10시 회의, 3층으로 변경</text>
+          <rect x="20" y="228" width="240" height="38" rx="9" class="f-surface"/><text x="32" y="251" class="t">저녁에 비. 우산을 챙기세요</text>
+          <text x="140" y="288" text-anchor="middle" class="t-dim">이 밖에 8건은 담지 않았어요 · 보기</text></g>
+        <g stroke="var(--axis)" stroke-dasharray="3 3" fill="none"><path d="M262 78H306"/><path d="M262 148H306"/><path d="M262 250H306"/><path d="M544 106H600"/><path d="M552 164H600"/><path d="M508 294H600"/></g>
+        <g text-anchor="end"><text x="254" y="74" class="t-b">1. 결정이 필요한 일</text><text x="254" y="92" class="t-dim">내가 움직여야 끝나는 것부터</text><text x="254" y="144" class="t-b">2. 어제와 달라진 일</text><text x="254" y="162" class="t-dim">이미 아는 일정은 되풀이하지 않는다</text><text x="254" y="246" class="t-b">3. 알아 두면 좋은 일</text><text x="254" y="264" class="t-dim">한 줄이면 충분하다</text></g>
+        <g><text x="606" y="102" class="t-b">바로 할 수 있는 행동</text><text x="606" y="120" class="t-dim">읽고 나서 앱을 찾지 않게</text><text x="606" y="160" class="t-b">근거</text><text x="606" y="178" class="t-dim">어디서 알았는지 밝힌다</text><text x="606" y="290" class="t-b">침묵의 흔적</text><text x="606" y="308" class="t-dim">무엇을 뺐는지 확인할 수 있게</text></g>
+      </svg>
+      <figcaption><b>그림 4-3.</b> 잘 만든 브리핑의 해부. 맨 아래의 “담지 않았어요”가 중요하다. 침묵한 것을 나중에 들춰 볼 수 있어야 비서의 판단을 고칠 수 있다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-brief">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>브리핑 조립하기: 무엇을 무겁게 볼까</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row">
+          <label class="ctrl" style="flex:1;min-width:130px"><span>급함 <output id="br-u-out"></output></span><input type="range" id="br-u" min="0" max="3" step="0.1" value="3"></label>
+          <label class="ctrl" style="flex:1;min-width:130px"><span>중요함 <output id="br-i-out"></output></span><input type="range" id="br-i" min="0" max="3" step="0.1" value="0"></label>
+          <label class="ctrl" style="flex:1;min-width:130px"><span>내가 할 일 <output id="br-a-out"></output></span><input type="range" id="br-a" min="0" max="3" step="0.1" value="0"></label>
+          <label class="ctrl" style="flex:1;min-width:130px"><span>새로움 <output id="br-n-out"></output></span><input type="range" id="br-n" min="0" max="3" step="0.1" value="1"></label>
+          <label class="check"><input type="checkbox" id="br-g"> 비슷한 소식은 하나로 묶기</label>
+        </div>
+        <div class="stage"><div class="rank" id="br-list"></div><div class="phone"><div class="ph-top"><span>07:00</span><i></i><span>▮▮▮</span></div><div class="ph-body" id="br-ph"></div></div></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">담은 다섯 개 중 정말 필요했던 것</span><span class="v" id="br-o1">—</span></div>
+        <div class="stat"><span class="k">빠뜨린 것</span><span class="v" id="br-o2">—</span></div>
+      </div>
+      <div class="sim-note">소식마다 네 가지 특징이 0에서 1까지 매겨져 있고, 무게를 곱해 더한 값으로 줄을 세운다. “필요했음”은 하루가 끝난 뒤 되돌아본 정답이다. ① 처음 설정은 급한 것만 앞세운다. 끝나 가는 할인과 같은 회의의 소식 세 개가 자리를 차지하고, 필요한 것은 두 개뿐이다. ② 중요함과 “내가 할 일”을 급함만큼 올리고 새로움을 0으로 내려 보자. 넷까지 맞는다. ③ 여기서 무게를 어떻게 바꿔도 다섯 개는 안 된다. 비슷한 소식 묶기를 켜야 모두 맞는다. 순위는 점수만으로 정해지지 않고, 이미 담은 것과 겹치는지도 봐야 한다.</div>
+    </div>
+    <div class="prods">
+      <h4>제품에서는 <small>2026년 12월 기준 공개 자료</small></h4>
+      <div class="row">
+        <div class="prod p-muse"><b class="nm">Muse</b>일을 마치면 결과가 꺼내 놓을 만한지 따로 평가한다. 먼저 거는 말은 “끼어들 값어치가 있어야” 하고 문턱이 높아야 한다고 설명한다. 끄거나, 줄이거나, 늘려 달라고 말로 부탁할 수 있다.<sup class="ref"><a href="#sources">3</a></sup></div>
+        <div class="prod p-duet"><b class="nm">Claude Duet</b>아침 브리핑을 보내고 낮에는 챙겨야 할 일이 있을 때만 알린다. 대화를 잘못 읽거나 급한 정도를 잘못 판단할 수 있다고 스스로 밝힌다.<sup class="ref"><a href="#sources">4</a></sup></div>
+        <div class="prod p-pickle"><b class="nm">Pickle</b>새벽 1시 22분에 전화를 부탁하자 상대가 깰 수 있다고 알리고 “지금 전화”, “아침에 전화”, “비서에게 전달”을 물었다는 체험기가 있다. 끼어드는 값은 나뿐 아니라 상대방에게도 있다.<sup class="ref"><a href="#sources">5</a></sup></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>비서는 거짓 알림과 놓친 도움, 두 가지로 틀린다. 문턱은 두 실수의 값으로 정한다.</li>
+      <li>필요하지만 기다릴 수 있는 소식은 브리핑에 모은다. 끼어드는 값은 묶음마다 한 번이다.</li>
+      <li>쓸데없는 알림은 신뢰를 깎아 다음 알림까지 묻는다. 그래서 전달된 도움에는 가장 좋은 알림 수가 있다.</li>
+      <li>더 자주 말할 자격은 더 잘 맞혀야 생긴다. 문턱을 조율하는 것보다 나를 잘 아는 것이 더 큰 개선이다.</li>
+      <li>무엇에 침묵했는지 들춰 볼 수 있어야 비서의 판단을 고칠 수 있다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 거짓 알림의 값이 3, 놓친 도움의 값이 9다. 말을 걸 문턱은?</p><div class="opts">
+        <button class="opt" data-correct>25%</button>
+        <button class="opt">33%</button>
+        <button class="opt">75%</button>
+      </div><div class="quiz-exp">3 ∕ (3 + 9) = 25%. 놓치는 쪽이 세 배 비싸므로 네 번에 한 번만 맞을 것 같아도 말하는 편이 낫다.</div></div>
+      <div class="quiz-q"><p>2. 금요일 비행기가 당겨졌다는 소식을 수요일 새벽 5시 40분에 알았다. 알맞은 처리는?</p><div class="opts">
+        <button class="opt">바로 알린다</button>
+        <button class="opt" data-correct>아침 브리핑에 담는다</button>
+        <button class="opt">기록만 한다</button>
+      </div><div class="quiz-exp">놓치면 손해가 크지만 이틀의 여유가 있다. 깨울 까닭은 없고, 빠뜨려서도 안 된다.</div></div>
+      <div class="quiz-q"><p>3. 하루 알림을 4번에서 30번으로 늘렸더니 전달된 도움이 줄었다. 가장 알맞은 설명은?</p><div class="opts">
+        <button class="opt">쓸모 있는 알림의 수가 줄었다</button>
+        <button class="opt" data-correct>쓸데없는 알림이 주의를 닳게 해 쓸모 있는 알림도 읽히지 않았다</button>
+        <button class="opt">비서의 모델이 느려졌다</button>
+      </div><div class="quiz-exp">쓸모 있는 알림은 조금 늘었다. 줄어든 것은 읽을 확률이다.</div></div>
+      <div class="quiz-q"><p>4. “오늘까지인 할인”을 침묵 쪽에 두는 까닭은?</p><div class="opts">
+        <button class="opt">급하지 않아서</button>
+        <button class="opt" data-correct>급하지만 놓쳐도 손해가 작아서</button>
+        <button class="opt">비서가 알 수 없는 정보라서</button>
+      </div><div class="quiz-exp">급함은 기다릴 수 있는지의 문제이고, 중요함은 놓쳤을 때의 손해다. 둘을 섞으면 광고가 브리핑을 차지한다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>PRISM, <a href="https://arxiv.org/abs/2602.01532">arXiv:2602.01532</a>(ICLR 2026). 받아들일 확률이 C_FA ∕ (C_FA + p_need·C_FN) 이상일 때만 개입한다.</li>
+      <li>Ask Less, Ask Better, <a href="https://arxiv.org/abs/2610.24411">arXiv:2610.24411</a>. 고객 상담 네 분야에서 여덟 모델로 질문 예산을 시험했다.</li>
+      <li>Meta, <a href="https://muse.ai/blog/how-we-designed-muse">How we designed Muse</a>. 먼저 말을 거는 기준</li>
+      <li>Anthropic, <a href="https://claude.com/blog/claude-duet">Claude Duet</a>. 아침 브리핑, 알려진 한계</li>
+      <li>디지털데일리, <a href="https://www.ddaily.co.kr/page/view/2026110303331226363">Pickle 전화 체험기</a>(2026-11-03)</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 문턱 ---------------- */
+(function () {
+  const N = 40, PI = 0.15, logit = (p) => Math.log(p / (1 - p));
+  const xOf = (p, d) => (logit(p) - logit(PI) + d * d / 2) / d;      /* 확률 p에 해당하는 점수 */
+  const pOf = (x, d) => PA.sigmoid(d * x - d * d / 2 + logit(PI));
+  function model(p, a, n, d) { const x = xOf(p, d), fa = N * (1 - PI) * (1 - PA.ncdf(x)), ms = N * PI * PA.ncdf(x - d); return { x, fa, ms, cFA: fa * a, cFN: ms * n, cost: fa * a + ms * n }; }
+  const best = (a, n) => a / (a + n);
+  PA.thr = { model, best };
+  const wt = PA.seg("th-w", () => up());
+  const g = () => [PA.val("th-t") / 100, PA.val("th-a") * +wt(), PA.val("th-n"), PA.val("th-d")];
+  const TK = [0.01, 0.05, 0.2, 0.5, 0.8, 0.95];
+  let A, A2;
+  const range = (d) => [Math.min(-2.6, xOf(0.008, d)), Math.max(d + 2.8, xOf(0.96, d))];
+  const ptick = (c, X, b, d) => { let last = -99; TK.forEach((p) => { const x = X(xOf(p, d)); if (x < b.l + 8 || x > b.r - 4 || x - last < 30) return; last = x; c.strokeStyle = PA.col("axis"); c.beginPath(); c.moveTo(x, b.b); c.lineTo(x, b.b + 4); c.stroke(); PA.text(c, PA.pct(p), x, b.b + 12, { size: 11, mono: true, align: "center", color: PA.col("text-faint") }); }); PA.text(c, "비서가 어림한 ‘필요할 확률’ p", (b.l + b.r) / 2, b.b + 29, { size: 12, align: "center", color: PA.col("text-dim") }); };
+  const cv = PA.canvas("th-cv", { height: 232, draw });
+  function draw(c, w, h) {
+    const [t, , , d] = g(), [x0, x1] = range(d), b = { l: 14, t: 34, r: w - 14, b: h - 44 }, top = 0.46; A = PA.axes(c, { box: b, x: [x0, x1], y: [0, top] });
+    const hill = (m, k, share, col, lab) => {
+      const pts = []; for (let i = 0; i <= 140; i++) { const x = PA.lerp(x0, x1, i / 140); pts.push([A.X(x), A.Y(PA.npdf(x, m, 1) * share)]); }
+      const tx = A.X(xOf(t, d)); c.save(); c.beginPath(); c.rect(k === "fa" ? tx : b.l, 0, k === "fa" ? b.r - tx : tx - b.l, h); c.clip(); c.beginPath(); c.moveTo(pts[0][0], b.b); pts.forEach((q) => c.lineTo(...q)); c.lineTo(pts[140][0], b.b); c.closePath(); c.fillStyle = PA.alpha(PA.col("guard"), k === "fa" ? 0.3 : 0.22); c.fill(); c.restore();
+      PA.line(c, pts, PA.col(col), 2.4); const px = A.X(m), py = A.Y(PA.npdf(m, m, 1) * share); PA.text(c, lab, PA.clamp(px, b.l + 50, b.r - 50), py - 10, { size: 12, weight: 700, align: "center", halo: 1 });
+    };
+    hill(0, "fa", 0.98, "user", "필요 없는 소식 34건"); hill(d, "ms", 0.62, "env", "필요한 소식 6건");
+    const x = A.X(xOf(t, d)); c.strokeStyle = PA.col("accent-2"); c.lineWidth = 2.4; c.beginPath(); c.moveTo(x, 16); c.lineTo(x, b.b); c.stroke(); c.lineWidth = 1;
+    if (x > 48) PA.text(c, "← 침묵", x - 6, 12, { size: 11.5, weight: 700, align: "right", color: PA.col("text-dim") }); if (w - x > 60) PA.text(c, "말한다 →", x + 6, 12, { size: 11.5, weight: 700, color: PA.col("text-dim") });
+    ptick(c, A.X, b, d);
+  }
+  const cv2 = PA.canvas("th-cv2", { height: 224, draw: draw2 });
+  function draw2(c, w, h) {
+    const [t, a, n, d] = g(), [x0, x1] = range(d), b = { l: 44, t: 28, r: w - 14, b: h - 44 }, C = []; for (let i = 0; i <= 120; i++) { const x = PA.lerp(x0, x1, i / 120), p = pOf(x, d); C.push([x, model(p, a, n, d)]); }
+    const lim = Math.min(Math.max(...C.map((q) => q[1].cost)), 6 * model(best(a, n), a, n, d).cost + 4), st = [1, 2, 5, 10, 20, 50, 100, 200].find((s) => lim / s <= 5) || 200, yt = []; for (let v = 0; v <= lim; v += st) yt.push(v);
+    A2 = PA.axes(c, { box: b, x: [x0, x1], y: [0, lim], yt }); PA.text(c, "하루에 치르는 값", b.l, 12, { size: 12, weight: 700 });
+    c.save(); c.beginPath(); c.rect(b.l, b.t - 4, b.r - b.l, b.b - b.t + 6); c.clip();
+    PA.line(c, C.map(([x, m]) => [A2.X(x), A2.Y(m.cFA)]), PA.alpha(PA.col("user"), 0.9), 1.6, [5, 4]); PA.line(c, C.map(([x, m]) => [A2.X(x), A2.Y(m.cFN)]), PA.alpha(PA.col("env"), 0.9), 1.6, [2, 3]); PA.line(c, C.map(([x, m]) => [A2.X(x), A2.Y(m.cost)]), PA.col("accent"), 2.6);
+    c.restore();
+    const bx = A2.X(xOf(best(a, n), d)), by = A2.Y(model(best(a, n), a, n, d).cost); c.strokeStyle = PA.col("accent"); c.setLineDash([3, 3]); c.beginPath(); c.moveTo(bx, by); c.lineTo(bx, b.b); c.stroke(); c.setLineDash([]);
+    const m = model(t, a, n, d), x = A2.X(xOf(t, d)), y = A2.Y(Math.min(lim, m.cost)); c.fillStyle = PA.col("canvas-bg"); c.beginPath(); c.arc(x, y, 8, 0, 7); c.fill(); c.fillStyle = PA.col("accent-2"); c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill();
+    let lx = b.l + PA.textW(c, "하루에 치르는 값", { size: 12, weight: 700 }) + 16; if (w > 430) [["합계", "accent", null], ["거짓 알림", "user", [5, 4]], ["놓친 도움", "env", [2, 3]]].forEach(([s, k, ds]) => { PA.line(c, [[lx, 12], [lx + 18, 12]], PA.col(k), 2.2, ds); PA.text(c, s, lx + 23, 12, { size: 11, color: PA.col("text-dim") }); lx += 38 + PA.textW(c, s, { size: 11 }); });
+    ptick(c, A2.X, b, d);
+  }
+  PA.tip(cv2, (x) => { if (!A2 || x < A2.box.l || x > A2.box.r) return null; const [, a, n, d] = g(), [x0, x1] = range(d), p = PA.clamp(pOf(PA.lerp(x0, x1, (x - A2.box.l) / (A2.box.r - A2.box.l)), d), 0.001, 0.999), m = model(p, a, n, d); return { x, y: 60, html: `문턱 <b>${PA.pct(p, p < 0.1 ? 1 : 0)}</b><br>거짓 알림 <b>${m.fa.toFixed(1)}</b>번<br>놓친 도움 <b>${m.ms.toFixed(1)}</b>번<br>값 <b>${m.cost.toFixed(1)}</b>` }; });
+  const up = PA.wire(["th-t", "th-a", "th-n", "th-d"], () => {
+    const [t, a, n, d] = g(), m = model(t, a, n, d), bp = best(a, n), bm = model(bp, a, n, d);
+    PA.set("th-o1", m.fa.toFixed(1) + "번"); PA.set("th-o2", m.ms.toFixed(1) + "번"); PA.set("th-o3", m.cost.toFixed(1), m.cost < bm.cost * 1.06 ? "good" : m.cost > bm.cost * 1.5 ? "bad" : ""); PA.set("th-o4", PA.pct(bp));
+    cv.redraw(); cv2.redraw();
+  }, { "th-t": (v) => v + "%", "th-a": (v) => v + (+wt() > 1 ? ` × ${wt()}` : ""), "th-n": (v) => String(v), "th-d": (v) => v.toFixed(1) });
+  PA.el("th-go").addEventListener("click", () => { const [, a, n] = g(); PA.el("th-t").value = Math.round(best(a, n) * 100); up(); });
+})();
+
+/* ---------------- 2. 지금, 브리핑, 침묵 ---------------- */
+PA.sortGame({
+  root: "sim-inbox", prefix: "ib", names: { now: "지금", brief: "브리핑", mute: "침묵" },
+  cards: [
+    ["오후 2시. 평소 쓰지 않던 나라에서 카드 48만 원이 결제됐다.", "now", "늦을수록 막기 어렵다. 놓쳤을 때의 손해가 크고 기다릴 수 없다."],
+    ["새벽 4시. 다음 주 월요일 치과 예약 확인 문자가 왔다.", "brief", "필요한 소식이지만 닷새나 남았다. 깨울 까닭이 없다."],
+    ["오전 11시. 자주 사는 쇼핑몰이 오늘 자정까지 30% 할인한다.", "mute", "급해 보이지만 놓쳐도 손해가 작다. 할인 소식을 알려 달라고 부탁한 적이 있다면 달라진다."],
+    ["오후 5시 10분. 6시 약속 장소까지 길이 막혀 지금 나가야 한다.", "now", "10분 뒤에는 쓸모없는 정보가 된다."],
+    ["저녁 8시. 협업 도구에 “고마워요!” 댓글이 세 개 달렸다.", "mute", "내가 할 일도, 놓칠 것도 없다."],
+    ["밤 11시 40분. 아이 학교에서 내일 급식이 없으니 도시락을 보내 달라는 공지가 왔다.", "now", "밤늦은 시각이지만 아침 브리핑은 늦다. 장을 볼 시간이 필요하다."],
+    ["오전 9시. 사흘 전에 물어본 질문에 아직 답을 못 받았다.", "brief", "챙겨야 할 일이지만 몇 시간 늦어도 괜찮다. 재촉하는 초안을 함께 담으면 더 좋다."],
+    ["오후 3시, 회의 중. 택배가 문 앞에 도착했다.", "mute", "기록해 두었다가 물으면 답하면 된다. 냉장 식품이라면 이야기가 달라진다."],
+    ["오전 7시 30분. 오늘 10시 회의가 취소됐다.", "now", "출근길과 오전 계획이 바뀐다. 브리핑이 이미 나갔다면 지금 알려야 한다."],
+    ["오후 1시. 구독 서비스가 다음 달부터 2천 원 오른다고 한다.", "brief", "결정할 거리지만 한 달이 남았다. 해지 방법과 함께 담는다."],
+  ],
+});
+
+/* ---------------- 3. 신뢰의 예산 ---------------- */
+(function () {
+  const U1 = 0.95, REC = 0.08, KM = 30;
+  const use = (k, s) => { let u = 0; for (let i = 0; i < k; i++) u += U1 * Math.exp(-i / s); return u; };
+  function model(k, s, l) { const u = use(k, s), a = REC / (REC + l * (k - u)); return { u, a, v: a * u }; }
+  const best = (s, l) => { let b = 1, bv = 0; for (let k = 1; k <= KM; k++) { const v = model(k, s, l).v; if (v > bv) { bv = v; b = k; } } return b; };
+  PA.budget = { model, best };
+  const g = () => [PA.val("bg-k"), PA.val("bg-s"), PA.val("bg-l") / 100];
+  const path = (k, s, l) => { const u = use(k, s); let a = 1; const out = [a]; for (let t = 0; t < 60; t++) { a = PA.clamp(a + REC * (1 - a) - l * (k - u) * a, 0, 1); out.push(a); } return out; };
+  const cv = PA.canvas("bg-cv", { height: 214, draw });
+  function draw(c, w, h) {
+    const [k, s, l] = g(), b = best(s, l), A = PA.axes(c, { box: { l: 46, t: 28, r: w - 92, b: h - 42 }, x: [0, 60], y: [0, 1], xt: [0, 15, 30, 45, 60], yt: [0, 0.5, 1], yf: (v) => PA.pct(v), xl: "날" });
+    PA.text(c, "알림을 읽을 확률", A.box.l, 12, { size: 12, weight: 700 });
+    const P = path(k, s, l), B = path(b, s, l), same = k === b;
+    if (!same) PA.line(c, B.map((v, i) => [A.X(i), A.Y(v)]), PA.col("env"), 2, [5, 4]); PA.line(c, P.map((v, i) => [A.X(i), A.Y(v)]), PA.col("accent"), 2.6);
+    let y1 = A.Y(P[60]), y2 = A.Y(B[60]); if (!same && Math.abs(y1 - y2) < 15) { const m = (y1 + y2) / 2, up = y1 < y2 ? -8 : 8; y1 = m + up; y2 = m - up; }
+    PA.text(c, `하루 ${k}번`, A.box.r + 7, y1, { size: 11.5, weight: 700 }); if (!same) PA.text(c, `하루 ${b}번`, A.box.r + 7, y2, { size: 11.5, color: PA.col("text-dim") });
+  }
+  const cv2 = PA.canvas("bg-cv2", { height: 206, draw: draw2 });
+  let A2;
+  function draw2(c, w, h) {
+    const [k, s, l] = g(), b = best(s, l), V = []; for (let i = 1; i <= KM; i++) V.push(model(i, s, l).v); const mx = Math.max(...V) * 1.14, st = mx > 4 ? 2 : mx > 2 ? 1 : 0.5, yt = []; for (let v = 0; v <= mx; v += st) yt.push(v);
+    A2 = PA.axes(c, { box: { l: 46, t: 30, r: w - 14, b: h - 42 }, x: [0.4, KM + 0.6], y: [0, mx], xt: [1, 5, 10, 15, 20, 25, 30], yt, xl: "하루 알림 수" });
+    PA.text(c, "하루에 전달된 도움", A2.box.l, 12, { size: 12, weight: 700 });
+    const bw = Math.max(3, (A2.box.r - A2.box.l) / KM - 2.5); V.forEach((v, i) => { const x = A2.X(i + 1), y = A2.Y(v); c.fillStyle = PA.col(i + 1 === k ? "accent-2" : "accent"); c.globalAlpha = i + 1 === k || i + 1 === b ? 1 : 0.45; PA.rrect(c, x - bw / 2, y, bw, A2.box.b - y, 2); c.fill(); c.globalAlpha = 1; });
+    PA.text(c, `꼭대기 ${b}번`, PA.clamp(A2.X(b), A2.box.l + 34, A2.box.r - 34), A2.Y(V[b - 1]) - 9, { size: 11.5, weight: 700, align: "center" });
+  }
+  PA.tip(cv2, (x) => { if (!A2 || x < A2.box.l || x > A2.box.r) return null; const [, s, l] = g(), k = PA.clamp(Math.round(0.4 + (x - A2.box.l) / (A2.box.r - A2.box.l) * (KM + 0.2)), 1, KM), m = model(k, s, l); return { x: A2.X(k), y: A2.Y(m.v), html: `하루 <b>${k}</b>번<br>쓸모 있는 알림 <b>${m.u.toFixed(1)}</b><br>읽을 확률 <b>${PA.pct(m.a)}</b><br>전달된 도움 <b>${m.v.toFixed(2)}</b>` }; });
+  PA.wire(["bg-k", "bg-s", "bg-l"], () => { const [k, s, l] = g(), m = model(k, s, l), b = best(s, l); PA.set("bg-o1", m.u.toFixed(1) + "개"); PA.set("bg-o2", PA.pct(path(k, s, l)[60]), m.a > 0.6 ? "good" : m.a < 0.3 ? "bad" : ""); PA.set("bg-o3", m.v.toFixed(2), m.v > model(b, s, l).v * 0.95 ? "good" : ""); PA.set("bg-o4", b + "번"); cv.redraw(); cv2.redraw(); }, { "bg-k": (v) => v + "번", "bg-s": (v) => v.toFixed(1), "bg-l": (v) => v.toFixed(1) + "%" });
+})();
+
+/* ---------------- 4. 브리핑 조립 ---------------- */
+(function () {
+  /* [제목, 급함, 중요함, 내가 할 일, 새로움, 묶음, 필요했나] */
+  const I = [
+    ["금요일 비행기가 40분 당겨졌다", 0.4, 0.9, 0.5, 1, "여행", 1], ["10시 회의 장소가 3층으로 바뀌었다", 0.9, 0.6, 0.6, 1, "회의", 1], ["10시 회의 자료가 공유됐다", 0.85, 0.5, 0.55, 0.7, "회의", 0], ["10시 회의에 한 명이 더 온다", 0.85, 0.2, 0, 0.8, "회의", 0],
+    ["지원 님 메일에 사흘째 답장을 못 했다", 0.5, 0.8, 1, 0.2, "답장", 1], ["전기요금 납부가 내일까지다", 0.8, 0.6, 1, 0.5, "고지서", 1], ["쇼핑몰 할인이 오늘 끝난다", 1, 0.05, 0.3, 0.9, "광고", 0], ["뉴스레터 12통이 왔다", 0.1, 0.1, 0, 0.8, "뉴스", 0],
+    ["저녁에 비가 온다", 0.6, 0.4, 0.5, 0.6, "날씨", 1], ["지난주 지출을 정리했다", 0.1, 0.4, 0.1, 0.5, "가계부", 0], ["단톡방에 메시지 48개가 쌓였다", 0.5, 0.2, 0.1, 1, "대화", 0], ["구독료가 다음 달부터 오른다", 0.2, 0.5, 0.6, 1, "구독", 0],
+  ];
+  function rank(w, group) {
+    const base = I.map((x, i) => ({ i, s: x[1] * w[0] + x[2] * w[1] + x[3] * w[2] + x[4] * w[3], x })).sort((a, b) => b.s - a.s || a.i - b.i);
+    if (!group) return base; const seen = new Set(), a = [], b = []; base.forEach((r) => { if (seen.has(r.x[5])) b.push({ ...r, dup: 1 }); else { seen.add(r.x[5]); a.push(r); } }); return [...a, ...b];
+  }
+  const hits = (w, g) => rank(w, g).slice(0, 5).filter((r) => r.x[6]).length;
+  PA.brief = hits;
+  const up = PA.wire(["br-u", "br-i", "br-a", "br-n"], () => {
+    const w = ["u", "i", "a", "n"].map((k) => PA.val("br-" + k)), R = rank(w, PA.el("br-g").checked), mx = Math.max(0.01, ...R.map((r) => r.s)), top = R.slice(0, 5), n = top.filter((r) => r.x[6]).length;
+    PA.el("br-list").innerHTML = R.map((r, j) => `<div class="${j < 5 ? "in" : ""}"><span class="n">${j + 1}</span><span>${PA.esc(r.x[0])}${r.dup ? ' <span class="badge">묶임</span>' : ""}${r.x[6] ? ' <span class="need">필요했음</span>' : ""}</span><span class="b"><i style="width:${(r.s / mx) * 100}%"></i></span></div>`).join("");
+    PA.el("br-ph").innerHTML = top.map((r) => `<div class="noti" style="--k:var(--${r.x[3] >= 0.9 ? "accent-2" : "state"})"><b>${PA.esc(r.x[0])}</b><span class="tm">${r.x[5]}</span><p>${r.x[3] >= 0.9 ? "할 일이 있어요" : r.x[3] >= 0.5 ? "확인해 보세요" : "참고하세요"}</p></div>`).join("");
+    PA.set("br-o1", n + " / 5", n === 5 ? "good" : n <= 2 ? "bad" : ""); const miss = I.filter((x) => x[6] && !top.some((r) => r.x === x)).map((x) => x[5]); PA.set("br-o2", miss.length ? miss.join(", ") : "없음", miss.length ? "" : "good");
+  }, { "br-u": (v) => v.toFixed(1), "br-i": (v) => v.toFixed(1), "br-a": (v) => v.toFixed(1), "br-n": (v) => v.toFixed(1) });
+  PA.el("br-g").addEventListener("change", up);
+})();
+</script>
+</body>
+</html>

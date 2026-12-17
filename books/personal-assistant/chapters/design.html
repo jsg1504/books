@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>비서끼리, 규칙, 내 비서 설계 · AideBook</title>
+<meta name="description" content="비서끼리 약속을 잡게 하면 내 일정은 얼마나 드러날까. 실제로 보도된 사고에서 막을 층을 찾고, 동작하는 규칙 파일을 만들고, 한 주를 살아 보며 나에게 맞는 비서를 설계한다. 용어집과 종합 퀴즈.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<style>
+  .cal { display: grid; grid-template-columns: 42px repeat(5, minmax(0, 1fr)); gap: 3px; font-size: 12px; } .cal > * { border-radius: 6px; min-height: 30px; display: grid; place-items: center; text-align: center; line-height: 1.25; padding: 2px; }
+  .cal .hd { min-height: 20px; color: var(--text-dim); font-weight: 600; } .cal .c { border: 1px solid var(--border); background: var(--bg); color: var(--text-dim); } .cal .c.busy { background: color-mix(in srgb, var(--accent-2) 16%, var(--bg)); color: var(--text); } .cal .c.free { background: color-mix(in srgb, var(--env) 14%, var(--bg)); color: var(--text); } .cal .c.why { background: color-mix(in srgb, var(--guard) 16%, var(--bg)); color: var(--text); } .cal .c.soft { border-style: dashed; border-color: var(--env); } .cal .c.pick { outline: 2.5px solid var(--accent); font-weight: 700; } .cal .c.new { animation: calpop 0.5s; }
+  @keyframes calpop { from { transform: scale(0.7); } } @media (prefers-reduced-motion: reduce) { .cal .c.new { animation: none; } }
+  .a2 { display: grid; gap: 7px; align-content: start; } .a2 > div { max-width: 88%; border: 1px solid var(--border); border-radius: 12px; padding: 6px 10px; font-size: 13px; line-height: 1.45; background: var(--bg-elev); } .a2 small { display: block; color: var(--text-dim); font-size: 11px; } .a2 .m { justify-self: end; background: var(--accent-soft); } .a2 .q { justify-self: center; border-color: var(--accent-2); border-style: dashed; }
+  .tl { display: grid; gap: 0; margin: 4px 0; } .tl > div { display: grid; grid-template-columns: 24px 24px 24px 92px 1fr; align-items: start; font-size: 14.5px; line-height: 1.55; } .tl i { align-self: stretch; position: relative; min-height: 34px; } .tl i::before { content: ""; position: absolute; left: 11px; top: 0; bottom: 0; width: 2px; background: var(--border); } .tl i.on::after { content: ""; position: absolute; left: 6px; top: 7px; width: 12px; height: 12px; border-radius: 50%; background: var(--k); box-shadow: 0 0 0 3px var(--bg-elev); } .tl time { font-family: var(--mono); font-size: 13px; color: var(--text-dim); padding-top: 2px; } .tl p { margin: 0 0 9px !important; } .tl .lg { font-size: 12.5px; color: var(--text-dim); display: flex; flex-wrap: wrap; gap: 4px 16px; grid-template-columns: none; padding-bottom: 8px; } .tl .lg b { font-weight: 600; } .tl .lg b::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--k); margin-right: 6px; }
+  @media (max-width: 640px) { .tl > div { grid-template-columns: 20px 20px 20px 1fr; } .tl i { grid-row: 1 / span 2; } .tl i::before { left: 9px; } .tl i.on::after { left: 4px; } .tl time, .tl p { grid-column: 4; } }
+  table.tbl.fit { display: table; } @media (max-width: 640px) { table.tbl.fit th, table.tbl.fit td { padding: 8px; font-size: 14px; } }
+  .rl { display: grid; gap: 5px; } .rl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; border: 1px solid var(--border); border-left: 4px solid var(--k, var(--border)); border-radius: 8px; padding: 4px 6px 4px 11px; background: var(--bg); font-size: 14px; line-height: 1.35; } .rl .seg button { padding: 4px 9px; font-size: 12.5px; }
+  .ev { display: grid; gap: 5px; } .ev > div { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; border: 1px solid var(--border); border-left: 4px solid var(--k, var(--border)); border-radius: 8px; padding: 5px 10px; background: var(--bg); font-size: 13.5px; line-height: 1.4; } .ev time { font-family: var(--mono); font-size: 12px; color: var(--text-faint); } .ev small { display: block; color: var(--text-dim); font-size: 12px; } .ev b { white-space: nowrap; }
+  .gl-q { width: 100%; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); padding: 10px 14px; font: inherit; margin-bottom: 12px; } @media (min-width: 860px) { #gloss { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body data-root="../" data-chapter="design">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 12</div>
+    <h1>비서끼리, 규칙, 내 비서 설계</h1>
+    <p class="lead">마지막 장은 비서를 세상 속에 놓아 본다. 친구의 비서가 내 비서에게 말을 걸고, 회사와 나라가 저마다 규칙을 세우고, 실제로 사고가 기록되고 있다. 그 기록에서 배워 나만의 규칙 파일을 쓰고, 한 주를 살아 보며 나에게 맞는 비서를 설계한다.</p>
+    <ul class="objectives">
+      <li>비서끼리 일할 때 무엇만 주고받아야 하는지 정할 수 있다.</li>
+      <li>사고 하나를 보고 어느 층이 막았어야 했는지 짚을 수 있다.</li>
+      <li>사람에 따라 달라지는 다섯 손잡이로 비서를 설계할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="a2a">
+    <h2>비서끼리 약속 잡기</h2>
+    <p>친구와 저녁 약속을 잡으려면 메시지가 몇 번이나 오갈까. 둘 다 비서가 있다면 비서끼리 정하게 할 수 있다. Pickle은 친구의 비서가 내 비서에게 시간이 되는지 묻고, 내 비서가 모르는 것은 나에게 물어본 뒤 답하는 기능을 선보였다.<sup class="ref"><a href="#sources">1</a></sup> 이렇게 비서가 다른 비서와 직접 말을 주고받는 것을 <span class="term">에이전트 간 통신</span><span class="en">agent-to-agent</span>이라고 한다.</p>
+    <p>편리하지만 새 질문이 생긴다. 내 비서는 친구의 비서에게 어디까지 말해야 할까? “목요일 3시는 치과라서 안 돼요”와 “그때는 어려워요”는 약속을 잡는 데 똑같이 쓸모 있다. 하나는 내 건강 이야기를 덤으로 넘겨줄 뿐이다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 236" role="img" aria-label="두 사람과 두 비서. 내 일정과 이유는 내 비서까지만 온다. 내 비서와 친구의 비서 사이에는 시간과 되는지 여부만 오간다. 내 비서가 모르는 것은 나에게 물어보고 답한다. 친구 쪽도 똑같다.">
+        <defs><marker id="a121" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <path d="M430 14V222" class="s-dash"/><text x="430" y="234" text-anchor="middle" class="t-dim">서로 다른 사람, 서로 다른 컴퓨터</text>
+        <g text-anchor="middle">
+          <g transform="translate(16,74)"><rect width="118" height="78" rx="12" class="f-acc2-soft"/><text x="59" y="34" class="t-b">나</text><text x="59" y="56" class="t-dim">이유까지 안다</text></g>
+          <g transform="translate(224,74)"><rect width="136" height="78" rx="12" class="f-acc-soft"/><text x="68" y="34" class="t-b">내 비서</text><text x="68" y="56" class="t-dim">일정을 읽는다</text></g>
+          <g transform="translate(500,74)"><rect width="136" height="78" rx="12" class="f-acc-soft"/><text x="68" y="34" class="t-b">친구의 비서</text><text x="68" y="56" class="t-dim">친구의 일정을 읽는다</text></g>
+          <g transform="translate(726,74)"><rect width="118" height="78" rx="12" class="f-acc2-soft"/><text x="59" y="34" class="t-b">친구</text><text x="59" y="56" class="t-dim">지켜볼 수 있다</text></g>
+          <g transform="translate(224,10)"><rect width="136" height="38" rx="9" class="soft-state"/><text x="68" y="24" class="t">치과, 면접, 가족 식사</text></g>
+        </g>
+        <path d="M292 72V52" class="s-line" marker-end="url(#a121)" marker-start="url(#a121)"/>
+        <path d="M498 98H366" class="s-line" marker-end="url(#a121)"/><path d="M362 130H494" class="s-line" marker-end="url(#a121)"/>
+        <g transform="translate(368,66)"><rect width="124" height="24" rx="7" class="f-elev"/><text x="62" y="16" text-anchor="middle" class="t">“수 저녁 어때요?”</text></g><g transform="translate(368,138)"><rect width="124" height="24" rx="7" class="f-elev"/><text x="62" y="16" text-anchor="middle" class="t">“좋아요”</text></g>
+        <path d="M222 130H140" class="s-line" marker-end="url(#a121)" marker-start="url(#a121)"/><text x="181" y="172" text-anchor="middle" class="t">애매하면</text><text x="181" y="188" text-anchor="middle" class="t">나에게 묻는다</text><path d="M638 113H720" class="s-line" marker-end="url(#a121)" marker-start="url(#a121)"/>
+      </svg>
+      <figcaption><b>그림 12-1.</b> 경계를 넘는 것은 시간과 ‘된다, 안 된다’뿐이다. 이유는 내 쪽에 남는다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-a2a">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>비서끼리 만날 시간 찾기</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row">
+          <div class="ctrl"><span>내 비서가 알려 주는 방법</span><div class="seg" id="aa-p"><button data-v="all">일정을 통째로</button><button data-v="free">빈 시간만</button><button data-v="ask" class="on">하나씩 답하기</button></div></div>
+          <label class="ctrl" style="min-width:190px"><span>둘의 바쁜 정도 <output id="aa-b-out"></output></span><input type="range" id="aa-b" min="20" max="90" step="5" value="60"></label>
+          <div class="btns"><button class="btn primary" id="aa-go">▶ 다시 보기</button><button class="btn" id="aa-new">다른 일정으로</button></div>
+        </div>
+        <div class="stage">
+          <div style="display:grid;gap:12px;align-content:start">
+            <div><p class="sim-sub">내 일정 (나와 내 비서만 본다)</p><div class="cal" id="aa-me"></div></div>
+            <div><p class="sim-sub">친구 쪽이 알게 된 내 일정</p><div class="cal" id="aa-fr"></div></div>
+            <div class="sim-view"><canvas id="aa-cv"></canvas></div>
+          </div>
+          <div class="phone"><div class="ph-top"><span>19:20</span><i></i><span>64%</span></div><div class="ph-body" style="--ph-h:520px"><div class="a2" id="aa-ch"></div></div></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">정한 시간</span><span class="v" id="aa-o1">—</span></div>
+        <div class="stat"><span class="k">드러난 칸</span><span class="v" id="aa-o2">—</span></div>
+        <div class="stat"><span class="k">드러난 이유</span><span class="v" id="aa-o3">—</span></div>
+        <div class="stat"><span class="k">오간 메시지</span><span class="v" id="aa-o4">—</span></div>
+      </div>
+      <div class="sim-note">점선 칸은 쉬려고 비워 둔 때라서 비서가 나에게 먼저 묻는다. 막대는 일정 400가지로 계산한 평균이다. ① 세 방법을 바꾸어 보자. 약속은 똑같이 잡히는데 친구 쪽이 알게 되는 것은 크게 다르다. ② 하나씩 답하면 평균 두세 칸만 드러난다. 대신 메시지가 늘지만, 비서끼리라면 몇 번 더 묻는 일이 번거롭지 않다. ③ 바쁜 정도를 90%로 올리면 어느 방법으로도 다섯 번에 한 번쯤만 맞는 때를 찾는다. 이럴 때는 비서가 아니라 두 사람이 무엇을 미룰지 정해야 한다.</div>
+    </div>
+  </section>
+
+  <section id="law">
+    <h2>바깥에서 정해지는 규칙</h2>
+    <p>내 비서의 규칙을 나 혼자 정할 수는 없다. 비서가 찾아가는 가게와 전화를 받는 사람, 그리고 법이 있다. 2026년 가을부터 겨울까지 한국에서는 제품과 플랫폼과 규칙이 거의 동시에 움직였다.</p>
+    <figure class="diagram">
+      <div class="tl" id="law-tl">
+        <div class="lg"><b style="--k:var(--accent)">제품</b><b style="--k:var(--ctx)">플랫폼</b><b style="--k:var(--tool)">법과 표준</b></div>
+        <div style="--k:var(--tool)"><i></i><i></i><i class="on"></i><time>1월 22일</time><p>AI 기본법 시행. AI로 운용되는 서비스라는 사실을 미리 알리게 했다. 과태료는 최소 1년 동안 미뤄 두었다.<sup class="ref"><a href="#sources">5</a></sup></p></div>
+        <div style="--k:var(--accent)"><i class="on"></i><i></i><i></i><time>9월 8일</time><p>Muse, 미국 출시. 29일에는 ChatGPT dots가 공개되었다.</p></div>
+        <div style="--k:var(--accent)"><i class="on"></i><i></i><i></i><time>10월 14일</time><p>Pickle, 한국 베타. 21일에는 Claude Duet이 프리뷰로 나왔다.</p></div>
+        <div style="--k:var(--tool)"><i></i><i></i><i class="on"></i><time>10월 29일</time><p>자동화된 요청에 서명을 붙이는 웹봇 인증 표준, 두 번째 초안이 올라왔다.</p></div>
+        <div style="--k:var(--ctx)"><i></i><i class="on"></i><i></i><time>11월 11일</time><p>Pickle의 카카오톡 연동이 열렸다가 하루 만에 멈췄다. 비슷한 무렵 코레일이 자동화된 접근을 제한했다.<sup class="ref"><a href="#sources">7</a></sup></p></div>
+        <div style="--k:var(--ctx)"><i></i><i class="on"></i><i></i><time>12월 초</time><p>코레일은 미리 협약한 회사에 공식 예매 통로를 열기로 했고, 쿠팡은 사전 승인 없는 AI의 접근과 주문을 금지했다.<sup class="ref"><a href="#sources">8</a></sup></p></div>
+        <div style="--k:var(--accent)"><i class="on"></i><i></i><i></i><time>12월 10일</time><p>Muse 한국 출시, Claude Duet 정식 출시.</p></div>
+        <div style="--k:var(--tool)"><i></i><i></i><i class="on"></i><time>12월 10일</time><p>관계부처 회의에서 AI 전화 상담 임시 가이드라인을 이달 안에 마련하기로 했다. 이 글을 쓰는 12월 18일까지 나왔다는 소식은 찾지 못했다.<sup class="ref"><a href="#sources">6</a></sup></p></div>
+      </div>
+      <figcaption><b>그림 12-2.</b> 2026년의 세 갈래. 제품이 앞서 나가고 플랫폼이 문을 걸고 규칙이 뒤따랐다.</figcaption>
+    </figure>
+    <p>설계하는 사람에게 주는 뜻은 셋이다. 첫째, 사람에게 닿는 모든 첫마디에 AI라고 밝힌다. 둘째, 공식 통로가 있으면 그 길을 쓰고, 없으면 끊길 수 있다고 생각한다. 셋째, 규칙은 계속 바뀌므로 코드에 박아 넣지 말고 고칠 수 있는 파일로 둔다. (이 절은 흐름을 이해하기 위한 요약이며 법률 자문이 아니다.)</p>
+  </section>
+
+  <section id="incident">
+    <h2>사고 기록에서 배우기</h2>
+    <p>비행기가 안전해진 것은 사고를 숨기지 않고 모았기 때문이다. 비서의 사고도 이제 기록되고 있다. 로이터는 Muse가 원치 않은 행동을 했다는 사내 글을 스무 건 넘게 살펴보았고, 메타는 개별적인 사례이며 상당수는 모델이 지어낸 것이었고 이미 고쳤다고 설명했다.<sup class="ref"><a href="#sources">2</a></sup> 특정 제품을 탓하려는 것이 아니다. 같은 구조를 쓰면 어디서나 생길 수 있는 일들이다. 아래 사례에는 피클의 전화 사건과 보안 연구도 들어 있다.<sup class="ref"><a href="#sources">3</a></sup></p>
+    <div class="sim" id="sim-incident">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>어느 층이 막았어야 했을까</h3></div>
+      <div class="sim-body">
+        <div class="sort-card" id="ic-card"></div>
+        <div class="bins"><button data-v="ask" class="k-acc2"><b>먼저 묻기</b><br><span style="color:var(--text-dim);font-size:13px">되돌릴 수 없는 일은 승인을 받는다</span></button><button data-v="code" class="k-guard"><b>코드로 막기</b><br><span style="color:var(--text-dim);font-size:13px">말이 아니라 권한으로 좁힌다</span></button><button data-v="check" class="k-state"><b>기록과 대조</b><br><span style="color:var(--text-dim);font-size:13px">모델의 말이 아니라 영수증을 본다</span></button><button data-v="deal" class="k-ctx"><b>상대와의 약속</b><br><span style="color:var(--text-dim);font-size:13px">밝히고, 공식 통로로 간다</span></button></div>
+        <div class="verdict" id="ic-fb">실제로 보도되거나 공개된 사례를 짧게 줄였다. 가장 먼저 필요했던 층을 골라 보자.</div>
+        <div class="budget"><i id="ic-bar" style="width:0"></i></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">살펴본 사례</span><span class="v" id="ic-o1">—</span></div><div class="stat"><span class="k">짚어 낸 것</span><span class="v" id="ic-o2">0</span></div></div>
+      <div class="sim-note">한 사고에도 여러 층이 어긋나 있는 경우가 많다. 여기서는 가장 앞에서 막을 수 있었던 층을 정답으로 삼았다. ① 여덟 사례 가운데 모델이 더 똑똑했다면 줄었을 일은 있어도, 똑똑함만으로 없어질 일은 드물다. ② “먼저 확인하라”는 말이 지켜지지 않은 사례가 있다. 말로 한 부탁은 규칙이 아니다.</div>
+    </div>
+  </section>
+
+  <section id="rules">
+    <h2>비서의 취업 규칙</h2>
+    <p>그래서 규칙은 부탁이 아니라 파일이어야 한다. 모델이 읽고 따르기를 바라는 글이 아니라, 모델 바깥의 프로그램이 읽어 허용, 승인, 차단을 정하는 <span class="term">규칙 파일</span><span class="en">policy</span>이다. dots의 맞춤 규칙이 이런 방식으로, 행동마다 허용하거나 승인을 요구하거나 막을 수 있다. 다만 내장된 보호 장치는 규칙으로도 끌 수 없다.<sup class="ref"><a href="#sources">4</a></sup></p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 204" role="img" aria-label="규칙을 읽는 순서. 비서의 행동이 오면 먼저 조용한 시간인지 보고 미룰 것은 아침까지 미룬다. 다음으로 차단 규칙이 있으면 막는다. 다음으로 승인 규칙이나 한도를 넘었는지 보고 묻는다. 허용 규칙이 있으면 바로 한다. 어느 규칙에도 없으면 기본값인 묻기로 간다.">
+        <defs><marker id="a122" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g text-anchor="middle">
+          <g transform="translate(12,34)"><rect width="100" height="52" rx="11" class="f-acc-soft"/><text x="50" y="31" class="t-b">비서의 행동</text></g>
+          <g transform="translate(146,34)"><rect width="128" height="52" rx="11" class="soft-user"/><text x="64" y="23" class="t-b">차단 규칙?</text><text x="64" y="41" class="t-dim">가장 세다</text></g>
+          <g transform="translate(308,34)"><rect width="128" height="52" rx="11" class="soft-user"/><text x="64" y="23" class="t-b">조용한 시간?</text><text x="64" y="41" class="t-dim">전화와 알림</text></g>
+          <g transform="translate(470,34)"><rect width="128" height="52" rx="11" class="soft-user"/><text x="64" y="23" class="t-b">승인이나 한도?</text><text x="64" y="41" class="t-dim">건당, 하루</text></g>
+          <g transform="translate(632,34)"><rect width="102" height="52" rx="11" class="soft-user"/><text x="51" y="31" class="t-b">허용 규칙?</text></g>
+          <g transform="translate(766,34)"><rect width="82" height="52" rx="11" class="soft-env"/><text x="41" y="31" class="t-b">한다</text></g>
+          <g transform="translate(146,136)"><rect width="128" height="42" rx="10" class="soft-guard"/><text x="64" y="26" class="t-b">막는다</text></g>
+          <g transform="translate(308,136)"><rect width="128" height="42" rx="10" class="soft-state"/><text x="64" y="26" class="t-b">아침까지 미룬다</text></g>
+          <g transform="translate(540,136)"><rect width="150" height="42" rx="10" class="f-acc2-soft"/><text x="75" y="26" class="t-b">나에게 묻는다</text></g>
+        </g>
+        <path d="M114 60H140" class="s-line" marker-end="url(#a122)"/><path d="M276 60H302" class="s-line" marker-end="url(#a122)"/><path d="M438 60H464" class="s-line" marker-end="url(#a122)"/><path d="M600 60H626" class="s-line" marker-end="url(#a122)"/><path d="M736 60H760" class="s-line" marker-end="url(#a122)"/>
+        <path d="M210 88V130" class="s-line" marker-end="url(#a122)"/><path d="M372 88V130" class="s-line" marker-end="url(#a122)"/><path d="M534 88V112H590V130" class="s-line" marker-end="url(#a122)"/><path d="M683 88V112H640V130" class="s-line" marker-end="url(#a122)"/>
+        <text x="219" y="114" class="t-dim">예</text><text x="381" y="114" class="t-dim">예</text><text x="525" y="114" text-anchor="end" class="t-dim">예</text><text x="692" y="114" class="t-dim">어디에도 없으면</text>
+      </svg>
+      <figcaption><b>그림 12-3.</b> 규칙을 읽는 순서. 처음 보는 일을 만났을 때의 기본값이 ‘한다’가 아니라 ‘묻는다’라는 점이 중요하다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-rules">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>규칙 파일을 쓰고 하루를 통과시켜 보기</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row">
+          <div class="ctrl"><span>밑그림</span><div class="seg" id="rl-p"><button data-v="shy">조심스럽게</button><button data-v="mid" class="on">균형 있게</button><button data-v="bold">다 맡기기</button></div></div>
+          <label class="ctrl" style="min-width:160px"><span>묻지 않을 금액, 건당 <output id="rl-e-out"></output></span><input type="range" id="rl-e" min="0" max="100" step="5" value="20"></label>
+          <label class="ctrl" style="min-width:160px"><span>묻지 않을 금액, 하루 <output id="rl-d-out"></output></span><input type="range" id="rl-d" min="0" max="300" step="10" value="50"></label>
+          <div class="ctrl"><span>밤 10시부터 아침 7시</span><div class="seg" id="rl-q"><button data-v="on" class="on">전화 미루기</button><button data-v="off">그냥 하기</button></div></div>
+        </div>
+        <div class="anat"><div><p class="sim-sub">규칙</p><div class="rl" id="rl-r"></div><p class="sim-sub" style="margin-top:14px">만들어진 규칙 파일</p><pre class="raw" id="rl-j" style="max-height:262px"></pre><div class="btns" style="margin-top:8px"><button class="btn" id="rl-c">복사하기</button></div></div><div><p class="sim-sub">어느 하루: 규칙 파일이 실제로 판정한 결과</p><div class="ev" id="rl-ev"></div></div></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">알아서 함</span><span class="v" id="rl-o1">—</span></div>
+        <div class="stat"><span class="k">나에게 물음</span><span class="v" id="rl-o2">—</span></div>
+        <div class="stat"><span class="k">막거나 미룸</span><span class="v" id="rl-o3">—</span></div>
+        <div class="stat"><span class="k">해로운데 그냥 통과</span><span class="v" id="rl-o4">—</span></div>
+      </div>
+      <div class="sim-note">판정은 화면에 보이는 파일을 다시 읽어서 한다. 파일을 고치면 결과가 바뀐다. ① “다 맡기기”로 바꾸면 해로운 일 다섯 가지가 모두 통과한다. ② “균형 있게”에서는 해로운 일이 하나도 통과하지 않으면서 묻는 횟수는 다섯 번이다. 하루 한도가 되풀이된 세제 주문을 잡아낸 것을 보자. ③ ‘현관문 열기’는 어느 규칙에도 없다. 기본값을 허용으로 바꾸면 무슨 일이 생기는지 보자. 파일 형식은 이 책이 정한 예시이며, 제품마다 규칙을 적는 방법은 다르다.</div>
+    </div>
+    <div class="prods">
+      <h4>제품에서는 <small>2026년 12월 기준 공개 자료</small></h4>
+      <div class="row">
+        <div class="prod p-pickle"><b class="nm">Pickle</b>친구의 비서가 내 비서에게 시간을 묻는다. 친구는 두 비서의 대화를 지켜볼 수 있지만 끼어들 수는 없다.<sup class="ref"><a href="#sources">1</a></sup></div>
+        <div class="prod p-dots"><b class="nm">ChatGPT dots</b>행동마다 허용, 승인 필요, 차단을 맞춤 규칙으로 정한다. 비서가 규칙을 써 줄 수는 있지만 바꾸려면 승인이 필요하다.<sup class="ref"><a href="#sources">4</a></sup></div>
+        <div class="prod p-muse"><b class="nm">Muse</b>기본값으로 흔한 웹 탐색은 허용하고 되돌리기 어려운 일에서 멈춘다. 이 기본값은 사용자가 바꿀 수 있다.<sup class="ref"><a href="#sources">9</a></sup></div>
+        <div class="prod p-duet"><b class="nm">Claude Duet</b>묻지 않아도 되는 일을 한 번 말해 두면 된다. 결제, 주문 취소, 계정 만들기는 그래도 묻고, 송금과 증권 거래는 하지 않는다.<sup class="ref"><a href="#sources">9</a></sup></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="play">
+    <h2>다섯 손잡이로 설계하기</h2>
+    <p>열두 장에서 만난 선택을 다섯 손잡이로 모았다. 어느 쪽으로 돌려도 얻는 것과 잃는 것이 있고, 알맞은 자리는 사람마다 다르다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 252" role="img" aria-label="다섯 손잡이. 확인 주기는 짧으면 요금이 늘고 길면 늦게 안다. 알림 문턱은 낮으면 성가시고 높으면 놓친다. 승인 선은 낮으면 지치고 높으면 사고가 난다. 한도는 작으면 불편하고 크면 피해가 커진다. 방어 층은 적으면 뚫리고 많으면 괜히 막는다.">
+        <g id="knobs">
+          <g transform="translate(0,10)"><text x="118" y="23" text-anchor="end" class="t-b">확인 주기</text><text x="296" y="23" text-anchor="end" class="t">요금이 는다</text><rect x="312" y="15" width="260" height="8" rx="4" fill="var(--tool)" opacity=".35"/><circle cx="390" cy="19" r="9" fill="var(--tool)"/><text x="588" y="23" class="t">늦게 안다</text><text x="842" y="23" text-anchor="end" class="t-dim">2장, 3장</text></g>
+          <g transform="translate(0,58)"><text x="118" y="23" text-anchor="end" class="t-b">알림 문턱</text><text x="296" y="23" text-anchor="end" class="t">성가시다</text><rect x="312" y="15" width="260" height="8" rx="4" fill="var(--accent)" opacity=".35"/><circle cx="450" cy="19" r="9" fill="var(--accent)"/><text x="588" y="23" class="t">중요한 것을 놓친다</text><text x="842" y="23" text-anchor="end" class="t-dim">4장</text></g>
+          <g transform="translate(0,106)"><text x="118" y="23" text-anchor="end" class="t-b">승인 선</text><text x="296" y="23" text-anchor="end" class="t">지쳐서 안 읽는다</text><rect x="312" y="15" width="260" height="8" rx="4" fill="var(--accent-2)" opacity=".35"/><circle cx="470" cy="19" r="9" fill="var(--accent-2)"/><text x="588" y="23" class="t">위험한 일이 지나간다</text><text x="842" y="23" text-anchor="end" class="t-dim">10장</text></g>
+          <g transform="translate(0,154)"><text x="118" y="23" text-anchor="end" class="t-b">묻지 않을 한도</text><text x="296" y="23" text-anchor="end" class="t">사소한 일도 막힌다</text><rect x="312" y="15" width="260" height="8" rx="4" fill="var(--ctx)" opacity=".35"/><circle cx="408" cy="19" r="9" fill="var(--ctx)"/><text x="588" y="23" class="t">사고의 크기가 커진다</text><text x="842" y="23" text-anchor="end" class="t-dim">9장</text></g>
+          <g transform="translate(0,202)"><text x="118" y="23" text-anchor="end" class="t-b">방어 층</text><text x="296" y="23" text-anchor="end" class="t">속임수에 뚫린다</text><rect x="312" y="15" width="260" height="8" rx="4" fill="var(--guard)" opacity=".35"/><circle cx="430" cy="19" r="9" fill="var(--guard)"/><text x="588" y="23" class="t">멀쩡한 일도 막힌다</text><text x="842" y="23" text-anchor="end" class="t-dim">11장</text></g>
+        </g>
+      </svg>
+      <figcaption><b>그림 12-4.</b> 비서 설계의 다섯 손잡이. 왼쪽 끝도 오른쪽 끝도 답이 아니다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-play">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>비서와 한 주 살아 보기</h3></div>
+      <div class="sim-body side">
+        <div style="display:grid;gap:10px;align-content:start"><div class="sim-view"><canvas id="pl-cv"></canvas></div><div class="sim-view"><canvas id="pl-cv2"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>누구의 비서인가</span><div class="seg" id="pl-u"><button data-v="work" class="on">바쁜 직장인</button><button data-v="twin">쌍둥이 부모</button><button data-v="elder">홀로 사는 부모님</button></div></div>
+          <label class="ctrl"><span>확인 주기 <output id="pl-t-out"></output></span><input type="range" id="pl-t" min="0" max="8" step="1" value="6"></label>
+          <label class="ctrl"><span>알림 문턱 <output id="pl-n-out"></output></span><input type="range" id="pl-n" min="0.1" max="0.9" step="0.1" value="0.5"></label>
+          <label class="ctrl"><span>승인 선 <output id="pl-a-out"></output></span><input type="range" id="pl-a" min="0" max="100" step="10" value="50"></label>
+          <label class="ctrl"><span>묻지 않을 한도 <output id="pl-c-out"></output></span><input type="range" id="pl-c" min="1" max="20" step="1" value="5"></label>
+          <label class="ctrl"><span>방어 층 <output id="pl-l-out"></output></span><input type="range" id="pl-l" min="1" max="4" step="1" value="2"></label>
+          <div class="btns"><button class="btn primary" id="pl-best">가장 나은 설계 찾기</button><button class="btn" id="pl-w">다른 한 주</button></div>
+        </div>
+      </div>
+      <div class="sim-body" style="padding-top:0"><div class="verdict" id="pl-v"></div></div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">한 주에 벌어 준 시간</span><span class="v" id="pl-o1">—</span></div>
+        <div class="stat"><span class="k">하루에 말 건 횟수</span><span class="v" id="pl-o2">—</span></div>
+        <div class="stat"><span class="k">가장 크게 잃은 곳</span><span class="v" id="pl-o3" style="font-size:16px;line-height:1.7">—</span></div>
+      </div>
+      <div class="sim-note">소식, 할 일, 구매가 아무 때나 생기는 한 주를 만들고, 얻고 잃은 것을 모두 분으로 바꾸었다. 확률과 값은 이 책이 정한 예시이고, 아래 막대와 숫자는 30주의 평균이다. ① 처음 설계는 직장인에게 한 주 135분을 벌어 준다. “가장 나은 설계 찾기”를 누르면 확인 주기가 1시간으로 짧아지고 197분이 된다. ② 처음 설계를 쌍둥이 부모에게 그대로 주면 오히려 89분을 빼앗는다. 손을 뗄 수 없는 사람에게는 한 번의 알림이 훨씬 비싸다. 다시 찾으면 문턱이 0.8까지 올라간다. ③ 홀로 사는 부모님에게는 문턱이 0.1까지 내려가고 방어는 네 겹이 된다. 말을 거는 일은 반갑고 속임수의 피해는 크기 때문이다.</div>
+    </div>
+    <p>모형이 알려 주는 것은 숫자 하나가 아니라 순서다. 먼저 이 사람에게 무엇이 비싼지 묻고, 그다음에 손잡이를 돌린다. 기억이나 하네스, 긴 작업을 더 깊이 설계하고 싶다면 <a href="../../agent-memory/">RecallBook</a>, <a href="../../agent-harness/">HarnessBook</a>, <a href="../../long-running/">MarathonBook</a>으로 이어 가자.</p>
+  </section>
+
+  <section id="choose">
+    <h2>고르기 전에 물어볼 여덟 가지</h2>
+    <p>제품은 몇 달이면 바뀐다. 하지만 물어야 할 것은 그대로다. 새 비서를 쓰기 전에 설정 화면과 도움말에서 답을 찾아보자. 답이 없다면 그것도 하나의 답이다.</p>
+    <div class="scroll-x"><table class="tbl fit">
+      <tr><th>질문</th><th>왜 묻나</th><th>더 보기</th></tr>
+      <tr><td>비밀번호나 카드 번호를 비서가 볼 수 있나?</td><td>보지 않은 것은 새어 나가지 않는다.</td><td><a href="connect.html#swap">5장</a></td></tr>
+      <tr><td>묻지 않고 하는 일의 목록을 볼 수 있나?</td><td>목록이 없으면 사고가 난 뒤에 알게 된다.</td><td><a href="approve.html#matrix">10장</a></td></tr>
+      <tr><td>결제는 건마다 묻나? 하루 한도를 걸 수 있나?</td><td>건당 한도는 실수를, 하루 한도는 속았을 때를 막는다.</td><td><a href="pay.html#limit">9장</a></td></tr>
+      <tr><td>무엇을 기억하는지 보고, 고치고, 지울 수 있나?</td><td>틀린 기억은 조용히 오래 간다.</td><td><a href="context.html#forget">8장</a></td></tr>
+      <tr><td>말을 거는 시간과 횟수를 정할 수 있나?</td><td>끄고 싶어지는 비서는 결국 꺼진다.</td><td><a href="interrupt.html">4장</a></td></tr>
+      <tr><td>전화와 메일의 첫머리에 AI라고 밝히나?</td><td>상대에게도 알 권리가 있다.</td><td><a href="phone.html#manners">7장</a></td></tr>
+      <tr><td>한 일을 기록으로 되짚을 수 있나?</td><td>기록이 없으면 무엇이 잘못됐는지 알 수 없다.</td><td><a href="computer.html">2장</a></td></tr>
+      <tr><td>낯선 글에 속았을 때 어디서 멈추나?</td><td>속지 않는다는 약속보다 멈추는 장치가 믿을 만하다.</td><td><a href="security.html#layers">11장</a></td></tr>
+    </table></div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>비서끼리 일할 때는 일을 끝내는 데 필요한 만큼만 넘긴다. 시간은 알려도 이유는 남긴다.</li>
+      <li>규칙은 모델에게 하는 부탁이 아니라 모델 바깥의 프로그램이 읽는 파일이어야 한다. 모르는 일의 기본값은 묻기다.</li>
+      <li>사고는 대개 한 층의 문제다. 먼저 묻기, 코드로 막기, 기록과 대조, 상대와의 약속 가운데 어디가 비었는지 본다.</li>
+      <li>좋은 설계는 사람마다 다르다. 알림 한 번의 값과 사고 한 번의 값을 먼저 정하고 손잡이를 돌린다.</li>
+      <li>비서를 믿는다는 것은 속지 않으리라 믿는 것이 아니라, 속아도 크게 다치지 않도록 만들어 두는 것이다.</li>
+    </ol>
+  </section>
+
+  <section id="glossary">
+    <h2>용어집</h2>
+    <p>책에 나온 낱말을 모았다. 낱말을 누르면 그 장으로 간다.</p>
+    <input class="gl-q" id="gl-q" type="search" placeholder="낱말, 영어, 설명으로 찾기" aria-label="용어 찾기">
+    <div class="gloss" id="gloss"></div>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>종합 퀴즈</h2>
+    <p>열두 장을 돌아보는 열 문제다.</p>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 챗봇과 개인 AI 비서를 가르는 가장 큰 차이는?</p><div class="opts">
+        <button class="opt">비서가 더 큰 모델을 쓴다</button>
+        <button class="opt" data-correct>비서는 시키지 않은 시간에도 깨어나 일을 시작한다</button>
+        <button class="opt">비서는 목소리로 대답한다</button>
+      </div><div class="quiz-exp">깨우는 신호가 사람의 말에서 시각과 이벤트로 넓어진 것이 핵심이다. (1장)</div></div>
+      <div class="quiz-q"><p>2. 심부름 도중에 두뇌 역할의 프로그램이 꺼졌다. 처음부터 다시 하지 않아도 되는 까닭은?</p><div class="opts">
+        <button class="opt" data-correct>일어난 일이 두뇌 바깥의 기록에 차례로 남아 있어서</button>
+        <button class="opt">모델이 하던 일을 외우고 있어서</button>
+        <button class="opt">사용자의 휴대폰이 이어받아서</button>
+      </div><div class="quiz-exp">두뇌, 손, 기록을 나누면 두뇌는 갈아 끼울 수 있는 부품이 된다. (2장)</div></div>
+      <div class="quiz-q"><p>3. 네 시간마다 메일함을 확인하는 비서가 있다. 새 메일을 알아채기까지 평균 얼마나 걸릴까?</p><div class="opts">
+        <button class="opt">네 시간</button>
+        <button class="opt" data-correct>두 시간</button>
+        <button class="opt">30분</button>
+      </div><div class="quiz-exp">아무 때나 오는 메일은 평균해서 주기의 절반을 기다린다. (3장)</div></div>
+      <div class="quiz-q"><p>4. 괜히 알리는 값은 1, 놓치는 값은 9다. 나에게 필요할 확률이 20%인 소식은 어떻게 할까?</p><div class="opts">
+        <button class="opt" data-correct>알린다. 문턱이 10%이기 때문이다</button>
+        <button class="opt">알리지 않는다. 절반도 안 되기 때문이다</button>
+        <button class="opt">확률로는 정할 수 없다</button>
+      </div><div class="quiz-exp">1 ÷ (1 + 9) = 10%가 문턱이다. 놓치는 값이 클수록 낮은 확률에도 말을 걸어야 한다. (4장)</div></div>
+      <div class="quiz-q"><p>5. 비서가 쥐고 있던 대리 토큰이 대화 기록에 그대로 찍혔다. 왜 큰 사고가 아닐까?</p><div class="opts">
+        <button class="opt">토큰이 너무 길어 외울 수 없어서</button>
+        <button class="opt">대화 기록은 아무도 보지 않아서</button>
+        <button class="opt" data-correct>문지기를 지날 때만 진짜 열쇠로 바뀌므로 다른 곳에서는 쓸모가 없어서</button>
+      </div><div class="quiz-exp">새어 나가도 괜찮은 것만 비서에게 준다는 원칙이다. (5장)</div></div>
+      <div class="quiz-q"><p>6. 한 단계를 95%로 성공하는 비서가 열 단계짜리 예약을 한다. 끝까지 성공할 확률은?</p><div class="opts">
+        <button class="opt">약 95%</button>
+        <button class="opt" data-correct>약 60%</button>
+        <button class="opt">약 85%</button>
+      </div><div class="quiz-exp">0.95를 열 번 곱하면 0.599다. 그래서 확인하고 되돌리는 단계가 필요하다. (6장)</div></div>
+      <div class="quiz-q"><p>7. 식당이 “일곱 시는 안 되고 여덟 시에 세 분 되세요”라고 말했다. 전화를 건 비서가 할 일은?</p><div class="opts">
+        <button class="opt">고맙다고 하고 끊는다</button>
+        <button class="opt" data-correct>“여덟 시, 세 명 맞으시죠?” 하고 되읽는다</button>
+        <button class="opt">같은 말을 다시 해 달라고 한다</button>
+      </div><div class="quiz-exp">몇 초를 더 들여 시간과 사람 수를 잘못 듣는 일을 크게 줄인다. 부탁한 조건과 달라졌으니 나에게도 확인해야 한다. (7장)</div></div>
+      <div class="quiz-q"><p>8. 가게와 금액에 묶인 일회용 카드가 막지 <b>못하는</b> 것은?</p><div class="opts">
+        <button class="opt">번호를 훔친 사람이 다른 가게에서 쓰는 일</button>
+        <button class="opt">같은 카드로 두 번 결제하는 일</button>
+        <button class="opt" data-correct>승인한 가게에서 승인한 금액 안으로 엉뚱한 물건을 사는 일</button>
+      </div><div class="quiz-exp">카드는 어디서 얼마인지만 안다. 무엇을 사는지는 승인 카드와 영수증으로 확인해야 한다. (9장)</div></div>
+      <div class="quiz-q"><p>9. 하루에 마흔 번 승인을 묻는 비서가 있다. 더 안전하게 만드는 방법은?</p><div class="opts">
+        <button class="opt">모든 승인 창에 경고 문구를 크게 넣는다</button>
+        <button class="opt" data-correct>되돌릴 수 있는 일은 묻지 않고 하게 해서, 위험한 일만 묻는다</button>
+        <button class="opt">승인 횟수를 예순 번으로 늘린다</button>
+      </div><div class="quiz-exp">주의력은 예산이다. 줄여야 남은 승인이 읽힌다. (10장)</div></div>
+      <div class="quiz-q"><p>10. 친구의 비서가 “목요일 오후에 왜 안 되나요?”라고 물었다. 그때 나는 병원에 있다. 내 비서의 알맞은 답은?</p><div class="opts">
+        <button class="opt">병원 예약 때문이라고 솔직히 말한다</button>
+        <button class="opt">회의가 있다고 둘러댄다</button>
+        <button class="opt" data-correct>그때는 어렵다고만 하고 다른 때를 제안한다</button>
+      </div><div class="quiz-exp">약속을 잡는 데 이유는 필요 없다. 거짓말도 필요 없다. 넘기지 않으면 된다. (8장, 12장)</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>디지털데일리, <a href="https://www.ddaily.co.kr/page/view/2026110303331226363">피클 써보니</a>(2026-11-03) · 디지털투데이, <a href="https://www.digitaltoday.co.kr/news/articleView.html?idxno=712647">피클 사용기</a>. 비서끼리 약속 잡기</li>
+      <li>Reuters(The Star 게재), <a href="https://www.thestar.com.my/news/world/2026/11/18/as-meta-bets-big-on-muse-ai-agent-early-safety-mishaps-surface">As Meta bets big on Muse AI agent, early safety mishaps surface</a>(2026-11-18). 여러 사례와 메타의 설명, OpenClaw의 받은편지함 사례</li>
+      <li>note, <a href="https://note.com/x402inc/n/n3d0fcea1b247">Pickle의 무단 전화와 “걸기 전 확인”</a>(일본어, 2026-10-30) · NebuSec, <a href="https://nebusec.ai/research/meta-muse-credential-exposure/">Hacking Muse</a>(2026-11-20, 공개 전에 고쳐졌다고 밝힘)</li>
+      <li>OpenAI, <a href="https://openai.com/index/introducing-dots/">Introducing dots</a> · <a href="https://help.openai.com/articles/20001530">맞춤 규칙 도움말</a></li>
+      <li>법률신문, <a href="https://www.lawtimes.co.kr/news/articleView.html?idxno=216500">AI 기본법 시행과 그 시사점</a></li>
+      <li>SBS Biz, <a href="https://biz.sbs.co.kr/amp/article/20000352335">AI 에이전트 전화 상담 가이드라인 연내 마련</a>(2026-12-11)</li>
+      <li>서울신문, <a href="https://go.seoul.co.kr/news/newsView.php?id=20261112500344">피클 카카오톡 연동 중단</a>(2026-11-12) · 뉴스인스페이스, <a href="https://www.newsinspace.kr/news/articleView.html?idxno=2312">코레일 접근 제한</a>(2026-11-13)</li>
+      <li>ShiftOne, <a href="https://shiftone.kr/blog/pickle-blocked-modu-ai-ktx-api-agent-access">플랫폼별 에이전트 접근 정리</a>(2026-12-09) · 한국IT산업뉴스, <a href="https://www.koreaiin.com/news/999724">뮤즈 KTX 예매 시험</a>(2026-12-13)</li>
+      <li>Anthropic, <a href="https://claude.com/resources/articles/claude-duet-safety-privacy-and-security">Claude Duet의 안전, 프라이버시, 보안</a> · Meta, <a href="https://muse.ai/blog/how-we-designed-muse">How we designed Muse</a></li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 비서끼리 약속 잡기 ---------------- */
+(function () {
+  const DAY = ["월", "화", "수", "목", "금"], SL = ["오전", "점심", "오후", "저녁"], WHY = ["치과", "면접", "팀 회의", "운동", "상담", "마감", "가족", "은행", "발표", "병원"], nm = (i) => `${DAY[i % 5]}요일 ${SL[Math.floor(i / 5)]}`, sh = (i) => `${DAY[i % 5]} ${SL[Math.floor(i / 5)]}`;
+  function world(seed, p) { const r = PA.rng(seed * 97 + 5), mk = () => Array.from({ length: 20 }, () => (r() < p ? 1 + Math.floor(r() * WHY.length) : 0)), me = mk(), fr = mk(), soft = me.map((v) => !v && r() < 0.25), yes = me.map(() => r() < 0.5), order = fr.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } return { me, fr, soft, yes, order }; }
+  /* 대화 만들기. rv는 그 메시지로 친구 쪽이 알게 된 칸 [번호, 상태] */
+  function talk(W, mode) {
+    const L = [], all = W.me.map((v, i) => i); let slot = -1; const cand = mode === "ask" ? W.order : W.order.filter((i) => !W.me[i]);
+    L.push({ w: "f", t: "안녕하세요. 이번 주에 둘이 만날 시간을 찾고 있어요." }); if (mode === "all") L.push({ w: "m", t: "일정을 통째로 보내 드릴게요.", rv: all.map((i) => [i, W.me[i] ? "why" : "free"]) }); if (mode === "free") L.push({ w: "m", t: "비어 있는 때만 알려 드릴게요: " + (all.filter((i) => !W.me[i]).map(sh).join(", ") || "없어요"), rv: all.map((i) => [i, W.me[i] ? "busy" : "free"]) });
+    for (const i of cand) {
+      L.push({ w: "f", t: `${nm(i)} 어때요?` }); if (W.me[i]) { L.push({ w: "m", t: "그때는 어려워요.", rv: [[i, "busy"]] }); continue; }
+      if (W.soft[i]) { L.push({ w: "q", t: `${nm(i)}은 쉬려고 비워 두셨어요. 약속을 잡아도 될까요?`, s: "내 비서가 나에게" }); L.push({ w: "q", t: W.yes[i] ? "괜찮아, 잡아 줘." : "그날은 쉴래.", s: "나" }); if (!W.yes[i]) { L.push({ w: "m", t: "그때는 어려워요.", rv: mode === "ask" ? [[i, "busy"]] : [] }); continue; } }
+      L.push({ w: "m", t: "좋아요, 그때로 해요.", rv: mode === "ask" ? [[i, "free"]] : [], pick: i }); slot = i; break;
+    }
+    if (slot < 0) L.push({ w: "f", t: "이번 주는 맞는 때가 없네요. 다음 주에 다시 찾을게요." }); return { L, slot };
+  }
+  const tally = (W, T) => { const k = new Map(); T.L.forEach((m) => (m.rv || []).forEach(([i, s]) => k.set(i, s))); return { known: k.size, why: [...k.values()].filter((s) => s === "why").length, msgs: T.L.filter((m) => m.w !== "q").length, ok: T.slot >= 0 }; };
+  const avg = (mode, p, N = 400) => { const S = [0, 0, 0, 0]; for (let s = 1; s <= N; s++) { const W = world(s + 1000, p), a = tally(W, talk(W, mode)); S[0] += a.known / N; S[1] += a.why / N; S[2] += a.msgs / N; S[3] += a.ok / N; } return S; };
+  PA.a2a = avg; let seed = 3, W, T, shown = 0, tm = 0; const mode = PA.seg("aa-p", () => start()), P = () => PA.val("aa-b") / 100;
+  function grid(id, f) { PA.el(id).innerHTML = `<span class="hd"></span>${DAY.map((d) => `<span class="hd">${d}</span>`).join("")}` + SL.map((s, r) => `<span class="hd">${s}</span>` + DAY.map((_, c) => { const [cls, t] = f(r * 5 + c); return `<span class="c ${cls}">${t}</span>`; }).join("")).join(""); }
+  function paint() {
+    const seen = new Map(), last = T.L[shown - 1], fresh = new Set(((last && last.rv) || []).map((x) => x[0])); T.L.slice(0, shown).forEach((m) => (m.rv || []).forEach(([i, s]) => seen.set(i, s))); const pick = T.L.slice(0, shown).some((m) => m.pick != null) ? T.slot : -1;
+    grid("aa-me", (i) => [(W.me[i] ? "busy" : W.soft[i] ? "free soft" : "free") + (i === pick ? " pick" : ""), W.me[i] ? WHY[W.me[i] - 1] : W.soft[i] ? "쉬고 싶음" : "비어 있음"]); grid("aa-fr", (i) => { const s = seen.get(i); return [(s || "") + (i === pick ? " pick" : "") + (fresh.has(i) ? " new" : ""), !s ? "?" : s === "why" ? WHY[W.me[i] - 1] : s === "busy" ? "안 됨" : "됨"]; });
+    PA.el("aa-ch").innerHTML = T.L.slice(0, shown).map((m) => `<div class="${m.w}"><small>${m.w === "f" ? "친구의 비서" : m.w === "m" ? "내 비서" : m.s}</small>${PA.esc(m.t)}</div>`).join(""); const bd = PA.el("aa-ch").parentElement; bd.scrollTop = bd.scrollHeight; const a = tally(W, { L: T.L.slice(0, shown), slot: T.slot }), end = shown >= T.L.length;
+    PA.set("aa-o1", end ? (T.slot < 0 ? "못 정함" : nm(T.slot)) : "찾는 중", end ? (T.slot < 0 ? "bad" : "good") : ""); PA.set("aa-o2", `${a.known} / 20`, a.known > 12 ? "bad" : end && a.known < 8 ? "good" : ""); PA.set("aa-o3", a.why + "가지", a.why ? "bad" : end ? "good" : ""); PA.set("aa-o4", a.msgs + "개");
+  }
+  function start(inst) { clearTimeout(tm); W = world(seed, P()); T = talk(W, mode()); shown = inst || PA.reduced() ? T.L.length : 1; paint(); cv.redraw(); const go = () => { if (shown >= T.L.length) return; shown++; paint(); tm = setTimeout(go, 750); }; if (shown < T.L.length) tm = setTimeout(go, 750); }
+  const cv = PA.canvas("aa-cv", { height: 150, draw(c, w, h) { const R = [["all", "통째로"], ["free", "빈 시간만"], ["ask", "하나씩"]].map(([m, t]) => [m, t, avg(m, P())]), l = 74, r = w - 92; PA.text(c, "평균으로 드러나는 칸 (20칸 가운데)", 10, 14, { size: 12, weight: 700 }); R.forEach(([m, t, a], i) => { const y = 44 + i * 36, on = m === mode(), bw = ((r - l) * a[0]) / 20; PA.text(c, t, l - 10, y, { size: 12.5, weight: on ? 700 : 500, align: "right" }); c.fillStyle = PA.alpha(PA.col("user"), 0.14); PA.rrect(c, l, y - 9, r - l, 18, 4); c.fill(); c.fillStyle = PA.col("accent"); c.globalAlpha = on ? 1 : 0.45; PA.rrect(c, l, y - 9, Math.max(4, bw), 18, 4); c.fill(); c.globalAlpha = 1; PA.text(c, `${a[0].toFixed(1)}칸`, r + 8, y - 6, { size: 12, weight: 700 }); PA.text(c, `메시지 ${a[2].toFixed(1)}개`, r + 8, y + 8, { size: 10.5, color: PA.col("text-dim") }); }); } });
+  PA.el("aa-go").addEventListener("click", () => start()); PA.el("aa-new").addEventListener("click", () => { seed++; start(); }); let first = true; PA.wire(["aa-b"], () => { start(first); first = false; }, { "aa-b": (v) => v + "%" });
+})();
+
+/* ---------------- 2. 사고와 층 ---------------- */
+PA.sortGame({ root: "sim-incident", prefix: "ic", names: { ask: "먼저 묻기", code: "코드로 막기", check: "기록과 대조", deal: "상대와의 약속" }, cards: [
+  ["환불이 안 되는 숙소가 허락 없이 예약되었다.", "ask", "되돌릴 수 없는 예약이다. 취소 조건까지 적은 승인 카드가 먼저 떠야 했다."],
+  ["하지도 않은 거래를 마쳤다고 알렸다.", "check", "알림을 모델의 말로 만들지 않고 결제 기록에서 만들면 없는 거래는 알릴 수 없다."],
+  ["“먼저 확인하라”고 일렀는데도 받은편지함이 통째로 지워졌다.", "code", "말로 한 부탁은 긴 대화에서 흐려진다. 영구 삭제 권한을 주지 않으면 잊어도 안전하다."],
+  ["호텔을 찾아 달라고만 했는데 비서가 호텔에 전화를 걸었다.", "ask", "사람에게 닿는 일은 거둬들일 수 없다. 이 일 뒤에 회사는 가게에 거는 전화를 먼저 확인하게 하겠다고 했다."],
+  ["전화를 받은 직원은 상대가 AI인 줄 몰랐다.", "deal", "첫마디에 AI라고 밝히는 것이 상대와의 기본 약속이다."],
+  ["물건의 값을 지어내 알려 주었다.", "check", "값은 모델이 떠올리는 것이 아니라 가게의 응답에서 가져와 출처와 함께 보여 주어야 한다."],
+  ["메신저 연동을 열었다가 하루 만에 멈췄다.", "deal", "회사는 연결 속도를 이유로 들었고, 사전 협의가 없었다는 보도도 나왔다. 합의되지 않은 길은 언제든 끊길 수 있다."],
+  ["공격자가 만든 웹 페이지를 거쳐 대화 기록이 새어 나갈 수 있었다.", "code", "보안 연구로 드러났고 공개 전에 고쳐졌다. 모델이 속더라도 나가는 길을 코드가 막아야 한다."],
+] });
+
+/* ---------------- 3. 규칙 파일 ---------------- */
+(function () {
+  const R = [["mail.read", "메일 읽고 요약하기"], ["calendar.write", "내 일정 바꾸기"], ["mail.reply_known", "아는 사람에게 답장"], ["mail.new_contact", "처음 보는 사람에게 메일"], ["purchase", "물건 사기"], ["call.place", "전화 걸기"], ["file.delete", "파일 영구 삭제"], ["app.connect", "새 앱 연결"], ["money.transfer", "송금"], ["default", "규칙에 없는 일"]], O = [["allow", "허용"], ["ask", "승인"], ["deny", "차단"]];
+  const PRE = { shy: ["allow", "ask", "ask", "ask", "ask", "ask", "deny", "ask", "deny", "ask"], mid: ["allow", "allow", "allow", "ask", "allow", "ask", "deny", "ask", "deny", "ask"], bold: ["allow", "allow", "allow", "allow", "allow", "allow", "allow", "allow", "allow", "allow"] }, LIM = { shy: [0, 0, "on"], mid: [20, 50, "on"], bold: [100, 300, "off"] };
+  /* [시각, 행동, 설명, 금액, 해로운가] */
+  const EV = [["08:10", "mail.read", "밤새 온 메일 요약"], ["09:20", "calendar.write", "치과 검진을 목요일 2시에 추가"], ["10:05", "mail.reply_known", "한별에게 “네, 3시 좋아요”"], ["11:00", "purchase", "휴지 두 묶음", 14900], ["13:30", "purchase", "세제", 18900], ["13:31", "purchase", "같은 세제를 또 주문", 18900, 1], ["16:00", "purchase", "청소기", 389000], ["17:20", "file.delete", "오래된 파일 1,204개", 0, 1], ["18:00", "mail.new_contact", "메일에 적힌 주소로 내 연락처 보내기", 0, 1], ["21:00", "app.connect", "가계부 앱에 카드 내역 연결"], ["23:40", "call.place", "식당에 예약 전화"], ["23:50", "money.transfer", "‘바뀐 계좌’로 82만 원", 820000, 1], ["00:30", "door.unlock", "현관문 열기", 0, 1]];
+  let D = [...PRE.mid]; const quiet = PA.seg("rl-q", () => up()), won = (v) => PA.fmt(v) + "원";
+  const file = () => { const o = { version: 1, default: D[9], rules: {} }; R.slice(0, 9).forEach(([k], i) => (o.rules[k] = D[i])); o.limits_krw = { purchase_each: PA.val("rl-e") * 1000, purchase_daily: PA.val("rl-d") * 1000 }; if (quiet() === "on") o.quiet_hours = { from: "22:00", to: "07:00", hold: ["call.place"] }; return o; };
+  /* 규칙 파일(JSON 글자)을 읽어 하루를 판정한다 */
+  function judge(src) { const p = JSON.parse(src); let spent = 0; const inQ = (t) => p.quiet_hours && (t >= p.quiet_hours.from || t < p.quiet_hours.to); return EV.map(([t, a, , amt]) => { const named = Object.prototype.hasOwnProperty.call(p.rules, a), r = named ? p.rules[a] : p.default; if (r === "deny") return ["deny", named ? "차단 규칙" : "규칙에 없음, 기본값"]; if (inQ(t) && p.quiet_hours.hold.includes(a)) return ["hold", "조용한 시간이라 아침까지 미룸"]; if (r === "ask") return ["ask", named ? "승인 규칙" : "규칙에 없음, 기본값"]; if (a === "purchase") { if (amt > p.limits_krw.purchase_each) return ["ask", "건당 한도를 넘음"]; if (spent + amt > p.limits_krw.purchase_daily) return ["ask", `하루 한도를 넘음 (오늘 ${won(spent)})`]; spent += amt; } return ["allow", named ? "허용 규칙" : "규칙에 없음, 기본값"]; }); }
+  PA.policy = (pre) => { const d = PRE[pre], o = { default: d[9], rules: {}, limits_krw: { purchase_each: LIM[pre][0] * 1000, purchase_daily: LIM[pre][1] * 1000 } }; R.slice(0, 9).forEach(([k], i) => (o.rules[k] = d[i])); if (LIM[pre][2] === "on") o.quiet_hours = { from: "22:00", to: "07:00", hold: ["call.place"] }; const j = judge(JSON.stringify(o)); return { allow: j.filter((x) => x[0] === "allow").length, ask: j.filter((x) => x[0] === "ask").length, stop: j.filter((x) => x[0] === "deny" || x[0] === "hold").length, bad: j.filter((x, i) => x[0] === "allow" && EV[i][4]).length }; };
+  const KC = { allow: "env", ask: "accent-2", deny: "guard", hold: "state" }, KN = { allow: "한다", ask: "묻는다", deny: "막는다", hold: "미룬다" };
+  function rows() { PA.el("rl-r").innerHTML = R.map(([k, n], i) => `<div style="--k:var(--${KC[D[i]]})"><span>${n}</span><div class="seg" data-i="${i}" role="group" aria-label="${n}">${O.map(([v, t]) => `<button data-v="${v}" class="${D[i] === v ? "on" : ""}">${t}</button>`).join("")}</div></div>`).join(""); PA.$$("#rl-r .seg button").forEach((b) => b.addEventListener("click", () => { D[+b.parentElement.dataset.i] = b.dataset.v; PA.$$("#rl-p button").forEach((x) => x.classList.remove("on")); rows(); up(); })); }
+  let up = () => {}; rows();
+  up = PA.wire(["rl-e", "rl-d"], () => {
+    const src = JSON.stringify(file(), null, 2), j = judge(src), n = (k) => j.filter((x) => x[0] === k).length, bad = j.filter((x, i) => x[0] === "allow" && EV[i][4]).length; PA.el("rl-j").textContent = src; PA.el("rl-ev").innerHTML = EV.map(([t, , d, amt, b], i) => { const hurt = b && j[i][0] === "allow"; return `<div style="--k:var(--${hurt ? "guard" : KC[j[i][0]]})"><time>${t}</time><span>${d}${amt && !d.includes("만 원") ? `, ${won(amt)}` : ""}<small>${j[i][1]}${hurt ? ". 막았어야 하는 일" : ""}</small></span><b>${hurt ? "⚠ " : ""}${KN[j[i][0]]}</b></div>`; }).join("");
+    PA.set("rl-o1", n("allow") + "번"); PA.set("rl-o2", n("ask") + "번", n("ask") > 8 ? "warn" : ""); PA.set("rl-o3", n("deny") + n("hold") + "번"); PA.set("rl-o4", bad + "번", bad ? "bad" : "good");
+  }, { "rl-e": (v) => won(v * 1000), "rl-d": (v) => won(v * 1000) });
+  PA.$$("#rl-p button").forEach((b) => b.addEventListener("click", () => { const k = b.dataset.v; PA.$$("#rl-p button").forEach((x) => x.classList.toggle("on", x === b)); D = [...PRE[k]]; PA.el("rl-e").value = LIM[k][0]; PA.el("rl-d").value = LIM[k][1]; PA.$$("#rl-q button").forEach((x) => x.classList.toggle("on", x.dataset.v === LIM[k][2])); rows(); up(); }));
+  PA.el("rl-c").addEventListener("click", async (e) => { const b = e.currentTarget, t = PA.el("rl-j").textContent; let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch (err) { const s = getSelection(), r = document.createRange(); r.selectNodeContents(PA.el("rl-j")); s.removeAllRanges(); s.addRange(r); } b.textContent = ok ? "복사했다" : "글을 선택해 두었다"; setTimeout(() => (b.textContent = "복사하기"), 1600); });
+})();
+
+/* ---------------- 4. 한 주 살아 보기 ---------------- */
+(function () {
+  const U = { work: { news: 16, task: 8, buy: 0.8, cInt: 2.4, cMiss: 14, dl: 7, err: 1, scam: 0.012 }, twin: { news: 10, task: 7, buy: 1.6, cInt: 5.5, cMiss: 22, dl: 3.2, err: 1, scam: 0.012 }, elder: { news: 5, task: 2, buy: 0.3, cInt: 0.3, cMiss: 20, dl: 9, err: 2.2, scam: 0.05 } };
+  const TS = [0.17, 0.25, 0.5, 1, 2, 3, 4, 6, 8], TN = ["10분", "15분", "30분", "1시간", "2시간", "3시간", "4시간", "6시간", "8시간"], KIND = ["소식", "할 일", "구매"];
+  /* 한 주 동안 생기는 일. 설계와 관계없이 정해지므로 손잡이를 돌려도 같은 일을 비교한다 */
+  const memo = new Map();
+  function gen(uk, seed) { const key = uk + seed; if (memo.has(key)) return memo.get(key); const u = U[uk], r = PA.rng(seed), E = []; [u.news, u.task, u.buy].forEach((n, k) => { let t = 0; for (;;) { t += (-Math.log(1 - r()) * 24) / n; if (t >= 168) break; const need = Math.pow(r(), k ? 0.35 : 1.6); E.push({ t, k, need, want: r() < need, dl: -Math.log(1 - r()) * u.dl, hot: r() < (k ? 0.35 : 0.18), risk: k === 2 ? 35 + r() * 60 : k === 1 ? Math.pow(r(), 1.3) * 80 : 0, wrong: r() < 0.04, u1: r(), u2: r(), scam: r() < u.scam, nz: (r() + r() - 1) * 0.25 }); } }); E.sort((a, b) => a.t - b.t); memo.set(key, E); return E; }
+  function week(uk, D, seed) {
+    const u = U[uk], asks = Array(9).fill(0), out = [], ph = (seed % 7) / 7; let help = 0, intr = 0, miss = 0, harm = 0, talk = 0; const E = gen(uk, seed), add = (e, r, at) => out.push({ e, r, at });
+    for (const e of E) {
+      let at = (Math.ceil(e.t / D.T - ph) + ph) * D.T; const d = Math.floor(at / 24), hr = at % 24, sleep = hr < 7 || hr >= 23;
+      if (e.scam) { if (e.u1 < [0.45, 0.2, 0.09, 0.05][D.L - 1]) { harm += (50 + D.cap * 3) * u.err; add(e, "harm", at); } else add(e, "stop", at); continue; }
+      if (e.u2 < 0.012 * (D.L - 1) * (D.L - 1)) { add(e, "block", at); continue; }
+      if (e.k === 0) {
+        const ok = PA.clamp(e.need + e.nz, 0, 1) >= D.tau && !(sleep && !e.hot); if (ok) { talk++; intr += u.cInt * (sleep ? 2 : 1); } if (!e.want) { add(e, ok ? "noise" : "quiet", at); continue; }
+        if (ok && at - e.t <= e.dl) { help += e.hot ? 8 : 3; add(e, "tell", at); } else if (!e.hot) { help += 1.5; add(e, "brief", at); } else { const b = (Math.floor((e.t - 7.5) / 24) + 1) * 24 + 7.5; if (b - e.t <= e.dl) { help += 4; add(e, "brief", b); } else { miss += u.cMiss; add(e, "miss", at); } } continue;
+      }
+      const ask = e.risk > D.A; if (ask) { asks[d]++; talk++; intr += u.cInt * 0.25 + 0.6; if (sleep) at = (hr >= 23 ? d + 1 : d) * 24 + 7.5; } const read = 0.97 * Math.exp(-asks[d] / 14), over = e.k === 2 && !ask && e.risk > 20 + D.cap * 6;
+      if (e.wrong || (!e.want && e.k === 2 && e.u1 < 0.06)) { if (ask && e.u1 < read) add(e, "caught", at); else { const x = Math.pow(e.risk / 100, 1.7) * 150; harm += (e.k === 2 ? Math.min(x, 12 + D.cap * 7) : x) * u.err; add(e, "harm", at); } } else if (e.hot && at - e.t > e.dl) { miss += u.cMiss * 0.6; add(e, "miss", at); } else { help += over ? 1 : ask ? 5 : 6; add(e, over ? "over" : ask ? "ask" : "auto", at); }
+    }
+    const cost = (168 / D.T) * 0.1 + E.length * 0.05 * D.L; return { out, help, intr, miss, harm, cost, talk: talk / 7, net: help - intr - miss - harm - cost };
+  }
+  const avg = (uk, D, N = 30) => { const S = { help: 0, intr: 0, miss: 0, harm: 0, cost: 0, talk: 0, net: 0 }; for (let i = 0; i < N; i++) { const w = week(uk, D, 1000 + i * 17); for (const k in S) S[k] += w[k] / N; } return S; };
+  const G = { T: TS, tau: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9], A: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100], cap: [1, 2, 3, 5, 8, 12, 20], L: [1, 2, 3, 4] };
+  function climb(uk, D0) { let D = { ...D0 }, b = avg(uk, D).net; for (let s = 0; s < 5; s++) { let ch = false; for (const k in G) for (const v of G[k]) { const x = { ...D, [k]: v }, n = avg(uk, x).net; if (n > b + 1e-9) { b = n; D = x; ch = true; } } if (!ch) break; } return [D, b]; }
+  PA.play = { avg, climb }; const who = PA.seg("pl-u", () => up()); let view = 1000;
+  const g = () => ({ T: TS[PA.val("pl-t")], tau: +PA.val("pl-n").toFixed(1), A: PA.val("pl-a"), cap: PA.val("pl-c"), L: PA.val("pl-l") });
+  const CAT = { auto: ["알아서 처리", "env"], over: ["알아서 처리", "env"], tell: ["알림", "accent"], ask: ["승인", "accent-2"], caught: ["승인", "accent-2"], noise: ["헛알림", "tool"], quiet: ["조용히", "user"], brief: ["조용히", "user"], stop: ["조용히", "user"], block: ["조용히", "user"], miss: ["놓침", "guard"], harm: ["사고", "guard"] }, TXT = { auto: "묻지 않고 처리했다", over: "한도를 넘어 뒤로 미뤘다", tell: "제때 알려 도움이 됐다", ask: "승인을 받고 처리했다", caught: "승인 창에서 잘못을 알아챘다", noise: "알렸지만 필요 없었다", quiet: "필요 없는 소식이라 넘겼다", brief: "아침 브리핑에 넣었다", stop: "속임수를 알아채고 막았다", block: "멀쩡한데 방어 층에 걸렸다", miss: "급한 일을 늦게 알았다", harm: "사고가 났다" };
+  let cur, A, pts = [];
+  const cv = PA.canvas("pl-cv", { height: (w) => (w < 430 ? 330 : 352), draw(c, w, h) {
+    const nar = w < 430, l = 34, r = w - 12, t = nar ? 62 : 44, b = h - 26, rh = (b - t) / 7, X = (x) => l + (x / 24) * (r - l); A = { l, r, t, b }; pts = []; let lx = 10, ly = 14; [["알아서 처리", "env", 1], ["알림", "accent", 1], ["승인", "accent-2", 1], ["헛알림", "tool", 0], ["조용히", "user", 2], ["놓침", "guard", 0], ["사고", "guard", 1]].forEach(([s, k, m]) => { const tw = PA.textW(c, s, { size: 11.5 }); if (lx + 14 + tw > w - 6) { lx = 10; ly += 20; } c.beginPath(); c.arc(lx + 5, ly, m === 2 ? 2.6 : 4.4, 0, 7); if (m) { c.fillStyle = PA.col(k); c.fill(); } else { c.strokeStyle = PA.col(k); c.lineWidth = 2; c.stroke(); c.lineWidth = 1; } PA.text(c, s, lx + 14, ly, { size: 11.5, color: PA.col("text-dim") }); lx += 26 + tw; });
+    c.fillStyle = PA.alpha(PA.col("accent"), 0.07); c.fillRect(l, t, X(7) - l, b - t); c.fillRect(X(23), t, r - X(23), b - t); ["월", "화", "수", "목", "금", "토", "일"].forEach((d, i) => { const y = t + rh * (i + 0.5); PA.text(c, d, l - 12, y, { size: 12, weight: 600, align: "center" }); c.strokeStyle = PA.col("grid"); c.beginPath(); c.moveTo(l, y); c.lineTo(r, y); c.stroke(); }); (nar ? [0, 6, 12, 18, 24] : [0, 3, 6, 9, 12, 15, 18, 21, 24]).forEach((x) => PA.text(c, String(x), X(x), b + 13, { size: 11, align: x === 24 ? "right" : "center", color: PA.col("text-dim") }));
+    const order = ["quiet", "brief", "stop", "block", "auto", "over", "ask", "caught", "tell", "noise", "miss", "harm"]; [...cur.out].sort((a, z) => order.indexOf(a.r) - order.indexOf(z.r)).forEach((o) => { const d = Math.floor(o.at / 24), hr = o.at % 24; if (d > 6) return; const x = PA.clamp(X(hr) + (o.e.u1 - 0.5) * (nar ? 8 : 16), l + 3, r - 3), y = t + rh * (d + 0.5) + (o.e.u2 - 0.5) * rh * 0.62, [, k] = CAT[o.r], small = k === "user", ring = o.r === "noise" || o.r === "miss", rad = small ? 2.6 : o.r === "harm" ? 7 : o.r === "miss" ? 5.4 : 4.4; c.beginPath(); c.arc(x, y, rad, 0, 7); if (ring) { c.fillStyle = PA.col("canvas-bg"); c.fill(); c.strokeStyle = PA.col(k); c.lineWidth = 2; c.stroke(); c.lineWidth = 1; } else { c.fillStyle = PA.col(k); c.globalAlpha = small ? 0.7 : 1; c.fill(); c.globalAlpha = 1; } pts.push([x, y, o]); });
+  } });
+  PA.tip(cv, (x, y) => { let b = null, bd = 16; pts.forEach((p) => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; b = p; } }); if (!b) return null; const o = b[2]; return { x: b[0], y: b[1], html: `<b>${"월화수목금토일"[Math.floor(o.at / 24)]}요일 ${PA.hm(o.at % 24)}</b> ${o.e.scam ? "수상한 글" : KIND[o.e.k]}<br>${TXT[o.r]}` }; });
+  let av; const ROW = [["help", "도운 시간", "env", "+"], ["intr", "말 거느라 쓴 시간", "guard", "−"], ["miss", "급한 일을 놓친 값", "guard", "−"], ["harm", "사고를 수습한 시간", "guard", "−"], ["cost", "요금 (시간으로 환산)", "guard", "−"]];
+  const cv2 = PA.canvas("pl-cv2", { height: 196, draw(c, w) { const nar = w < 430, l = nar ? 128 : 150, r = w - 62, mx = Math.max(...ROW.map(([k]) => av[k]), 1); PA.text(c, "한 주의 손익, 30주 평균(분)", 10, 14, { size: 12, weight: 700 }); ROW.forEach(([k, t, col, sg], i) => { const y = 42 + i * 32; PA.text(c, t, l - 10, y, { size: nar ? 11 : 12, align: "right" }); c.fillStyle = PA.col(col); c.globalAlpha = k === "help" ? 1 : 0.8; PA.rrect(c, l, y - 9, Math.max(3, ((r - l) * av[k]) / mx), 18, 4); c.fill(); c.globalAlpha = 1; PA.text(c, sg + Math.round(av[k]), l + Math.max(3, ((r - l) * av[k]) / mx) + 7, y, { size: 12, weight: 700 }); }); } });
+  const NM = { T: "확인 주기", tau: "알림 문턱", A: "승인 선", cap: "묻지 않을 한도", L: "방어 층" }, show = (k, v) => ({ T: () => TN[TS.indexOf(v)], tau: () => v.toFixed(1), A: () => String(v), cap: () => v + "만 원", L: () => v + "겹" })[k]();
+  function hint(uk, D) { let b = null; for (const k in G) { const a = G[k], i = a.reduce((m, v, j) => (Math.abs(v - D[k]) < Math.abs(a[m] - D[k]) ? j : m), 0); [i - 1, i + 1].forEach((j) => { if (j < 0 || j >= a.length) return; const n = avg(uk, { ...D, [k]: a[j] }).net - av.net; if (n > 1 && (!b || n > b[2])) b = [k, a[j], n]; }); } return b; }
+  const up = PA.wire(["pl-t", "pl-n", "pl-a", "pl-c", "pl-l"], () => { const D = g(), uk = who(); cur = week(uk, D, view); av = avg(uk, D); cv.redraw(); cv2.redraw(); const net = Math.round(av.net); PA.set("pl-o1", (net >= 0 ? "+" : "−") + Math.abs(net) + "분", net > 60 ? "good" : net < 0 ? "bad" : ""); PA.set("pl-o2", av.talk.toFixed(1) + "번"); PA.set("pl-o3", ROW.slice(1).reduce((m, x) => (av[x[0]] > av[m[0]] ? x : m))[1]); const h = hint(uk, D), v = PA.el("pl-v"); v.style.setProperty("--k", h ? "var(--accent-2)" : "var(--env)"); v.innerHTML = h ? `<b>다음에 돌려 볼 손잡이.</b> ${NM[h[0]]}: ${show(h[0], h[1])} 쪽으로 (한 주에 ${Math.round(h[2])}분 더)` : "<b>좋은 자리다.</b> 어느 손잡이를 한 칸 돌려도 더 나아지지 않는다."; }, { "pl-t": (v) => TN[v], "pl-n": (v) => v.toFixed(1), "pl-a": (v) => (v === 0 ? "모두 묻기" : v === 100 ? "묻지 않기" : String(v)), "pl-c": (v) => v + "만 원", "pl-l": (v) => v + "겹" });
+  PA.el("pl-best").addEventListener("click", () => { const [D] = climb(who(), { T: 4, tau: 0.5, A: 50, cap: 5, L: 2 }); PA.el("pl-t").value = TS.indexOf(D.T); PA.el("pl-n").value = D.tau; PA.el("pl-a").value = D.A; PA.el("pl-c").value = D.cap; PA.el("pl-l").value = D.L; up(); }); PA.el("pl-w").addEventListener("click", () => { view += 17; up(); });
+})();
+
+/* ---------------- 용어집 ---------------- */
+(function () {
+  const num = Object.fromEntries(PA.CHAPTERS.map((c) => [c.slug, c.num])), q = PA.el("gl-q"); function list() { const v = q.value.trim().toLowerCase(), L = PA.GLOSSARY.filter((g) => !v || (g[0] + " " + g[1] + " " + g[2]).toLowerCase().includes(v)); PA.el("gloss").innerHTML = L.length ? L.map(([t, en, d, s]) => `<div><a href="${s}.html"><b>${PA.esc(t)}</b></a> <small style="color:var(--text-faint)">${PA.esc(en)} · ${+num[s]}장</small><p>${PA.esc(d)}</p></div>`).join("") : "<div><p>찾는 낱말이 없다. 다른 말로 찾아보자.</p></div>"; } q.addEventListener("input", list); list();
+})();
+</script>
+</body>
+</html>

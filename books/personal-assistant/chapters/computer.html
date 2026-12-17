@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>클라우드 속 내 컴퓨터 · AideBook</title>
+<meta name="description" content="개인 비서는 어디에서 일하는가. 두뇌(하네스와 모델), 손(사용자별 가상 컴퓨터), 기록(세션)을 나눈 구조와, 두뇌가 꺼져도 이어지는 일, 잠드는 컴퓨터의 요금, 모델 섞어 쓰기를 실험으로 본다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="computer">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 02</div>
+    <h1>클라우드 속 내 컴퓨터</h1>
+    <p class="lead">휴대폰을 꺼도 비서는 일한다. 비서가 사는 곳이 휴대폰이 아니라 클라우드이기 때문이다. 요즘 개인 비서는 사용자마다 작은 가상 컴퓨터를 한 대씩 내준다. 파일이 쌓이고, 브라우저가 열리고, 프로그램이 돌아가는 진짜 컴퓨터다. 이 장에서는 그 컴퓨터가 왜 필요한지, 생각하는 부분과 일하는 부분을 왜 떼어 놓는지, 쉬는 동안의 요금은 어떻게 아끼는지 살펴본다.</p>
+    <ul class="objectives">
+      <li>두뇌, 손, 기록을 나눈 구조를 그리고, 하나가 멈췄을 때 무엇이 남는지 설명할 수 있다.</li>
+      <li>깨어나는 횟수와 유예 시간으로 가상 컴퓨터의 한 달 요금을 어림할 수 있다.</li>
+      <li>싼 모델과 비싼 모델을 섞을 때 품질과 비용이 어떻게 맞바뀌는지 설명할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="split">
+    <h2>생각하는 곳과 일하는 곳</h2>
+    <p>비서의 일은 짧은 순환을 되풀이한다. 상황을 읽고, 다음 행동을 고르고, 도구로 실행하고, 결과를 다시 읽는다. 이것이 <span class="term">에이전트 루프</span><span class="en">agent loop</span>다. 고르는 쪽을 <b>두뇌</b>, 실행하는 쪽을 <b>손</b>이라고 부르자. 두뇌는 언어 모델과 그것을 부르는 프로그램, 즉 <span class="term">하네스</span><span class="en">harness</span>다. 손은 명령을 돌리고 파일을 두는 격리된 컴퓨터, 즉 <span class="term">샌드박스</span><span class="en">sandbox</span>다.</p>
+    <p>왜 사용자마다 컴퓨터를 따로 줄까? 하나의 컴퓨터를 여럿이 나눠 쓰면 한 사람의 파일과 로그인 상태가 다른 사람에게 새어 나갈 길이 생긴다. 가상 컴퓨터를 따로 쓰면 그 벽이 운영체제보다 아래에 놓인다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 372" role="img" aria-label="개인 비서의 클라우드 구조. 왼쪽에 내 휴대폰과 노트북, 가운데에 두뇌인 하네스와 모델, 그 아래에 덧붙이기만 하는 세션 기록, 오른쪽에 사용자 전용 가상 컴퓨터가 있다. 가상 컴퓨터 안에는 작업 폴더와 기억 파일, 셸이 있고 브라우저는 따로 떨어진 칸에서 돈다. 바깥으로 나가는 모든 선은 문지기와 열쇠 보관함을 지난다.">
+        <defs><marker id="a21" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker><marker id="a21c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ctx)"/></marker></defs>
+        <g transform="translate(10,96)"><rect width="104" height="150" rx="12" class="f-acc2-soft"/><text x="52" y="26" text-anchor="middle" class="t-b">나</text><rect x="20" y="42" width="26" height="46" rx="5" fill="none" stroke="var(--accent-2)" stroke-width="2"/><rect x="54" y="54" width="36" height="24" rx="3" fill="none" stroke="var(--accent-2)" stroke-width="2"/><path d="M50 84H94" stroke="var(--accent-2)" stroke-width="2"/><text x="52" y="112" text-anchor="middle" class="t-dim">휴대폰, 노트북</text><text x="52" y="132" text-anchor="middle" class="t-mono" style="font-size:10.5px">꺼져 있어도 됨</text></g>
+        <path d="M116 170H158" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a21)" marker-start="url(#a21)"/>
+        <g transform="translate(164,40)"><rect width="196" height="160" rx="14" class="f-acc-soft"/><text x="98" y="26" text-anchor="middle" class="t-b" style="font-size:15px">두뇌</text><rect x="16" y="40" width="164" height="42" rx="8" class="f-elev"/><text x="98" y="58" text-anchor="middle" class="t">하네스</text><text x="98" y="74" text-anchor="middle" class="t-mono" style="font-size:10px">순서, 도구 호출, 되풀이</text><rect x="16" y="92" width="76" height="50" rx="8" class="f-elev"/><text x="54" y="114" text-anchor="middle" class="t">작은 모델</text><text x="54" y="131" text-anchor="middle" class="t-mono" style="font-size:10px">훑어보기</text><rect x="104" y="92" width="76" height="50" rx="8" class="f-elev"/><text x="142" y="114" text-anchor="middle" class="t">큰 모델</text><text x="142" y="131" text-anchor="middle" class="t-mono" style="font-size:10px">어려운 판단</text></g>
+        <g transform="translate(164,236)"><rect width="196" height="86" rx="14" class="soft-state"/><text x="98" y="24" text-anchor="middle" class="t-b" style="font-size:15px">세션 기록</text><g fill="var(--state)"><rect x="18" y="38" width="22" height="16" rx="3" opacity=".9"/><rect x="44" y="38" width="22" height="16" rx="3" opacity=".8"/><rect x="70" y="38" width="22" height="16" rx="3" opacity=".7"/><rect x="96" y="38" width="22" height="16" rx="3" opacity=".6"/><rect x="122" y="38" width="22" height="16" rx="3" opacity=".5"/></g><rect x="148" y="38" width="22" height="16" rx="3" fill="none" stroke="var(--state)" stroke-dasharray="3 3"/><text x="98" y="74" text-anchor="middle" class="t-mono" style="font-size:10.5px">덧붙이기만 한다</text></g>
+        <path d="M262 202V232" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a21)" marker-start="url(#a21)"/>
+        <path d="M362 118H410" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a21)" marker-start="url(#a21)"/><text x="386" y="108" text-anchor="middle" class="t-mono" style="font-size:10px">명령</text>
+        <g transform="translate(416,20)"><rect width="250" height="302" rx="16" fill="none" stroke="var(--user)" stroke-width="2"/><text x="125" y="24" text-anchor="middle" class="t-b" style="font-size:15px">손: 나만 쓰는 가상 컴퓨터</text>
+          <rect x="16" y="40" width="218" height="126" rx="12" class="soft-user"/><text x="125" y="62" text-anchor="middle" class="t-b">작업 칸</text><g transform="translate(30,74)"><rect width="88" height="34" rx="6" class="f-elev"/><text x="44" y="22" text-anchor="middle" class="t">작업 폴더</text><rect x="102" width="88" height="34" rx="6" class="f-elev"/><text x="146" y="22" text-anchor="middle" class="t">기억 파일</text><rect y="44" width="88" height="34" rx="6" class="f-elev"/><text x="44" y="66" text-anchor="middle" class="t">셸, 파이썬</text><rect x="102" y="44" width="88" height="34" rx="6" class="f-elev"/><text x="146" y="66" text-anchor="middle" class="t">미니 앱</text></g>
+          <rect x="16" y="178" width="218" height="52" rx="12" class="soft-ctx"/><text x="125" y="200" text-anchor="middle" class="t-b">브라우저 칸</text><text x="125" y="218" text-anchor="middle" class="t-mono" style="font-size:10px">떼어 놓는 제품도 있다</text>
+          <rect x="16" y="242" width="218" height="46" rx="12" class="soft-env"/><text x="125" y="262" text-anchor="middle" class="t-b">문지기 + 열쇠 보관함</text><text x="125" y="279" text-anchor="middle" class="t-mono" style="font-size:10px">작업 칸에서 손댈 수 없는 곳</text></g>
+        <path d="M652 286H712" stroke="var(--ctx)" stroke-width="2" marker-end="url(#a21c)"/>
+        <g transform="translate(718,206)"><rect width="132" height="116" rx="14" class="soft-ctx"/><text x="66" y="28" text-anchor="middle" class="t-b">바깥세상</text><text x="66" y="54" text-anchor="middle" class="t">메일, 일정</text><text x="66" y="74" text-anchor="middle" class="t">쇼핑, 예약</text><text x="66" y="94" text-anchor="middle" class="t">웹사이트</text></g>
+        <path d="M700 80C720 60 760 60 784 90V198" fill="none" stroke="var(--guard)" stroke-width="1.8" stroke-dasharray="5 5"/><g transform="translate(700,88)" stroke="var(--guard)" stroke-width="3"><path d="M-8 -8L8 8M8 -8L-8 8"/></g><text x="754" y="46" text-anchor="middle" class="t-dim">문지기를 거치지</text><text x="754" y="62" text-anchor="middle" class="t-dim">않는 길은 없어야 한다</text>
+        <text x="430" y="356" text-anchor="middle" class="t-dim">공개된 설명을 바탕으로 그린 일반적인 구조. 어디까지를 가상 컴퓨터 안에 두는지는 제품마다 다르다.</text>
+      </svg>
+      <figcaption><b>그림 2-1.</b> 개인 비서가 사는 곳. 두뇌와 손, 기록이 따로 있다. 바깥으로 나가는 길은 작업 칸이 손댈 수 없는 문지기를 지나야 한다.<sup class="ref"><a href="#sources">1, 2</a></sup></figcaption>
+    </figure>
+    <p>부탁 하나가 이 구조를 어떻게 지나는지 따라가 보자. “금요일 회의 끝나고 네 명이 갈 조용한 식당을 잡아 줘”라는 말이 예약 확인으로 돌아오기까지 열여섯 단계가 걸린다.</p>
+    <div class="sim" id="sim-errand">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>심부름 한 건의 여정</h3></div>
+      <div class="sim-body">
+        <div class="btns"><button class="btn" id="er-prev" aria-label="이전 단계">◀</button><button class="btn primary" id="er-play">▶ 재생</button><button class="btn" id="er-next" aria-label="다음 단계">▶|</button></div>
+        <div class="steps-bar" id="er-steps"></div>
+        <div class="anat">
+          <div class="sim-view"><canvas id="er-cv"></canvas></div>
+          <div><p class="stepcap" id="er-cap"></p><pre class="jsonbox sm" id="er-data" style="max-height:360px"></pre></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">두뇌가 판단한 횟수</span><span class="v" id="er-o1">—</span></div>
+        <div class="stat"><span class="k">바깥에 나간 요청</span><span class="v" id="er-o2">—</span></div>
+        <div class="stat"><span class="k">나를 부른 횟수</span><span class="v" id="er-o3">—</span></div>
+      </div>
+      <div class="sim-note">읽을 것: 세로줄은 참여자, 화살표는 한 번의 전달이다. ① 4단계와 12단계를 비교해 보자. 일정 <b>읽기</b>는 문지기가 그냥 통과시키지만, 예약이라는 <b>쓰기</b>는 나에게 되묻는다. ② 두뇌는 바깥과 직접 말하지 않는다. 모든 선이 손이나 문지기를 지난다. ③ 4단계에서 비서가 들고 있던 대리 토큰이 문 앞에서 진짜 토큰으로 바뀐다(5장). 내용과 형식은 설명을 위한 예시다.</div>
+    </div>
+  </section>
+
+  <section id="crash">
+    <h2>두뇌가 꺼져도 남는 일</h2>
+    <p>클라우드의 프로그램은 언제든 꺼질 수 있다. 서버가 바뀌고, 오류가 나고, 새 버전이 배포된다. 두 시간짜리 심부름을 하던 두뇌가 중간에 꺼지면 어떻게 될까? 진행 상황이 두뇌의 메모리에만 있었다면 처음부터 다시 해야 한다. 이미 보낸 메일을 또 보낼 수도 있다.</p>
+    <p>해법은 일어난 일을 두뇌 바깥에 적어 두는 것이다. <span class="term">세션 기록</span><span class="en">append-only session log</span>은 덧붙이기만 하고 고치지 않는 일지다. 두뇌가 꺼지면 새 두뇌가 일지를 읽고 마지막 줄 다음부터 이어 간다. Anthropic은 에이전트 서비스의 구조를 설명하는 글에서 세션, 하네스, 샌드박스를 이렇게 떼어 놓았다고 밝혔다.<sup class="ref"><a href="#sources">3</a></sup> 손이 준비되기를 기다리지 않고 두뇌가 먼저 생각을 시작할 수 있게 되어, 첫 글자가 나오기까지의 시간이 중앙값으로 약 60%, 느린 쪽 5%에서는 90% 넘게 줄었다고 한다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 250" role="img" aria-label="세 조각과 그 사이의 약속. 세션은 사건을 덧붙이고 읽게 해 준다. 하네스는 아무것도 기억하지 않아서 꺼지면 새로 띄워 깨우면 된다. 샌드박스는 이름과 입력을 주면 결과 문자열을 돌려주고, 고장 나면 새로 만든다.">
+        <defs><marker id="a22" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g transform="translate(16,30)"><rect width="220" height="150" rx="14" class="soft-state"/><text x="110" y="30" text-anchor="middle" class="t-b" style="font-size:16px">세션 = 일지</text><text x="110" y="58" text-anchor="middle" class="t">일어난 일을 순서대로 남긴다</text><text x="110" y="92" text-anchor="middle" class="t-mono">emitEvent(사건)</text><text x="110" y="112" text-anchor="middle" class="t-mono">getEvents(위치)</text><text x="110" y="138" text-anchor="middle" class="t-dim">절대 잃으면 안 된다</text></g>
+        <g transform="translate(320,30)"><rect width="220" height="150" rx="14" class="f-acc-soft"/><text x="110" y="30" text-anchor="middle" class="t-b" style="font-size:16px">하네스 = 두뇌</text><text x="110" y="58" text-anchor="middle" class="t">읽고, 고르고, 시킨다</text><text x="110" y="92" text-anchor="middle" class="t-mono">wake(세션 번호)</text><text x="110" y="138" text-anchor="middle" class="t-dim">꺼지면 새로 띄운다</text></g>
+        <g transform="translate(624,30)"><rect width="220" height="150" rx="14" class="soft-user"/><text x="110" y="30" text-anchor="middle" class="t-b" style="font-size:16px">샌드박스 = 손</text><text x="110" y="58" text-anchor="middle" class="t">시킨 일을 하고 결과를 준다</text><text x="110" y="92" text-anchor="middle" class="t-mono">execute(이름, 입력)</text><text x="110" y="112" text-anchor="middle" class="t-mono">→ 문자열</text><text x="110" y="138" text-anchor="middle" class="t-dim">고장 나면 다시 만든다</text></g>
+        <path d="M240 105H314" stroke="var(--axis)" stroke-width="2" marker-end="url(#a22)" marker-start="url(#a22)"/><path d="M544 105H618" stroke="var(--axis)" stroke-width="2" marker-end="url(#a22)" marker-start="url(#a22)"/>
+        <text x="430" y="216" text-anchor="middle" class="t">두뇌와 손은 언제든 바꿔 끼울 수 있는 부품이고, 지켜야 할 것은 일지 하나다.</text>
+        <text x="430" y="236" text-anchor="middle" class="t-dim">함수 이름은 Anthropic의 공개 글에 나온 것을 옮겼다.</text>
+      </svg>
+      <figcaption><b>그림 2-2.</b> 세 조각 사이의 약속. 서로의 속을 모르고 정해진 몇 가지 동작으로만 이야기하기 때문에 하나가 멈춰도 나머지가 버틴다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-crash">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>두뇌를 꺼 보자: 처음부터 다시, 아니면 이어서</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row">
+          <div class="ctrl"><span>진행 상황을 적어 두는 곳</span><div class="seg" id="cr-m"><button data-v="mem" class="on">두뇌의 메모리</button><button data-v="log">세션 기록</button><button data-v="key">기록 + 중복 방지 번호</button></div></div>
+          <div class="btns"><button class="btn primary" id="cr-play">▶ 시작</button><button class="btn" id="cr-kill">두뇌 끄기</button><button class="btn" id="cr-reset">다시</button></div>
+        </div>
+        <div class="sim-view"><canvas id="cr-cv"></canvas></div>
+        <label class="ctrl"><span>많이 돌려 보기: 한 단계를 하다가 꺼질 확률 <output id="cr-p-out"></output></span><input type="range" id="cr-p" min="0" max="0.3" step="0.01" value="0.1"></label>
+        <div class="sim-view"><canvas id="cr-cv2"></canvas></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">실행한 단계 (필요한 것은 8)</span><span class="v" id="cr-o1">0</span></div>
+        <div class="stat"><span class="k">두뇌가 꺼진 횟수</span><span class="v" id="cr-o2">0</span></div>
+        <div class="stat"><span class="k">두 번 나간 메일·일정</span><span class="v" id="cr-o3">0</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① “두뇌의 메모리”로 시작하고 메일을 보낸 뒤에 두뇌를 꺼 보자. 새 두뇌는 처음부터 다시 하고, 메일이 두 번 나간다. ② “세션 기록”으로 바꾸면 마지막 줄 다음부터 이어 간다. ③ 그런데 메일을 보낸 직후, 적기 직전에 꺼지면 기록만으로는 막을 수 없다. 일마다 고유한 번호를 붙여 같은 번호는 한 번만 처리하게 하면 사라진다(9장). ④ 아래 막대는 2,000번을 돌린 평균이다. 단계마다 10%로 꺼지면 처음부터 다시 하는 쪽은 평균 13단계를 하고, 기록이 있는 쪽은 9단계 안에 끝난다.</div>
+    </div>
+  </section>
+
+  <section id="sleep">
+    <h2>잠드는 컴퓨터</h2>
+    <p>비서가 하루에 실제로 일하는 시간은 길지 않다. 그런데 컴퓨터를 하루 종일 켜 두면 요금은 24시간 치가 나온다. 사용자가 백만 명이면 백만 대가 놀면서 돈을 쓴다. 그래서 일이 끝나면 메모리까지 통째로 저장하고 멈췄다가, 깨울 일이 생기면 그 상태 그대로 되살린다. 이것이 <span class="term">중단과 재개</span><span class="en">suspend and resume</span>다. 빨리 뜨는 가벼운 가상 컴퓨터인 <span class="term">마이크로VM</span><span class="en">microVM</span>이 이런 용도에 잘 맞는다.</p>
+    <div class="formula"><div class="eq">하루에 켜진 시간 = <var>N</var> × min( 24h ∕ <var>N</var>, <var>t</var><sub>일</sub> + <var>t</var><sub>유예</sub> )<br>한 달 요금 = 하루에 켜진 시간 × 30.4일 × 시간당 단가</div>
+      <div class="where"><var>N</var>: 하루에 깨어나는 횟수, <var>t</var><sub>일</sub>: 한 번에 일하는 시간, <var>t</var><sub>유예</sub>: 일이 끝난 뒤 혹시 몰라 켜 두는 시간. 깨어나는 간격이 일과 유예를 합친 것보다 짧으면 잠들 틈이 없다.</div></div>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 220" role="img" aria-label="가상 컴퓨터의 상태. 깨우는 신호가 오면 실행 상태가 되고, 일이 끝나면 유예 상태로 켜진 채 기다리다가, 아무 일이 없으면 메모리를 저장하고 중단된다. 새 신호가 오면 저장한 상태에서 재개한다. 요금은 실행과 유예 동안 나오고, 중단된 동안에는 저장 요금만 든다.">
+        <defs><marker id="a23" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g transform="translate(40,40)"><rect width="190" height="74" rx="37" class="f-acc-soft"/><text x="95" y="34" text-anchor="middle" class="t-b">실행</text><text x="95" y="54" text-anchor="middle" class="t-dim">생각하고 일한다</text></g>
+        <g transform="translate(335,40)"><rect width="190" height="74" rx="37" class="soft-tool"/><text x="95" y="34" text-anchor="middle" class="t-b">유예</text><text x="95" y="54" text-anchor="middle" class="t-dim">켜 둔 채 기다린다</text></g>
+        <g transform="translate(630,40)"><rect width="190" height="74" rx="37" class="soft-user"/><text x="95" y="34" text-anchor="middle" class="t-b">중단</text><text x="95" y="54" text-anchor="middle" class="t-dim">메모리를 저장하고 멈춤</text></g>
+        <path d="M232 70H329" stroke="var(--axis)" stroke-width="2" marker-end="url(#a23)"/><text x="281" y="60" text-anchor="middle" class="t-dim">일이 끝남</text>
+        <path d="M527 70H624" stroke="var(--axis)" stroke-width="2" marker-end="url(#a23)"/><text x="576" y="60" text-anchor="middle" class="t-dim">조용하면</text>
+        <path d="M400 116C380 146 200 146 170 118" fill="none" stroke="var(--axis)" stroke-width="2" marker-end="url(#a23)"/><text x="284" y="156" text-anchor="middle" class="t-dim">새 신호: 바로 이어서</text>
+        <path d="M725 116C700 186 150 190 120 118" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#a23)"/><text x="520" y="186" text-anchor="middle" class="t-dim" style="fill:var(--accent)">새 신호: 저장한 상태에서 재개</text>
+        <g transform="translate(40,20)"><text x="95" y="6" text-anchor="middle" class="t-mono" style="fill:var(--guard)">요금 나옴</text><text x="390" y="6" text-anchor="middle" class="t-mono" style="fill:var(--guard)">요금 나옴</text><text x="685" y="6" text-anchor="middle" class="t-mono" style="fill:var(--env)">저장 요금만</text></g>
+      </svg>
+      <figcaption><b>그림 2-3.</b> 유예 시간은 보험이다. 길면 곧이어 온 부탁에 바로 답하지만 그동안 요금이 나온다. 짧으면 싸지만 자주 다시 깨워야 한다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-sleep">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>한 사람 몫의 컴퓨터, 한 달 요금</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="sl-cv"></canvas></div><div class="sim-view" style="margin-top:10px"><canvas id="sl-cv2"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>하루에 깨어나는 횟수 <output id="sl-n-out"></output></span><input type="range" id="sl-n" min="0" max="100" step="1" value="56"></label>
+          <label class="ctrl"><span>한 번에 일하는 시간 <output id="sl-t-out"></output></span><input type="range" id="sl-t" min="10" max="600" step="10" value="60"></label>
+          <label class="ctrl"><span>끝난 뒤 유예 시간 <output id="sl-g-out"></output></span><input type="range" id="sl-g" min="0" max="30" step="0.5" value="5"></label>
+          <label class="ctrl"><span>시간당 단가 <output id="sl-c-out"></output></span><input type="range" id="sl-c" min="0.01" max="0.2" step="0.002" value="0.078"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">하루에 켜진 시간</span><span class="v" id="sl-o1">—</span></div>
+        <div class="stat"><span class="k">실제로 일한 시간</span><span class="v" id="sl-o2">—</span></div>
+        <div class="stat"><span class="k">한 달 요금</span><span class="v" id="sl-o3">—</span></div>
+        <div class="stat"><span class="k">늘 켜 둘 때와 비교</span><span class="v" id="sl-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 기본값은 30분마다 깨어나(하루 48번) 1분 일하고 5분을 기다리는 비서다. 실제로 일한 시간은 하루 48분인데 켜진 시간은 4.8시간이고, 한 달에 11.4달러쯤 든다. ② 유예를 0.5분으로 줄이면 요금이 4분의 1인 2.8달러로 내려간다. ③ 깨어나는 횟수를 288번(5분마다)으로 올려 보자. 일과 유예가 간격보다 길어 컴퓨터가 잠들 틈이 없고, 늘 켜 둔 것과 같아진다. 단가 0.078달러는 한 클라우드 회사가 가상 CPU 두 개와 메모리 4GiB에 매긴 값이다.<sup class="ref"><a href="#sources">4</a></sup> 저장 요금과 모델 사용료는 뺐다. 모델 사용료는 3장에서 따진다.</div>
+    </div>
+  </section>
+
+  <section id="mix">
+    <h2>두뇌도 하나가 아니다</h2>
+    <p>“새 메일이 왔는데 급한가?”와 “세 사람의 일정을 맞춰 출장 계획을 다시 짜 줘”는 난도가 다르다. 모든 일을 가장 비싼 모델에 맡기면 돈이 많이 들고, 모두 싼 모델에 맡기면 어려운 일에서 실수가 난다. 그래서 일의 난도를 먼저 가늠해 모델을 고르는 <span class="term">모델 라우팅</span><span class="en">model routing</span>을 한다. 피클은 일의 성격에 따라 여섯 개가 넘는 모델을 섞어 쓰고, 비용 때문에 대부분 중간급 이하를 쓴다고 밝혔다.<sup class="ref"><a href="#sources">5</a></sup></p>
+    <div class="sim" id="sim-router">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>어디까지 작은 모델에 맡길까</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="rt-cv"></canvas></div><div class="legend" style="margin-top:8px"><span><i style="background:var(--ctx)"></i>작은 모델이 맡은 일</span><span><i style="background:var(--accent)"></i>큰 모델이 맡은 일</span><span><i style="background:var(--guard)"></i>실패한 일</span></div><div class="sim-view" style="margin-top:10px"><canvas id="rt-cv2"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>작은 모델에 맡길 난도의 한계 <output id="rt-t-out"></output></span><input type="range" id="rt-t" min="0" max="1" step="0.01" value="0.45"></label>
+          <label class="ctrl"><span>난도를 가늠하는 오차 <output id="rt-s-out"></output></span><input type="range" id="rt-s" min="0" max="0.4" step="0.01" value="0.1"></label>
+          <label class="ctrl"><span>큰 모델의 값 (작은 모델의 몇 배) <output id="rt-k-out"></output></span><input type="range" id="rt-k" min="2" max="30" step="1" value="10"></label>
+          <label class="check"><input type="checkbox" id="rt-c"> 작은 모델이 실패하면 큰 모델로 다시 (검사가 실패의 80%를 알아챔)</label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">성공한 일</span><span class="v" id="rt-o1">—</span></div>
+        <div class="stat"><span class="k">일 하나의 평균 값 (작은 모델 = 1)</span><span class="v" id="rt-o2">—</span></div>
+        <div class="stat"><span class="k">큰 모델이 맡은 몫</span><span class="v" id="rt-o3">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: 위 그림은 일 하나가 점 하나다. 오른쪽일수록 어려운 일이다. 아래 그림은 한계를 0에서 1까지 옮길 때 그려지는 값과 품질의 곡선이다. ① 기본값에서는 큰 모델만 쓸 때보다 값이 절반 아래인데 성공률은 1~2%p만 낮다. 쉬운 일이 훨씬 많기 때문이다. ② 가늠하는 오차를 0.4로 키우면 곡선이 아래로 처진다. 라우팅의 값어치는 난도를 얼마나 잘 맞히느냐에 달렸다. ③ 다시 시키기를 켜고 한계를 0.6으로 올려 보자. 값은 더 싼데 성공률은 기본값보다 높다. 모형의 수치는 가정이다.</div>
+    </div>
+    <div class="prods">
+      <h4>제품에서는 <small>2026년 12월 기준 공개 자료</small></h4>
+      <div class="row">
+        <div class="prod p-muse"><b class="nm">Muse</b>사용자별 가상 컴퓨터 안에 두 구역이 있다. 에이전트는 실행 칸에서 일하고, 권한 판정, 열쇠 보관, 안전 분류기는 칸 바깥에서 돈다. 실행 칸의 관리자 권한은 컴퓨터 전체의 관리자 권한과 다르다.<sup class="ref"><a href="#sources">1</a></sup></div>
+        <div class="prod p-pickle"><b class="nm">Pickle</b>사용자별 가상 컴퓨터의 파일 시스템에 장기 기억을 두고 그 안에서 작업한다. 웹 작업은 직접 만든 클라우드 브라우저가 맡는다.<sup class="ref"><a href="#sources">5</a></sup></div>
+        <div class="prod p-duet"><b class="nm">Claude Duet</b>전용 가상 컴퓨터에서 일하므로 노트북이 꺼져 있어도 된다. 브라우저는 모델과 작업 컴퓨터에서 떼어 낸 별도의 가상 컴퓨터에서 돈다.<sup class="ref"><a href="#sources">2</a></sup></div>
+      </div>
+    </div>
+    <div class="callout"><b class="h">더 깊이</b>하네스의 순서, 도구, 실패 처리는 <a href="../../agent-harness/">HarnessBook</a>, 오래 걸리는 일의 체크포인트는 <a href="../../long-running/">MarathonBook</a>, 모델 쪽의 속도와 캐시는 <a href="../../llm-serving/">ServeBook</a>에서 자세히 다룬다.</div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>비서는 사용자마다 한 대씩 주는 클라우드 컴퓨터에서 일한다. 그래서 내 기기가 꺼져 있어도 된다.</li>
+      <li>두뇌, 손, 기록을 떼어 놓으면 두뇌와 손은 언제든 갈아 끼울 수 있고, 지켜야 할 것은 기록 하나로 줄어든다.</li>
+      <li>쉬는 컴퓨터는 재워야 한다. 깨어나는 간격이 일과 유예를 합친 것보다 짧으면 재우는 의미가 없다.</li>
+      <li>일의 난도를 가늠해 작은 모델과 큰 모델을 나눠 쓰면 품질을 조금 내주고 값을 크게 줄인다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 두뇌(하네스)가 꺼져도 일을 이어 갈 수 있게 하는 핵심은?</p><div class="opts">
+        <button class="opt">더 큰 모델</button>
+        <button class="opt" data-correct>두뇌 바깥에 덧붙이기만 하는 기록을 남기는 것</button>
+        <button class="opt">사용자에게 다시 묻는 것</button>
+      </div><div class="quiz-exp">두뇌가 아무것도 혼자 기억하지 않으면 새 두뇌가 기록을 읽고 바로 이어 받는다.</div></div>
+      <div class="quiz-q"><p>2. 5분마다 깨어나 1분 일하고 유예 시간이 5분이면 컴퓨터는 하루에 몇 시간 켜져 있나?</p><div class="opts">
+        <button class="opt">4.8시간</button>
+        <button class="opt">12시간</button>
+        <button class="opt" data-correct>24시간</button>
+      </div><div class="quiz-exp">일과 유예를 합치면 6분이라 5분 간격보다 길다. 잠들기 전에 다음 신호가 온다.</div></div>
+      <div class="quiz-q"><p>3. 세션 기록이 있어도 메일이 두 번 나갈 수 있는 순간은?</p><div class="opts">
+        <button class="opt" data-correct>메일을 보낸 뒤, 보냈다고 적기 전에 꺼졌을 때</button>
+        <button class="opt">메일 초안을 쓰는 도중에 꺼졌을 때</button>
+        <button class="opt">보고까지 마친 뒤에 꺼졌을 때</button>
+      </div><div class="quiz-exp">기록에는 보낸 흔적이 없으니 새 두뇌가 다시 보낸다. 중복 방지 번호가 필요한 이유다.</div></div>
+      <div class="quiz-q"><p>4. 모델 라우팅이 잘 작동하기 위해 가장 중요한 조건은?</p><div class="opts">
+        <button class="opt">작은 모델이 큰 모델과 성능이 같을 것</button>
+        <button class="opt" data-correct>일의 난도를 미리 잘 가늠하거나, 실패를 알아챌 수 있을 것</button>
+        <button class="opt">모든 일의 난도가 같을 것</button>
+      </div><div class="quiz-exp">어려운 일을 쉬운 일로 잘못 보면 실패가 늘고, 반대로 보면 돈이 샌다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>Meta, <a href="https://muse.ai/blog/security-and-safety-for-ai-agents-our-approach-with-muse">Security and safety for AI agents: our approach with Muse</a></li>
+      <li>Anthropic, <a href="https://claude.com/resources/articles/claude-duet-safety-privacy-and-security">Claude Duet의 안전, 프라이버시, 보안</a></li>
+      <li>Anthropic, <a href="https://www.anthropic.com/engineering/managed-agents">Managed Agents 구조 설명</a></li>
+      <li>DigitalOcean, <a href="https://www.digitalocean.com/products/microvms">MicroVMs</a> · <a href="https://www.digitalocean.com/blog/microvms-public-preview">공개 프리뷰 안내</a>(시간당 요금). 늘 켜 두면 한 달 56.94달러, 평일 두 시간씩이면 약 4.18달러라고 안내한다.</li>
+      <li>디지털투데이, <a href="https://www.digitaltoday.co.kr/en/view/139674/pickle-takes-on-big-tech-with-personal-ai-after-a-year-investing-in-long-term-memory-and-security">Pickle 인터뷰</a></li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 심부름 한 건의 여정 ---------------- */
+(function () {
+  const L = [["나", "me"], ["두뇌", "aide"], ["손", "user"], ["문지기", "ok"], ["바깥", "svc"]];
+  const S = [
+    { a: 0, b: 1, lab: "부탁", k: "me", cap: "말 한마디로 시작한다. 날짜, 장소, 사람 이름이 빠져 있다.", d: "금요일 회의 끝나고 네 명이 갈 조용한 식당 잡아 줘" },
+    { a: 1, b: 1, lab: "기억 불러오기", k: "mem", cap: "프로필과 최근 기록에서 이 일에 쓸 만한 것만 꺼낸다.", d: { 취향: ["조용한 곳", "예약금 있는 곳은 피함"], 사람: ["민지: 땅콩 알레르기"], 최근: "지난달 판교에서 회식" }, think: 1 },
+    { a: 1, b: 3, lab: "일정 읽기 요청", k: "aide", cap: "회의가 언제 어디서 끝나는지 알아야 한다. 일정 커넥터를 부른다.", d: { tool: "calendar.list_events", input: { date: "2026-12-18" }, auth: "sur_7f3a…(대리 토큰)" }, think: 1 },
+    { a: 3, b: 4, lab: "읽기라서 통과", k: "ok", cap: "읽기 전용이고 이미 허락한 커넥터다. 묻지 않고 통과시키면서 대리 토큰을 진짜로 바꾼다.", d: { verdict: "allow", why: "읽기 전용 · 이미 연결된 일정", auth: "대리 토큰 → 진짜 토큰" }, out: 1 },
+    { a: 4, b: 1, lab: "18:00 판교 종료", k: "svc", cap: "회의는 저녁 6시에 판교에서 끝난다.", d: { title: "분기 리뷰", start: "16:00", end: "18:00", place: "판교역 2번 출구 근처", with: ["민지", "도윤", "서연"] } },
+    { a: 1, b: 2, lab: "후보 조사 시키기", k: "aide", cap: "잠들어 있던 컴퓨터가 깨어나 브라우저를 연다.", d: { tool: "browser.task", input: "판교역 걸어서 10분, 금 18:30~19:00, 4명, 조용한 자리, 땅콩 없는 메뉴" }, think: 1 },
+    { a: 2, b: 4, lab: "검색과 메뉴 확인", k: "svc", cap: "여러 쪽을 열어 보며 조건을 확인한다. 이 요청들도 문지기가 지켜본다.", d: "GET 지도 검색 결과\nGET 식당 A 메뉴, 예약 페이지\nGET 식당 B 메뉴, 예약 페이지\nGET 식당 C 메뉴 → 예약은 전화만", out: 4 },
+    { a: 2, b: 1, lab: "후보 세 곳", k: "user", cap: "조사 결과가 표로 돌아온다. 원본은 작업 폴더에 파일로 남는다.", d: { A: { 빈자리: "18:40", 예약금: 0, 조용함: "룸 있음" }, B: { 빈자리: "19:00", 예약금: 40000, 조용함: "보통" }, C: { 빈자리: "전화 문의", 예약금: "모름" } } },
+    { a: 1, b: 0, lab: "두 곳을 추천", k: "aide", cap: "세 곳 중 조건에 맞는 두 곳만 이유와 함께 묻는다.", d: "A는 6시 40분에 룸이 비어 있고 예약금이 없어요.\nB는 7시, 예약금 4만 원이에요.\nA가 조건에 더 맞아요. 어디로 할까요?", think: 1, ask: 1 },
+    { a: 0, b: 1, lab: "“A로 해 줘”", k: "me", cap: "식당을 골랐지만, 예약 조건까지 본 것은 아니다.", d: "A로 해 줘" },
+    { a: 1, b: 3, lab: "예약 실행 요청", k: "aide", cap: "이번에는 세상을 바꾸는 쓰기 요청이다.", d: { tool: "reservation.create", input: { place: "A", time: "18:40", people: 4, note: "땅콩 알레르기 1명" } }, think: 1 },
+    { a: 3, b: 0, lab: "승인 카드", k: "ok", cap: "문지기가 실행을 멈추고 내 화면에 직접 카드를 띄운다. 두뇌가 쓴 글이 아니라 실제 요청 내용을 보여 준다.", d: { 할일: "예약", 장소: "A", 시각: "금 18:40", 인원: 4, 예약금: 0, 취소: "하루 전까지 무료" }, ask: 1 },
+    { a: 0, b: 3, lab: "이번 한 번 승인", k: "me", cap: "허락의 범위는 이 예약 하나다.", d: { grant: "one_time", bound_to: "A · 18:40 · 4명" } },
+    { a: 3, b: 4, lab: "예약 전송", k: "ok", cap: "승인된 내용과 글자 하나까지 같은 요청만 나간다.", d: { verdict: "allow", why: "사용자 승인 1건과 일치" }, out: 1 },
+    { a: 4, b: 2, lab: "예약 번호 저장", k: "svc", cap: "확인 화면과 예약 번호를 파일로 남긴다.", d: { 예약번호: "A-10482", 파일: "reservations/2026-12-18.md" } },
+    { a: 1, b: 0, lab: "결과 보고", k: "aide", cap: "짧게 알리고 컴퓨터는 다시 잠든다.", d: "금요일 6시 40분, 네 명, 룸으로 예약했어요.\n땅콩 알레르기도 전달했고, 하루 전까지 무료로 취소할 수 있어요.", think: 1, ask: 1 },
+  ];
+  PA.sequence({ p: "er", sim: "sim-errand", lanes: L, steps: S, onShow(s, i) {
+    const P = S.slice(0, i + 1), sum = (k) => P.reduce((a, x) => a + (x[k] || 0), 0);
+    PA.set("er-o1", sum("think") + "번"); PA.set("er-o2", sum("out") + "건"); PA.set("er-o3", sum("ask") + "번");
+  } });
+})();
+
+/* ---------------- 2. 두뇌를 꺼 보자 ---------------- */
+(function () {
+  const ST = ["메일 읽기", "일정 확인", "후보 조사", "표 만들기", "초안 쓰기", "메일 보내기", "일정 넣기", "보고"], FX = [5, 6];
+  let mode = "mem", brain, log, fx, done, runs, crashes, phase, dead, flash;
+  function reset() { brain = { n: 1, i: 0 }; log = []; fx = { 5: 0, 6: 0 }; done = false; runs = 0; crashes = 0; phase = 0; dead = 0; flash = ""; }
+  const DUR = 1.0;
+  function applyFx(i) { if (FX.includes(i)) { if (mode === "key" && fx[i]) flash = "같은 번호라 무시됨"; else fx[i]++; } }
+  function step(dt) {
+    if (done) return false;
+    if (dead > 0) { dead -= dt; if (dead <= 0) { brain = { n: brain.n + 1, i: mode === "mem" ? 0 : log.length }; phase = 0; if (mode === "mem") log = []; } cv.redraw(); return; }
+    const before = phase; phase += dt / DUR;
+    if (before < 0.5 && phase >= 0.5) applyFx(brain.i);          /* 효과는 단계의 한가운데서 일어난다 */
+    if (phase >= 1) { runs++; log.push(brain.i); brain.i++; phase = 0; if (brain.i >= ST.length) { done = true; stats(); cv.redraw(); return false; } }
+    stats(); cv.redraw();
+  }
+  function kill() { if (done || dead > 0 || (phase === 0 && !runs)) return; crashes++; if (phase > 0) runs++; dead = 1.1; stats(); cv.redraw(); }
+  function stats() {
+    PA.set("cr-o1", String(runs), runs > 8 ? "warn" : ""); PA.set("cr-o2", String(crashes));
+    const dup = Math.max(0, fx[5] - 1) + Math.max(0, fx[6] - 1); PA.set("cr-o3", String(dup), dup ? "bad" : "good");
+  }
+  const cv = PA.canvas("cr-cv", { height: (w) => (w < 560 ? 300 : 218), draw });
+  function draw(c, w, h) {
+    const n = ST.length, x0 = 12, sw = (w - 24) / n, small = w < 560;
+    PA.text(c, dead > 0 ? `두뇌 ${brain.n}번이 꺼졌다` : done ? `두뇌 ${brain.n}번이 일을 마쳤다` : `두뇌 ${brain.n}번이 일하는 중`, x0, 16, { size: 13, weight: 700, color: PA.col(dead > 0 ? "guard" : "accent") });
+    ST.forEach((s, i) => {
+      const x = x0 + i * sw, dn = log.includes(i), cur = i === brain.i && !done && dead <= 0, y = 32, bh = small ? 62 : 52;
+      c.fillStyle = PA.alpha(PA.col(dn ? "accent" : "user"), dn ? 0.2 : 0.07); PA.rrect(c, x + 2, y, sw - 4, bh, 8); c.fill();
+      if (cur) { c.save(); PA.rrect(c, x + 2, y, sw - 4, bh, 8); c.clip(); c.fillStyle = PA.alpha(PA.col("accent"), 0.35); c.fillRect(x + 2, y, (sw - 4) * phase, bh); c.restore(); }
+      c.strokeStyle = PA.col(cur ? "accent" : "border"); c.lineWidth = cur ? 2 : 1; PA.rrect(c, x + 2, y, sw - 4, bh, 8); c.stroke(); c.lineWidth = 1;
+      PA.wrap(c, s, x + sw / 2, y + bh / 2, sw - 8, { size: small ? 10 : 12, weight: 600, align: "center", middle: true, lh: small ? 12.5 : 15 });
+    });
+    const ly = small ? 124 : 110;
+    PA.text(c, mode === "mem" ? "두뇌의 메모리 (꺼지면 사라진다)" : "세션 기록 (두뇌 바깥에 있다)", x0, ly, { size: 11.5, weight: 700, color: PA.col("text-dim") });
+    for (let i = 0; i < n; i++) { const x = x0 + i * sw, on = i < log.length && !(mode === "mem" && dead > 0); c.strokeStyle = PA.col("border"); c.setLineDash(on ? [] : [3, 3]); PA.rrect(c, x + 2, ly + 12, sw - 4, 24, 5); if (on) { c.fillStyle = PA.alpha(PA.col("state"), 0.25); c.fill(); c.strokeStyle = PA.col("state"); } c.stroke(); c.setLineDash([]); if (on) PA.text(c, small ? String(log[i] + 1) : `${log[i] + 1} 완료`, x + sw / 2, ly + 24, { size: 10.5, mono: true, align: "center" }); }
+    const fy = ly + 62;
+    PA.text(c, "세상에 남은 흔적", x0, fy, { size: 11.5, weight: 700, color: PA.col("text-dim") });
+    [[5, "보낸 메일"], [6, "넣은 일정"]].forEach(([k, s], j) => {
+      const x = x0 + (small ? 0 : j * (w / 2.6)), y = fy + 22 + (small ? j * 30 : 0);
+      PA.text(c, s, x + 2, y, { size: 12 });
+      for (let q = 0; q < fx[k]; q++) { const bx = x + 70 + q * 34; c.fillStyle = PA.alpha(PA.col(q ? "guard" : "env"), 0.2); PA.rrect(c, bx, y - 10, 28, 20, 4); c.fill(); c.strokeStyle = PA.col(q ? "guard" : "env"); c.stroke(); PA.text(c, q ? "중복" : "1", bx + 14, y, { size: 10, align: "center", weight: 700 }); }
+      if (!fx[k]) PA.text(c, "아직 없음", x + 70, y, { size: 11, color: PA.col("text-faint") });
+    });
+    if (flash && mode === "key") PA.text(c, flash, w - 12, 16, { size: 11.5, weight: 700, align: "right", color: PA.col("env") });
+  }
+  /* 많이 돌려 본 평균 */
+  function trial(r, p, m) {
+    let i = 0, n = 0, f = [0, 0];
+    while (i < 8 && n < 4000) {
+      n++;
+      const crash = r() < p, late = r() < 0.5, fxi = FX.indexOf(i);
+      if (fxi >= 0 && (!crash || late)) { if (!(m === "key" && f[fxi])) f[fxi]++; }
+      if (crash) { if (m === "mem") i = 0; } else i++;
+    }
+    return [n, Math.max(0, f[0] - 1) + Math.max(0, f[1] - 1)];
+  }
+  function many(p, m, N = 2000) { const r = PA.rng(17); let a = 0, b = 0; for (let k = 0; k < N; k++) { const [x, y] = trial(r, p, m); a += x; b += y; } return [a / N, b / N]; }
+  PA.crash = many;
+  const cv2 = PA.canvas("cr-cv2", { height: (w) => (w < 560 ? 232 : 126), draw: draw2 });
+  function draw2(c, w, h) {
+    const p = PA.val("cr-p"), M = [["두뇌의 메모리", "mem"], ["세션 기록", "log"], ["기록 + 중복 방지 번호", "key"]], R = M.map(([, m]) => many(p, m));
+    const small = w < 560, half = small ? w : w / 2 - 10, mx = Math.max(16, R[0][0] * 1.05), mx2 = Math.max(0.6, R[0][1] * 1.1);
+    const block = (x, y, title, idx, max, fmt) => {
+      PA.text(c, title, x + 10, y + 12, { size: 12, weight: 700 });
+      M.forEach(([nm, m], i) => { const yy = y + 34 + i * 28, lx = x + (small ? 124 : 140), bw = half - (small ? 124 : 140) - 52; PA.text(c, nm, lx - 8, yy, { size: 11, align: "right", color: PA.col(m === mode ? "text" : "text-dim"), weight: m === mode ? 700 : 400 }); c.fillStyle = PA.col(m === "mem" ? "guard" : m === "log" ? "state" : "env"); const L = Math.max(1.5, (R[i][idx] / max) * bw); PA.rrect(c, lx, yy - 6, L, 12, 3); c.fill(); PA.text(c, fmt(R[i][idx]), lx + L + 6, yy, { size: 11, mono: true }); });
+    };
+    block(0, 4, "평균 실행 단계 (최소 8)", 0, mx, (v) => v.toFixed(1));
+    block(small ? 0 : w / 2, small ? 120 : 4, "평균 중복 발송", 1, mx2, (v) => v.toFixed(2));
+  }
+  PA.seg("cr-m", (v) => { mode = v; reset(); stats(); cv.redraw(); cv2.redraw(); });
+  const pl = PA.player("cr-play", PA.el("sim-crash"), step, ["▶ 시작", "❚❚ 멈춤"]);
+  PA.el("cr-play").addEventListener("click", () => { if (done) { reset(); stats(); cv.redraw(); } });
+  PA.el("cr-kill").addEventListener("click", kill);
+  PA.el("cr-reset").addEventListener("click", () => { reset(); stats(); cv.redraw(); });
+  reset(); stats(); cv.redraw();
+  PA.wire(["cr-p"], () => cv2.redraw(), { "cr-p": (v) => PA.pct(v) });
+})();
+
+/* ---------------- 3. 한 달 요금 ---------------- */
+(function () {
+  /* 슬라이더 0..100 → 1..1440번 (로그 눈금) */
+  const NV = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 72, 96, 144, 288, 480, 720, 1440];
+  const nOf = (s) => NV[Math.round((s / 100) * (NV.length - 1))];
+  const DAY = 86400, MON = 30.4;
+  function model(N = nOf(PA.val("sl-n")), t = PA.val("sl-t"), g = PA.val("sl-g") * 60, c = PA.val("sl-c")) {
+    const gap = DAY / N, on = N * Math.min(gap, t + g), work = Math.min(DAY, N * Math.min(gap, t));
+    return { N, gap, on: on / 3600, work: work / 3600, cost: (on / 3600) * MON * c, full: 24 * MON * c, always: t + g >= gap };
+  }
+  PA.sleep = model;
+  const cv = PA.canvas("sl-cv", { height: 128, draw });
+  function draw(c, w, h) {
+    const m = model(), t = PA.val("sl-t"), g = PA.val("sl-g") * 60, l = 12, r = w - 12, X = (s) => l + (s / DAY) * (r - l), y = 40, bh = 40;
+    PA.text(c, "하루 동안의 컴퓨터", l, 16, { size: 12.5, weight: 700 });
+    c.fillStyle = PA.col("surface-2"); PA.rrect(c, l, y, r - l, bh, 5); c.fill();
+    for (let i = 0; i < m.N; i++) {
+      const s = i * m.gap, a = X(s), b = X(s + Math.min(t, m.gap)), e = X(s + Math.min(t + g, m.gap));
+      c.fillStyle = PA.alpha(PA.col("tool"), 0.75); c.fillRect(b, y, Math.max(0, e - b), bh);
+      c.fillStyle = PA.col("accent"); c.fillRect(a, y, Math.max(0.8, b - a), bh);
+    }
+    [0, 6, 12, 18, 24].forEach((k) => PA.text(c, k + "시", PA.clamp(X(k * 3600), l + 8, r - 10), y + bh + 13, { size: 10.5, mono: true, align: "center", color: PA.col("text-faint") }));
+    let lx = l; [["일함", "accent"], ["유예(켜진 채 대기)", "tool"], ["중단", "surface-2"]].forEach(([s, k]) => { c.fillStyle = PA.col(k); c.fillRect(lx, h - 15, 10, 10); PA.text(c, s, lx + 15, h - 10, { size: 11, color: PA.col("text-dim") }); lx += 27 + PA.textW(c, s, { size: 11 }); });
+  }
+  const cv2 = PA.canvas("sl-cv2", { height: 220, draw: draw2 });
+  let A;
+  function draw2(c, w, h) {
+    const m = model(), t = PA.val("sl-t"), g = PA.val("sl-g") * 60, p = PA.val("sl-c"), top = m.full * 1.12;
+    A = PA.axes(c, { box: { l: 50, t: 26, r: w - 14, b: h - 42 }, x: [1, 1440], logx: true, y: [0, top], xt: [1, 4, 12, 48, 288, 1440], yt: [0, m.full / 2, m.full], yf: (v) => "$" + v.toFixed(v < 10 ? 1 : 0), xl: "하루에 깨어나는 횟수 (로그 눈금)" });
+    PA.text(c, "한 달 요금", A.box.l, 12, { size: 12, weight: 700 });
+    const pts = []; for (let i = 0; i <= 120; i++) { const N = Math.pow(1440, i / 120); pts.push([A.X(N), A.Y(model(N, t, g, p).cost)]); }
+    PA.line(c, [[A.box.l, A.Y(m.full)], [A.box.r, A.Y(m.full)]], PA.col("text-faint"), 1.4);
+    PA.text(c, "늘 켜 둘 때", A.box.l + 6, A.Y(m.full) - 9, { size: 11, color: PA.col("text-dim") });
+    PA.line(c, pts, PA.col("accent"), 2.4);
+    const x = A.X(m.N), y = A.Y(m.cost); c.fillStyle = PA.col("canvas-bg"); c.beginPath(); c.arc(x, y, 7.5, 0, 7); c.fill(); c.fillStyle = PA.col("accent-2"); c.beginPath(); c.arc(x, y, 5.5, 0, 7); c.fill();
+    if (cv2.hover) { c.strokeStyle = PA.col("axis"); c.beginPath(); c.moveTo(cv2.hover.x, A.box.t); c.lineTo(cv2.hover.x, A.box.b); c.stroke(); }
+  }
+  PA.tip(cv2, (x) => { if (!A || x < A.box.l || x > A.box.r) return null; const N = Math.max(1, Math.round(Math.pow(1440, (x - A.box.l) / (A.box.r - A.box.l)))), m = model(N); return { x, y: A.Y(m.cost), html: `하루 <b>${N}</b>번<br>한 달 <b>${PA.usd(m.cost)}</b><br>켜진 시간 <b>${m.on.toFixed(1)}</b>시간/일` }; });
+  PA.wire(["sl-n", "sl-t", "sl-g", "sl-c"], () => {
+    const m = model();
+    PA.set("sl-o1", m.on.toFixed(1) + "시간"); PA.set("sl-o2", m.work < 1 ? Math.round(m.work * 60) + "분" : m.work.toFixed(1) + "시간");
+    PA.set("sl-o3", PA.usd(m.cost), m.always ? "bad" : "good"); PA.set("sl-o4", m.always ? "잠들 틈이 없음" : PA.pct(m.cost / m.full), m.always ? "bad" : "");
+    cv.redraw(); cv2.redraw();
+  }, { "sl-n": (v) => { const N = nOf(v), g = 1440 / N; return `${N}번 (${g >= 60 ? (g / 60).toFixed(g % 60 ? 1 : 0) + "시간" : g + "분"}마다)`; }, "sl-t": (v) => (v >= 60 ? (v / 60).toFixed(v % 60 ? 1 : 0) + "분" : v + "초"), "sl-g": (v) => v + "분", "sl-c": (v) => "$" + v.toFixed(3) });
+})();
+
+/* ---------------- 4. 모델 라우팅 ---------------- */
+(function () {
+  const N = 600, rb = PA.rng(5);
+  /* 쉬운 일이 많은 난도 분포 */
+  const T = Array.from({ length: N }, () => { const d = Math.pow(rb(), 1.7); return { d, e: PA.normal(rb), u: rb(), v: rb(), w: rb(), y: rb() }; });
+  const ok = { s: (d) => PA.sigmoid((0.55 - d) / 0.07) * 0.985, l: (d) => PA.sigmoid((0.98 - d) / 0.08) * 0.985 };
+  function route(th, sd, K, casc) {
+    let good = 0, cost = 0, big = 0; const out = [];
+    T.forEach((t) => {
+      const small = PA.clamp(t.d + t.e * sd, 0.001, 0.999) < th; let pass, c, who = small ? "s" : "l";
+      if (small) { pass = t.u < ok.s(t.d); c = 1; if (!pass && casc && t.w < 0.8) { pass = t.v < ok.l(t.d); c += K; who = "r"; } }
+      else { pass = t.v < ok.l(t.d); c = K; }
+      if (who !== "s") big++; if (pass) good++; cost += c; out.push({ t, who, pass });
+    });
+    return { q: good / N, cost: cost / N, big: big / N, out };
+  }
+  const now = (th = PA.val("rt-t")) => route(th, PA.val("rt-s"), PA.val("rt-k"), PA.el("rt-c").checked);
+  PA.route = (th, sd, K, casc) => { const r = route(th, sd, K, casc); return { q: r.q, cost: r.cost, big: r.big }; };
+  const cv = PA.canvas("rt-cv", { height: 190, draw });
+  function draw(c, w, h) {
+    const R = now(), th = PA.val("rt-t"), b = { l: 14, t: 26, r: w - 14, b: h - 40 }, A = PA.axes(c, { box: b, x: [0, 1], y: [0, 1], xt: [0, 0.25, 0.5, 0.75, 1], xl: "일의 난도 (오른쪽일수록 어렵다)" });
+    R.out.forEach(({ t, who, pass }) => { const x = A.X(t.d), y = A.Y(0.04 + t.y * 0.92); if (pass) { c.fillStyle = PA.alpha(PA.col(who === "s" ? "ctx" : "accent"), 0.6); c.beginPath(); c.arc(x, y, 2.6, 0, 7); c.fill(); } else { c.strokeStyle = PA.col("guard"); c.lineWidth = 1.8; c.beginPath(); c.moveTo(x - 3, y - 3); c.lineTo(x + 3, y + 3); c.moveTo(x + 3, y - 3); c.lineTo(x - 3, y + 3); c.stroke(); } });
+    const x = A.X(th); c.strokeStyle = PA.col("accent-2"); c.lineWidth = 2; c.beginPath(); c.moveTo(x, b.t - 6); c.lineTo(x, b.b); c.stroke(); c.lineWidth = 1;
+    const s = "맡길 난도의 한계", tw = PA.textW(c, s, { size: 11, weight: 700 }); PA.text(c, s, PA.clamp(x, b.l + tw / 2, b.r - tw / 2), 11, { size: 11, weight: 700, align: "center", color: PA.col("accent-2") });
+  }
+  const cv2 = PA.canvas("rt-cv2", { height: 230, draw: draw2 });
+  let A2, curve;
+  function draw2(c, w, h) {
+    const K = PA.val("rt-k"), cur = now(); curve = []; for (let i = 0; i <= 50; i++) { const r = now(i / 50); curve.push({ th: i / 50, q: r.q, cost: r.cost }); }
+    const qmin = Math.max(0, Math.floor((Math.min(...curve.map((p) => p.q), cur.q) - 0.01) * 10) / 10), qs = 1 - qmin > 0.31 ? 0.1 : 0.05, cmax = Math.max(...curve.map((p) => p.cost)) * 1.06;
+    const step = cmax > 16 ? 5 : cmax > 6 ? 2 : 1, xt = []; for (let v = 0; v <= cmax; v += step) xt.push(v); const yt = []; for (let v = qmin; v <= 1.001; v += qs) yt.push(v);
+    A2 = PA.axes(c, { box: { l: 52, t: 14, r: w - 16, b: h - 42 }, x: [0, cmax], y: [qmin, 1], xt, yt, yf: (v) => PA.pct(v), xl: "일 하나의 평균 값 (작은 모델 = 1)", yl: "성공률" });
+    PA.line(c, curve.map((p) => [A2.X(p.cost), A2.Y(p.q)]), PA.col("accent"), 2.4);
+    const dot = (p, col, s, al, dy = 0) => { const x = A2.X(p.cost), y = A2.Y(p.q); c.fillStyle = PA.col("canvas-bg"); c.beginPath(); c.arc(x, y, 7.5, 0, 7); c.fill(); c.fillStyle = PA.col(col); c.beginPath(); c.arc(x, y, 5.5, 0, 7); c.fill(); if (s) PA.text(c, s, x + (al === "right" ? -11 : 11), y + dy, { size: 11.5, weight: 700, align: al }); };
+    dot(curve[50], "ctx", "모두 작은 모델", "left", 4); dot(curve[0], "accent", "모두 큰 모델", "right", 16); dot(cur, "accent-2", "", "left");
+  }
+  PA.tip(cv2, (x, y) => { if (!A2) return null; let b = null, bd = 1e9; curve.forEach((p) => { const d = Math.hypot(A2.X(p.cost) - x, A2.Y(p.q) - y); if (d < bd) { bd = d; b = p; } }); if (bd > 40) return null; return { x: A2.X(b.cost), y: A2.Y(b.q), html: `한계 <b>${b.th.toFixed(2)}</b><br>성공률 <b>${PA.pct(b.q, 1)}</b><br>평균 값 <b>${b.cost.toFixed(2)}</b>` }; });
+  const up = PA.wire(["rt-t", "rt-s", "rt-k"], () => { const r = now(); PA.set("rt-o1", PA.pct(r.q, 1), r.q > 0.93 ? "good" : r.q < 0.8 ? "bad" : ""); PA.set("rt-o2", r.cost.toFixed(2)); PA.set("rt-o3", PA.pct(r.big)); cv.redraw(); cv2.redraw(); }, { "rt-t": (v) => v.toFixed(2), "rt-s": (v) => v.toFixed(2), "rt-k": (v) => v + "배" });
+  PA.el("rt-c").addEventListener("change", up);
+})();
+</script>
+</body>
+</html>

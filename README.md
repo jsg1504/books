@@ -2,7 +2,7 @@
 
 그림과 실험으로 배우는 한국어 책을 주제별로 출간하는 프로젝트입니다. 첫 책은 AI 에이전트의 과제와 채점 방식을 다룹니다. 각 책은 고유한 주소, 목차, 본문과 시각 자료를 가지며 루트 서가에서 발견할 수 있습니다.
 
-**[전체 서가](https://jsg1504.github.io/books/)** · [첫 책 펼치기](https://jsg1504.github.io/books/agent-benchmarks/) · [코딩 에이전트 교과서](https://jsg1504.github.io/books/coding-agents/) · [에이전트 메모리 교과서](https://jsg1504.github.io/books/agent-memory/) · [에이전트 하네스 교과서](https://jsg1504.github.io/books/agent-harness/) · [멀티에이전트 시스템 설계 교과서](https://jsg1504.github.io/books/multi-agent/) · [바이브 코딩과 에이전틱 엔지니어링 전략 교과서](https://jsg1504.github.io/books/vibe-coding/) · [장기 실행 에이전트 교과서](https://jsg1504.github.io/books/long-running/) · [LLM 위키와 에이전트 지식 교과서](https://jsg1504.github.io/books/llm-wiki/) · [에이전트 벤치마크 방법론 교과서](https://jsg1504.github.io/books/eval-methods/) · [LLM 서빙과 에이전트 교과서](https://jsg1504.github.io/books/llm-serving/)
+**[전체 서가](https://jsg1504.github.io/books/)** · [첫 책 펼치기](https://jsg1504.github.io/books/agent-benchmarks/) · [코딩 에이전트 교과서](https://jsg1504.github.io/books/coding-agents/) · [에이전트 메모리 교과서](https://jsg1504.github.io/books/agent-memory/) · [에이전트 하네스 교과서](https://jsg1504.github.io/books/agent-harness/) · [멀티에이전트 시스템 설계 교과서](https://jsg1504.github.io/books/multi-agent/) · [바이브 코딩과 에이전틱 엔지니어링 전략 교과서](https://jsg1504.github.io/books/vibe-coding/) · [장기 실행 에이전트 교과서](https://jsg1504.github.io/books/long-running/) · [LLM 위키와 에이전트 지식 교과서](https://jsg1504.github.io/books/llm-wiki/) · [에이전트 벤치마크 방법론 교과서](https://jsg1504.github.io/books/eval-methods/) · [LLM 서빙과 에이전트 교과서](https://jsg1504.github.io/books/llm-serving/) · [개인 AI 비서 교과서](https://jsg1504.github.io/books/personal-assistant/)
 
 ## 서가와 책
 
@@ -21,6 +21,7 @@
 | `books/llm-wiki/` | 12개 장과 36개 실험으로 구성된 LLM 위키와 에이전트 지식 교과서(WikiBook). MarathonBook의 틀을 이어받아 공통 도우미는 `js/common.js`의 `WK.*`, 장 목록은 `WK.CHAPTERS`, 용어집은 `WK.GLOSSARY`. 여러 장이 함께 쓰는 예제 위키(18페이지, 위키링크·백링크·주제 벡터)는 `js/wiki.js`의 `WK.wiki`. 위키 페이지 뷰어·파일 트리·검색 결과용 스타일은 `css/style.css` 끝의 WikiBook 전용 요소 |
 | `books/eval-methods/` | 12개 장과 36개 실험으로 구성된 에이전트 벤치마크 방법론 교과서(EvalBook). WikiBook의 틀을 이어받아 공통 도우미는 `js/common.js`의 `EV.*`(신뢰구간·윌슨 구간·정규분포·pass@k 불편 추정량 등 통계 도우미 포함), 장 목록은 `EV.CHAPTERS`, 용어집은 `EV.GLOSSARY`. 첫 책(벤치마크 도감)과 달리 과제 설계, 채점기, 지표, 통계, 오염, 심판, 비용, 보상 해킹 같은 평가 방법 자체를 다룬다. 리더보드·궤적·채점 결과 표용 스타일은 `css/style.css` 끝의 EvalBook 전용 요소 |
 | `books/llm-serving/` | 12개 장과 36개 실험으로 구성된 LLM 서빙과 에이전트 교과서(ServeBook). EvalBook의 틀을 이어받아 공통 도우미는 `js/common.js`의 `SV.*`(GPU·모델 사양표 `SV.GPUS`·`SV.MODELS`, 토큰당 KV 계산 `SV.kvBytesPerToken`, JSON 색칠 `SV.hl`·`SV.json` 포함), 장 목록은 `SV.CHAPTERS`, 용어집은 `SV.GLOSSARY`. 에이전트가 보낸 요청이 API 서버·템플릿·스케줄러·KV 캐시·GPU를 거쳐 돌아오는 왕복, API 형식, SSE 스트리밍, ReAct 루프의 API 흐름, 캐싱과 최적화를 다룬다. 토큰 칩·렌더링된 프롬프트·와이어 로그용 스타일은 `css/style.css` 끝의 ServeBook 전용 요소 |
+| `books/personal-assistant/` | 12개 장과 48개 실험으로 구성된 개인 AI 비서 교과서(AideBook). ServeBook의 틀을 이어받아 공통 도우미는 `js/common.js`의 `PA.*`(값 풍선 `PA.tip`, 단계 재생 `PA.sequence`, 휴대폰 알림 `PA.noti` 포함), 장 목록은 `PA.CHAPTERS`, 용어집은 `PA.GLOSSARY`. 1장과 첫 화면이 함께 쓰는 제품 비교 자료(뮤즈·피클·듀엣·dots·OpenClaw, 2026년 12월 기준)는 `js/products.js`의 `PA.PRODUCTS`. 깨어나는 시각, 알림 문턱, 커넥터, 브라우저, 전화, 기억, 결제, 승인, 보안을 다루며 장마다 출처 목록이 있다. 휴대폰 화면·제품 카드·출처용 스타일은 `css/style.css` 끝의 AideBook 전용 요소 |
 | `templates/`, `shared/` | 서가와 기본 책의 공통 레이아웃·스타일 |
 | `tools/shelf.py` | 초안 생성과 정적 사이트 빌드 |
 

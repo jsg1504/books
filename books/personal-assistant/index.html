@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AideBook · 개인 AI 비서 교과서</title>
+<meta name="description" content="뮤즈, 피클, 듀엣 같은 개인 AI 비서의 동작 원리와 기술적 배경. 클라우드 컴퓨터, 심박과 예약, 알림 문턱, 커넥터와 대리 토큰, 브라우저 조종, 전화 대행, 기억, 결제, 승인, 프롬프트 주입 방어를 애니메이션 도해와 48개 실험으로 배운다.">
+<meta name="theme-color" content="#100e20">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AideBook · 개인 AI 비서 교과서">
+<meta property="og:description" content="잠들지 않는 비서, 그 속을 열어 보다. 직접 만지며 배우는 개인 AI 비서의 원리.">
+<meta property="og:image" content="cover.svg">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/common.js"></script>
+<script src="js/products.js"></script>
+<style>
+  .hero-viz .term-log div { line-height: 2; } .hero-viz .term-log .chip { line-height: 1.5; padding: 0 8px; }
+  @media (max-width: 560px) { .hero-viz .hint { display: none; } }
+  .chain svg { min-width: 900px; } .chain a { cursor: pointer; } .chain a:hover { text-decoration: none; } .chain a:hover rect { filter: brightness(1.06); stroke-width: 2.4; } .chain a:focus-visible rect { stroke-width: 3; }
+  .numbers { grid-template-columns: 1fr; } .home-section .flow { grid-template-columns: 1fr; } .paths { grid-template-columns: 1fr; } @media (min-width: 560px) { .numbers, .home-section .flow, .paths { grid-template-columns: 1fr 1fr; } } @media (min-width: 980px) { .numbers, .home-section .flow { grid-template-columns: repeat(4, 1fr); } .paths { grid-template-columns: repeat(3, 1fr); } }
+  .pmap { width: 100%; min-width: 620px; border-collapse: separate; border-spacing: 6px; table-layout: fixed; } .pmap th { font-size: 14.5px; font-weight: 700; text-align: center; padding: 4px; line-height: 1.35; } .pmap th small { display: block; font-weight: 400; font-size: 12px; color: var(--text-faint); } .pmap thead th::before { content: ""; display: block; width: 12px; height: 12px; border-radius: 50%; margin: 0 auto 6px; background: var(--k); } .pmap thead th:first-child::before { display: none; } .pmap tbody th { text-align: left; width: 150px; } .pmap td { padding: 0; }
+  .pmap button { width: 100%; min-height: 44px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg-elev); font-size: 13.5px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; color: var(--text-dim); } .pmap button:hover { border-color: var(--accent); } .pmap button.on { outline: 2.5px solid var(--accent); outline-offset: 1px; color: var(--text); font-weight: 700; }
+  .pmap button i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--env); } .pmap .v2 { background: color-mix(in srgb, var(--env) 13%, var(--bg-elev)); } .pmap .v2 i { background: var(--env); } .pmap .v1 i { background: linear-gradient(90deg, var(--env) 50%, transparent 50%); } .pmap .v0 i { border-color: var(--user); } .pmap .vn i { border: 2px dotted var(--user); }
+  .pmap-say { border: 1px solid var(--border); border-left: 5px solid var(--k, var(--accent)); border-radius: 10px; background: var(--bg-elev); padding: 13px 18px; margin: 12px 0 0; min-height: 92px; font-size: 15.5px; line-height: 1.65; }
+</style>
+</head>
+<body data-root="">
+
+<main>
+<section class="home-hero">
+  <div class="inner">
+    <div>
+      <div class="eyebrow">Interactive Personal AI Assistant Textbook</div>
+      <h1>잠들지 않는 비서,<br><span class="grad">그 속을 열어 보다</span></h1>
+      <p>아침에 눈을 뜨면 밤새 온 메일이 정리되어 있고, 값이 내린 기저귀를 주문해도 되는지 묻는 알림이 와 있다. 2026년에 잇따라 나온 뮤즈, 피클, 듀엣 같은 개인 AI 비서가 하는 일이다. 아무도 부르지 않은 시간에 비서는 <b>어디에서, 무엇을 보고, 어떻게 움직였을까?</b> 이 책은 비서의 하루를 부품으로 나누어 하나씩 만져 보게 한다. 편리함을 만드는 장치와 사고를 막는 장치를 함께 다룬다.</p>
+      <div class="cta">
+        <a class="primary" href="chapters/anatomy.html">1장부터 시작하기 →</a>
+        <a class="ghost" href="chapters/design.html#sim-play">내 비서 설계해 보기</a>
+      </div>
+      <div class="hero-badges"><span>12개 장</span><span>48개 실험</span><span>비서의 하루 3D</span><span>2026년 12월 기준</span></div>
+    </div>
+    <div class="hero-viz" id="hero" role="img" aria-label="비서의 하루를 보여 주는 입체 그림. 메일, 일정, 쇼핑, 전화에서 온 신호 대부분은 비서의 기억에 조용히 쌓이고, 몇 개만 문지기를 지나 내 휴대폰에 알림이나 승인 요청으로 뜬다.">
+      <canvas></canvas>
+      <span class="hint">끌어서 돌려 보세요</span>
+      <div class="term-log" aria-live="off"></div>
+    </div>
+  </div>
+</section>
+
+<section class="home-section">
+  <h2>심부름 한 건이 지나는 길</h2>
+  <p class="sub">비서는 신호를 받아 깨어나고, 나에 대한 기억을 펼쳐 계획을 세우고, 커넥터와 브라우저와 전화로 바깥일을 한다. 나가는 길에는 문지기가 있고, 되돌리기 어려운 일은 나에게 묻는다. 끝나면 알릴지 말지를 정하고 다시 잠든다. 그림의 칸을 누르면 그 장으로 간다.</p>
+  <figure class="diagram chain">
+    <svg viewBox="0 0 1120 486" role="img" aria-label="심부름 한 건이 지나는 길. 내가 부탁하거나 새 메일이 오면 깨우는 신호가 비서의 두뇌를 깨운다. 두뇌는 기억을 펼쳐 계획하고 손을 움직인다. 손은 커넥터, 브라우저, 전화다. 모두 나만의 클라우드 컴퓨터 안에 있다. 바깥으로 나가는 길에는 문지기가 있고, 위험한 일은 승인 카드로 나에게 묻는다. 결과는 말을 걸지 정한 뒤 나에게 온다.">
+      <defs>
+        <marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker>
+        <marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent-2)"/></marker>
+        <marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--tool)"/></marker>
+      </defs>
+      <path d="M993 60 V26 H232 V118" fill="none" stroke="var(--tool)" stroke-width="2" class="flow" marker-end="url(#m3)"/><text x="612" y="18" text-anchor="middle" class="t">새 메일, 바뀐 일정, 내린 가격이 다시 비서를 깨운다</text>
+      <g text-anchor="middle">
+        <a href="chapters/anatomy.html"><g transform="translate(14,124)"><rect width="118" height="140" rx="14" class="f-acc2-soft"/><circle cx="59" cy="34" r="11" fill="none" stroke="var(--accent-2)" stroke-width="2.4"/><path d="M38 66 C 38 46, 80 46, 80 66" fill="none" stroke="var(--accent-2)" stroke-width="2.4"/><text x="59" y="90" class="t-b">나</text><text x="59" y="110" class="t">부탁하고</text><text x="59" y="127" class="t">승인한다 · 1장</text></g></a>
+        <a href="chapters/wake.html"><g transform="translate(172,124)"><rect width="120" height="140" rx="14" class="soft-tool"/><circle cx="60" cy="34" r="17" fill="none" stroke="var(--tool)" stroke-width="2.4"/><path d="M60 24v10l8 6" fill="none" stroke="var(--tool)" stroke-width="2.4"/><text x="60" y="74" class="t-b">깨우는 신호</text><text x="60" y="94" class="t">부탁 한마디</text><text x="60" y="111" class="t">정해 둔 시각</text><text x="60" y="128" class="t">이벤트 · 3장</text></g></a>
+        <rect x="332" y="60" width="366" height="272" rx="18" class="f-surface"/>
+        <a href="chapters/computer.html"><text x="515" y="84" class="t-b" style="text-decoration:underline">나만의 클라우드 컴퓨터 · 2장</text><g transform="translate(352,100)"><rect width="150" height="94" rx="12" class="f-acc-soft"/><text x="75" y="34" class="t-b">두뇌</text><text x="75" y="55" class="t">계획하고</text><text x="75" y="73" class="t">다음 일을 고른다</text></g></a>
+        <a href="chapters/context.html"><g transform="translate(352,224)"><rect width="150" height="88" rx="12" class="soft-state"/><text x="75" y="32" class="t-b">기억</text><text x="75" y="53" class="t">취향, 사람, 약속</text><text x="75" y="71" class="t">8장</text></g></a>
+        <g transform="translate(540,100)">
+          <a href="chapters/connect.html"><rect width="138" height="62" rx="12" class="soft-ctx"/><text x="69" y="27" class="t-b">커넥터</text><text x="69" y="47" class="t">공식 통로 · 5장</text></a>
+          <a href="chapters/browser.html"><rect y="75" width="138" height="62" rx="12" class="soft-ctx"/><text x="69" y="102" class="t-b">브라우저</text><text x="69" y="122" class="t">화면으로 · 6장</text></a>
+          <a href="chapters/phone.html"><rect y="150" width="138" height="62" rx="12" class="soft-ctx"/><text x="69" y="177" class="t-b">전화</text><text x="69" y="197" class="t">목소리로 · 7장</text></a>
+        </g>
+        <a href="chapters/security.html"><g transform="translate(744,124)"><rect width="104" height="140" rx="14" class="soft-guard"/><path d="M52 14l18 7v13c0 12-8 19-18 23-10-4-18-11-18-23V21z" fill="none" stroke="var(--guard)" stroke-width="2.4"/><text x="52" y="82" class="t-b">문지기</text><text x="52" y="103" class="t">허용, 승인,</text><text x="52" y="120" class="t">차단 · 11장</text></g></a>
+        <g transform="translate(888,64)"><rect width="218" height="268" rx="18" class="f-surface"/><text x="109" y="26" class="t-b">바깥 세상</text>
+          <g><rect x="16" y="40" width="186" height="46" rx="10" class="f-elev"/><text x="109" y="68" class="t">메일, 일정, 메신저</text><rect x="16" y="94" width="186" height="46" rx="10" class="f-elev"/><text x="109" y="122" class="t">가게와 예약 사이트</text><rect x="16" y="148" width="186" height="46" rx="10" class="f-elev"/><text x="109" y="176" class="t">전화를 받는 사람</text></g>
+          <a href="chapters/pay.html"><rect x="16" y="202" width="186" height="50" rx="10" class="f-acc2-soft"/><text x="109" y="224" class="t-b">돈이 움직이는 순간</text><text x="109" y="242" class="t">일회용 카드 · 9장</text></a></g>
+        <a href="chapters/interrupt.html"><g transform="translate(262,376)"><rect width="190" height="66" rx="12" class="f-acc-soft"/><text x="95" y="28" class="t-b">말을 걸까?</text><text x="95" y="49" class="t">지금, 아침에, 조용히 · 4장</text></g></a>
+        <a href="chapters/approve.html"><g transform="translate(540,376)"><rect width="190" height="66" rx="12" class="soft-env"/><text x="95" y="28" class="t-b">승인 카드</text><text x="95" y="49" class="t">멈춰서 묻기 · 10장</text></g></a>
+        <a href="chapters/design.html"><g transform="translate(834,376)"><rect width="272" height="66" rx="12" class="soft-user"/><text x="136" y="28" class="t-b">친구의 비서, 규칙, 내 비서 설계</text><text x="136" y="49" class="t">모두 모아 보기 · 12장</text></g></a>
+      </g>
+      <path d="M134 194H166" class="s-line" marker-end="url(#m1)"/><path d="M294 150H346" class="s-line" marker-end="url(#m1)"/><path d="M427 198V220" class="s-line" marker-end="url(#m1)" marker-start="url(#m1)"/><path d="M504 147H534" class="s-line" marker-end="url(#m1)"/><path d="M680 206H738" class="s-line" marker-end="url(#m1)"/><path d="M850 194H882" class="s-line" marker-end="url(#m1)"/><path d="M997 334V370" class="s-dash"/>
+      <path d="M372 334V370" class="s-line" marker-end="url(#m1)"/><path d="M260 409H98V270" class="s-line" marker-end="url(#m1)"/><text x="178" y="401" text-anchor="middle" class="t">알림과 브리핑</text>
+      <path d="M796 270V354H664V370" fill="none" stroke="var(--accent-2)" stroke-width="2" marker-end="url(#m2)" marker-start="url(#m2)"/><path d="M635 446V470H48V270" fill="none" stroke="var(--accent-2)" stroke-width="2" marker-end="url(#m2)" marker-start="url(#m2)"/><text x="356" y="463" text-anchor="middle" class="t">되돌리기 어려운 일은 물어보고, 내 답을 듣고서 나간다</text>
+    </svg>
+    <figcaption><b>그림 0-1.</b> 심부름 한 건이 지나는 길. 챗봇에게는 왼쪽의 ‘나’와 ‘두뇌’만 있었다. 비서에게는 깨우는 신호와 바깥으로 나가는 길, 그 길을 지키는 장치가 더 있다.</figcaption>
+  </figure>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>이 책의 색</h2>
+  <p class="sub">모든 그림과 실험에서 같은 색은 같은 역할이다. 위의 입체 그림도 같은 색을 쓴다.</p>
+  <div class="colorlang">
+    <div style="--k:var(--accent)"><b>비서의 판단</b>두뇌 역할의 모델이 정하고 고르는 일.</div>
+    <div style="--k:var(--accent-2)"><b>나</b>부탁하고, 승인하고, 알림을 받는 사람.</div>
+    <div style="--k:var(--ctx)"><b>바깥과의 연결</b>커넥터, 브라우저, 전화, 가게와 서비스.</div>
+    <div style="--k:var(--tool)"><b>시간</b>심박, 예약, 이벤트처럼 비서를 깨우는 것.</div>
+    <div style="--k:var(--state)"><b>기억</b>나에 대한 사실과 지난 일의 기록.</div>
+    <div style="--k:var(--env)"><b>통과</b>승인된 일, 검사를 지난 일, 잘 끝난 일.</div>
+    <div style="--k:var(--guard)"><b>위험</b>막힌 일, 사고, 속이려는 글.</div>
+    <div style="--k:var(--user)"><b>기다림</b>네트워크, 대기, 아직 정해지지 않은 것.</div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>숫자로 보는 개인 비서</h2>
+  <p class="sub">이 책을 덮을 무렵에는 아래 숫자가 왜 중요한지 설명할 수 있다.</p>
+  <div class="numbers">
+    <div><b>30분</b><span>오픈소스 비서 OpenClaw가 기본으로 깨어나는 간격. 할 일이 없으면 아무 말 없이 다시 잠든다 (3장)</span></div>
+    <div><b>10%</b><span>놓치는 값이 괜히 알리는 값의 아홉 배일 때의 알림 문턱. 열 번에 한 번만 필요해도 말을 거는 편이 낫다 (4장)</span></div>
+    <div><b>60%</b><span>한 단계를 95%로 성공하는 비서가 열 단계를 끝까지 해낼 확률. 0.95를 열 번 곱한 값 (6장)</span></div>
+    <div><b>208 ms</b><span>사람이 말을 주고받을 때의 빈틈. 열 개 언어의 평균이다 (7장)</span></div>
+    <div><b>1,115 ms</b><span>전화 비서가 목표로 삼는 입에서 귀까지의 시간. 사람보다 다섯 배 느리다 (7장)</span></div>
+    <div><b>8.5 → 0.4%</b><span>두 번 검사했을 때 멀쩡한 일을 괜히 막는 비율의 변화. 대신 위험한 일을 놓치는 비율은 올라간다 (10장)</span></div>
+    <div><b>1번</b><span>가게와 금액과 시간에 묶인 일회용 카드를 쓸 수 있는 횟수. 번호가 새어도 쓸모가 없다 (9장)</span></div>
+    <div><b>3가지</b><span>한 비서에게 모이면 위험한 것. 사적인 정보, 낯선 글, 바깥으로 나가는 길 (11장)</span></div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>제품 지도</h2>
+  <p class="sub">칸을 누르면 설명이 나온다. 2026년 12월 18일까지 공개된 자료와 보도에서 확인한 내용만 적었고, 확인하지 못한 것은 그렇다고 표시했다.</p>
+  <div class="scroll-x"><table class="pmap" id="pmap"></table></div>
+  <div class="pmap-say" id="pmap-say" aria-live="polite"></div>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>열두 개의 장</h2>
+  <p class="sub">장마다 그림으로 감을 잡고, 실험 네 개를 만져 본 뒤, 퀴즈로 확인한다. 순서대로 읽어도 되고 궁금한 장부터 펼쳐도 된다.</p>
+  <div class="ch-grid" id="chgrid"></div>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>읽는 길</h2>
+  <p class="sub">필요에 따라 골라 읽을 수 있다.</p>
+  <div class="paths">
+    <div class="path"><h3>한 시간만 있다면</h3><p>실험 네 개만 만져 보아도 큰 그림이 잡힌다.</p><div class="steps"><a href="chapters/anatomy.html#sim-day">하루</a><a href="chapters/interrupt.html#sim-threshold">문턱</a><a href="chapters/security.html#sim-inject">함정</a><a href="chapters/design.html#sim-play">설계</a></div></div>
+    <div class="path"><h3>비서를 써 보려는 사람</h3><p>무엇을 맡기고 무엇을 남겨 둘지 정하고 싶다면.</p><div class="steps"><a href="chapters/anatomy.html">01</a><a href="chapters/interrupt.html">04</a><a href="chapters/context.html">08</a><a href="chapters/approve.html">10</a><a href="chapters/design.html#choose">고르기 전에</a></div></div>
+    <div class="path"><h3>비서를 만드는 개발자</h3><p>깨우고, 잇고, 이어 가게 하는 구조가 궁금하다면.</p><div class="steps"><a href="chapters/computer.html">02</a><a href="chapters/wake.html">03</a><a href="chapters/connect.html">05</a><a href="chapters/browser.html">06</a><a href="chapters/phone.html">07</a></div></div>
+    <div class="path"><h3>안전을 맡은 사람</h3><p>열쇠와 돈과 낯선 글을 어떻게 다룰지 정해야 한다면.</p><div class="steps"><a href="chapters/connect.html">05</a><a href="chapters/pay.html">09</a><a href="chapters/approve.html">10</a><a href="chapters/security.html">11</a></div></div>
+    <div class="path"><h3>가게와 서비스를 운영하는 사람</h3><p>비서가 손님 대신 찾아오고 전화하는 일에 대비한다면.</p><div class="steps"><a href="chapters/browser.html">06</a><a href="chapters/phone.html">07</a><a href="chapters/pay.html">09</a><a href="chapters/design.html#law">12</a></div></div>
+    <div class="path"><h3>함께 읽으면 좋은 책</h3><p>기억, 하네스, 긴 작업, 서빙을 더 깊이.</p><div class="steps"><a href="../agent-memory/">RecallBook ↗</a><a href="../agent-harness/">HarnessBook ↗</a><a href="../long-running/">MarathonBook ↗</a><a href="../llm-serving/">ServeBook ↗</a></div></div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:0;padding-bottom:20px">
+  <h2>이 책을 쓰는 법</h2>
+  <div class="flow">
+    <div><b>읽는다</b>글은 짧게 썼다. 처음 나오는 낱말에는 밑줄과 영어 이름이 붙어 있다.</div>
+    <div><b>짐작한다</b>버튼을 누르기 전에 결과를 먼저 예상해 본다. 틀린 짐작이 오래 남는다.</div>
+    <div><b>끝까지 돌린다</b>슬라이더를 양 끝까지 옮겨 본다. 무너지는 자리에서 원리가 보인다.</div>
+    <div><b>의심한다</b>실험 숫자는 대부분 단순화한 모형이다. 실제 값에는 출처를 달아 두었다.</div>
+  </div>
+</section>
+</main>
+
+<script src="js/hero.js"></script>
+<script>
+(function () {
+  const ICON = {
+    anatomy: '<circle cx="37" cy="27" r="8" fill="var(--accent)"/><g stroke="var(--axis)" stroke-width="1.6"><path d="M30 23 L17 13M44 23 L57 13M30 31 L17 41M44 31 L57 41"/></g><circle cx="13" cy="10" r="6" class="soft-tool"/><circle cx="61" cy="10" r="6" class="soft-ctx"/><circle cx="13" cy="44" r="6" class="soft-state"/><circle cx="61" cy="44" r="6" class="soft-env"/>',
+    computer: '<path d="M18 40a11 11 0 0 1 1-22 15 15 0 0 1 28-3 12 12 0 0 1 11 25z" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/><rect x="27" y="22" width="20" height="13" rx="2" class="soft-state"/><path d="M37 35v5M31 41h12" stroke="var(--state)" stroke-width="2"/>',
+    wake: '<circle cx="24" cy="27" r="18" fill="none" stroke="var(--tool)" stroke-width="2.4" stroke-dasharray="3 3.3"/><path d="M24 16v11l8 5" fill="none" stroke="var(--tool)" stroke-width="2.6"/><path d="M46 27h6l4-10 5 20 4-10h5" fill="none" stroke="var(--accent)" stroke-width="2.4"/>',
+    interrupt: '<rect x="8" y="4" width="30" height="46" rx="6" fill="none" stroke="var(--accent-2)" stroke-width="2.2"/><rect x="13" y="13" width="20" height="9" rx="3" fill="var(--accent)"/><rect x="13" y="26" width="20" height="9" rx="3" fill="var(--accent)" opacity=".3"/><path d="M46 38h24" stroke="var(--guard)" stroke-width="2" stroke-dasharray="3 3"/><g fill="var(--accent)"><rect x="48" y="30" width="5" height="16" opacity=".35"/><rect x="56" y="14" width="5" height="32"/><rect x="64" y="34" width="5" height="12" opacity=".35"/></g>',
+    connect: '<circle cx="18" cy="27" r="9" fill="none" stroke="var(--ctx)" stroke-width="3"/><path d="M27 27h22v8M41 27v6" stroke="var(--ctx)" stroke-width="3" fill="none"/><rect x="52" y="17" width="18" height="20" rx="4" class="soft-guard"/><path d="M57 27l3 3 6-7" fill="none" stroke="var(--env)" stroke-width="2.4"/>',
+    browser: '<rect x="5" y="6" width="64" height="42" rx="5" class="soft-ctx"/><path d="M5 16h64" stroke="var(--ctx)" stroke-width="1.6"/><circle cx="11" cy="11" r="1.8" fill="var(--ctx)"/><circle cx="17" cy="11" r="1.8" fill="var(--ctx)"/><rect x="12" y="22" width="26" height="7" rx="2" class="f-elev"/><rect x="12" y="34" width="18" height="8" rx="3" fill="var(--accent)"/><path d="M44 28l13 5-6 2.400-2.400 6z" fill="var(--accent)"/>',
+    phone: '<path d="M10 14c0 15 13 28 28 28l5-7-9-6-4 3c-4-2-7-5-9-9l3-4-6-9z" fill="var(--ctx)"/><g stroke="var(--accent)" stroke-width="3" stroke-linecap="round"><path d="M46 24v6M52 19v16M58 14v26M64 21v12M70 25v4"/></g>',
+    context: '<g class="soft-state"><rect x="8" y="30" width="36" height="9" rx="3"/><rect x="8" y="18" width="36" height="9" rx="3"/><rect x="8" y="42" width="36" height="9" rx="3"/></g><circle cx="59" cy="18" r="7" fill="none" stroke="var(--accent-2)" stroke-width="2.4"/><path d="M47 42c0-15 24-15 24 0" fill="none" stroke="var(--accent-2)" stroke-width="2.4"/><circle cx="26" cy="9" r="3" fill="var(--state)"/>',
+    pay: '<rect x="6" y="10" width="44" height="30" rx="5" class="f-acc2-soft"/><path d="M6 19h44" stroke="var(--accent-2)" stroke-width="4"/><path d="M12 32h14" stroke="var(--accent-2)" stroke-width="2"/><circle cx="58" cy="36" r="11" class="soft-env"/><path d="M53 36l4 4 7-8" fill="none" stroke="var(--env)" stroke-width="2.6"/>',
+    approve: '<rect x="10" y="6" width="54" height="42" rx="7" fill="none" stroke="var(--accent-2)" stroke-width="2.2"/><path d="M17 16h32M17 23h22" stroke="var(--text-faint)" stroke-width="2"/><rect x="17" y="32" width="19" height="10" rx="4" fill="var(--env)"/><rect x="40" y="32" width="17" height="10" rx="4" fill="none" stroke="var(--user)" stroke-width="1.6"/>',
+    security: '<path d="M37 4l20 7v15c0 13-9 20-20 24C26 46 17 39 17 26V11z" class="soft-guard"/><path d="M28 20h18M28 27h18M28 34h10" stroke="var(--guard)" stroke-width="2.2"/><path d="M4 40L18 30" stroke="var(--guard)" stroke-width="2" stroke-dasharray="3 3"/>',
+    design: '<g stroke-linecap="round" stroke-width="3"><path d="M8 12h58" stroke="var(--tool)" opacity=".35"/><path d="M8 27h58" stroke="var(--accent)" opacity=".35"/><path d="M8 42h58" stroke="var(--accent-2)" opacity=".35"/></g><circle cx="24" cy="12" r="6" fill="var(--tool)"/><circle cx="48" cy="27" r="6" fill="var(--accent)"/><circle cx="34" cy="42" r="6" fill="var(--accent-2)"/>',
+  };
+  const tag = { sim: "실험", anim: "애니메이션", viz: "시각화", game: "게임" };
+  PA.el("chgrid").innerHTML = PA.CHAPTERS.map((c) => `<a class="ch-card" href="chapters/${c.slug}.html"><svg class="ico" viewBox="0 0 74 54" aria-hidden="true">${ICON[c.slug] || ""}</svg><span class="num">CHAPTER ${c.num}</span><h3>${c.title}</h3><p>${c.desc}</p><span class="tags">${c.tags.map((t) => `<span>${tag[t] || t}</span>`).join("")}</span></a>`).join("");
+
+  /* 제품 지도 */
+  const W = { 2: "있다", 1: "일부", 0: "없다" }, DIM = Object.fromEntries(PA.DIMS.map((d) => [d[0], d])), NUM = Object.fromEntries(PA.CHAPTERS.map((c) => [c.slug, +c.num]));
+  PA.el("pmap").innerHTML = `<thead><tr><th style="width:150px"></th>${PA.PKEYS.map((k) => { const p = PA.PRODUCTS[k]; return `<th scope="col" style="--k:${p.k}">${p.name}<small>${p.maker}</small></th>`; }).join("")}</tr></thead><tbody>${PA.PMAP.map(([m, n], r) => `<tr><th scope="row">${n}</th>${PA.PKEYS.map((k) => { const v = PA.PRODUCTS[k].m[m], t = v == null ? "미확인" : W[v]; return `<td><button class="v${v == null ? "n" : v}" data-k="${k}" data-r="${r}" aria-label="${PA.PRODUCTS[k].name}, ${n}: ${t}"><i></i>${t}</button></td>`; }).join("")}</tr>`).join("")}</tbody>`;
+  const say = (b) => { const p = PA.PRODUCTS[b.dataset.k], [, n, d] = PA.PMAP[+b.dataset.r], s = DIM[d][2], o = PA.el("pmap-say"); PA.$$("#pmap button").forEach((x) => x.classList.toggle("on", x === b)); o.style.setProperty("--k", p.k); o.innerHTML = `<b>${p.name} · ${n}</b><br>${p.f[d] || PA.NA} <a href="chapters/${s}.html">${NUM[s]}장에서 자세히 →</a>`; };
+  PA.$$("#pmap button").forEach((b) => b.addEventListener("click", () => say(b))); say(PA.$("#pmap button[data-k=pickle][data-r='3']"));
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "title": "개인 AI 비서 교과서",
+  "topic": "인공지능",
+  "description": "뮤즈, 피클, 듀엣 같은 개인 AI 비서는 어떻게 시키지 않은 시간에도 깨어나 메일을 살피고, 가게에 전화를 걸고, 결제까지 대신할까요? 클라우드 속 내 컴퓨터, 심박과 예약, 알림 문턱, 커넥터와 대리 토큰, 브라우저 조종, 전화 대행의 지연, 기억, 일회용 카드와 위임장, 승인 설계, 프롬프트 주입 방어까지 애니메이션 도해와 실험으로 배웁니다.",
+  "published": true,
+  "format": "custom",
+  "cover": "cover.svg",
+  "details": ["12개 장", "48개 실험", "3D 비서의 하루"],
+  "links": [
+    {"label": "비서의 24시간", "href": "chapters/anatomy.html#sim-day", "kind": "첫 실험"},
+    {"label": "메일 속 수상한 문장 찾기", "href": "chapters/security.html#sim-inject", "kind": "게임"},
+    {"label": "비서와 한 주 살아 보기", "href": "chapters/design.html#sim-play", "kind": "종합"}
+  ]
+}

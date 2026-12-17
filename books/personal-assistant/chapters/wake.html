@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>깨어나는 시간: 심박, 예약, 이벤트 · AideBook</title>
+<meta name="description" content="개인 비서는 누가 깨우는가. 폴링과 웹훅의 지연과 비용, 말로 한 예약이 cron이 되고 실제 시각이 되는 과정, 심박의 토큰 값, 중복과 겹침과 놓친 실행을 실험으로 본다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<style>
+  .cron { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .cron > div { border: 1.5px solid var(--border); border-radius: 9px; padding: 7px 4px; text-align: center; background: var(--bg); }
+  .cron > div.set { border-color: var(--tool); background: color-mix(in srgb, var(--tool) 12%, var(--bg)); }
+  .cron b { display: block; font-family: var(--mono); font-size: 18px; line-height: 1.5; }
+  .cron small { color: var(--text-faint); font-size: 12px; }
+  .said mark { background: color-mix(in srgb, var(--tool) 26%, transparent); color: inherit; border-radius: 4px; padding: 1px 3px; }
+  .runs { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .runs th { text-align: left; font-weight: 600; color: var(--text-faint); font-size: 12.5px; padding: 4px 8px; border-bottom: 1px solid var(--border); }
+  .runs td { padding: 6px 8px; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 13px; }
+  .runs tr.gap td { color: var(--guard); }
+  .textin { width: 100%; font: inherit; font-size: 15px; padding: 9px 12px; border: 1.5px solid var(--border); border-radius: 9px; background: var(--bg-elev); color: var(--text); }
+  .textin:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+</style>
+</head>
+<body data-root="../" data-chapter="wake">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 03</div>
+    <h1>깨어나는 시간: 심박, 예약, 이벤트</h1>
+    <p class="lead">언어 모델은 스스로 깨어나지 못한다. 누군가 글을 넣어 주어야 비로소 한 번 계산한다. 그러니 먼저 움직이는 비서에게는 반드시 자명종이 있다. 정해 둔 시각, 일정한 간격, 바깥에서 온 사건. 이 장에서는 세 가지 자명종의 성격을 비교하고, 자명종을 잘못 맞추면 생기는 요금 폭탄과 중복 알림까지 살펴본다.</p>
+    <ul class="objectives">
+      <li>폴링과 웹훅의 지연, 비용, 놓칠 위험을 비교할 수 있다.</li>
+      <li>말로 한 예약이 cron 식과 실제 시각으로 바뀌는 과정, 시간대의 함정을 설명할 수 있다.</li>
+      <li>중복, 겹침, 놓친 실행을 막는 네 가지 장치를 말할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="triggers">
+    <h2>세 가지 자명종</h2>
+    <p>첫째는 <b>예약</b>이다. “매일 아침 7시”처럼 시각이 정해져 있다. 둘째는 <b>간격</b>이다. 30분마다 깨어나 둘러본다. 이렇게 일정한 간격으로 깨어나는 것을 <span class="term">심박</span><span class="en">heartbeat</span>이라고 한다. 바깥에 “새 소식 있나요?” 하고 되풀이해 묻는 것은 <span class="term">폴링</span><span class="en">polling</span>이다. 셋째는 <b>사건</b>이다. 메일이 오면 메일 서비스가 비서에게 먼저 알린다. 이것이 <span class="term">웹훅</span><span class="en">webhook</span>이다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 300" role="img" aria-label="세 가지 자명종. 예약은 시계가 정해진 시각에, 간격은 심박이 30분마다, 사건은 바깥 서비스가 일이 생겼을 때 신호를 보낸다. 신호는 대기열에 모여 중복이 걸러진 뒤 두뇌를 깨운다. 두뇌는 대부분 조용히 끝내고, 가끔 브리핑에 담거나 바로 알린다.">
+        <defs><marker id="a31" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g transform="translate(14,20)"><rect width="206" height="74" rx="12" class="soft-tool"/><g transform="translate(36,37)" stroke="var(--tool)" stroke-width="2.4" fill="none"><circle r="18"/><path d="M0 -10V0L8 5"/></g><text x="68" y="32" class="t-b">예약: 정해진 시각</text><text x="68" y="54" class="t-mono">0 7 * * 1-5</text></g>
+        <g transform="translate(14,106)"><rect width="206" height="74" rx="12" class="soft-tool"/><path d="M14 38h12l5 -14l8 26l6 -12h12" stroke="var(--tool)" stroke-width="2.4" fill="none"/><text x="68" y="32" class="t-b">간격: 심박</text><text x="68" y="54" class="t-mono">30분마다</text></g>
+        <g transform="translate(14,192)"><rect width="206" height="74" rx="12" class="soft-ctx"/><g transform="translate(16,24)" stroke="var(--ctx)" stroke-width="2.2" fill="none"><rect width="38" height="26" rx="3"/><path d="M0 2L19 16L38 2"/></g><text x="68" y="32" class="t-b">사건: 웹훅</text><text x="68" y="54" class="t-mono">일이 생기면 바로</text></g>
+        <g stroke="var(--axis)" stroke-width="1.8" fill="none"><path d="M222 57C260 57 262 130 294 138" marker-end="url(#a31)"/><path d="M222 143H292" marker-end="url(#a31)"/><path d="M222 229C260 229 262 156 294 148" marker-end="url(#a31)"/></g>
+        <g transform="translate(300,84)"><rect width="150" height="118" rx="12" class="soft-user"/><text x="75" y="26" text-anchor="middle" class="t-b">대기열</text><g fill="var(--user)"><rect x="16" y="42" width="24" height="18" rx="4"/><rect x="46" y="42" width="24" height="18" rx="4" opacity=".75"/><rect x="76" y="42" width="24" height="18" rx="4" opacity=".5"/><rect x="106" y="42" width="24" height="18" rx="4" opacity=".3"/></g><text x="75" y="82" text-anchor="middle" class="t-dim">중복 거르기, 묶기,</text><text x="75" y="99" text-anchor="middle" class="t-dim">한 번에 하나씩</text></g>
+        <path d="M452 143H500" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a31)"/>
+        <g transform="translate(552,143)"><circle r="44" class="f-acc-soft"/><text y="-2" text-anchor="middle" class="t-b">두뇌</text><text y="16" text-anchor="middle" class="t-dim">할 말이 있나?</text></g>
+        <g fill="none" stroke-width="1.8"><path d="M592 120C630 96 640 60 668 56" stroke="var(--user)" stroke-width="7" opacity=".35"/><path d="M598 143H668" stroke="var(--state)" stroke-width="3.4" opacity=".7"/><path d="M592 166C630 190 640 226 668 230" stroke="var(--accent-2)" stroke-width="2"/></g>
+        <g transform="translate(674,28)"><rect width="172" height="56" rx="10" class="soft-user"/><text x="86" y="24" text-anchor="middle" class="t-b">조용히 끝낸다</text><text x="86" y="43" text-anchor="middle" class="t-dim">대부분</text></g>
+        <g transform="translate(674,115)"><rect width="172" height="56" rx="10" class="soft-state"/><text x="86" y="24" text-anchor="middle" class="t-b">브리핑에 담는다</text><text x="86" y="43" text-anchor="middle" class="t-dim">가끔</text></g>
+        <g transform="translate(674,202)"><rect width="172" height="56" rx="10" class="f-acc2-soft"/><text x="86" y="24" text-anchor="middle" class="t-b">바로 알린다</text><text x="86" y="43" text-anchor="middle" class="t-dim">드물게</text></g>
+        <text x="430" y="290" text-anchor="middle" class="t-dim">깨우는 일과 알리는 일은 다르다. 깨움은 잦아도 되지만 알림은 드물어야 한다.</text>
+      </svg>
+      <figcaption><b>그림 3-1.</b> 세 가지 자명종이 한 대기열로 모인다. 선의 굵기는 얼마나 자주 그쪽으로 끝나는지를 나타낸다.</figcaption>
+    </figure>
+    <p>간격으로 깨우는 방식에는 피할 수 없는 계산이 있다. 확인 간격이 <var>T</var>이면 일이 생기고 나서 알아챌 때까지 평균 <var>T</var>/2가 걸린다. 간격을 줄이면 빨라지지만 그만큼 자주 깨어나야 한다.</p>
+    <div class="formula"><div class="eq">평균 지연 = <var>T</var> ∕ 2, &nbsp; 하루에 깨어나는 횟수 = 24시간 ∕ <var>T</var><br>(평균 지연) × (깨어나는 횟수) = 12시간</div>
+      <div class="where">두 값의 곱이 늘 12시간이다. 지연을 절반으로 줄이려면 두 배 자주 깨어나야 한다. 웹훅은 이 굴레를 벗어난다. 일이 생긴 만큼만 깨어나기 때문이다.</div></div>
+    <div class="sim" id="sim-poll">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>물어보기와 알려 주기</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="po-cv"></canvas></div><div class="sim-view" style="margin-top:10px"><canvas id="po-cv2"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>소식을 아는 방법</span><div class="seg" id="po-m"><button data-v="poll" class="on">폴링</button><button data-v="push">웹훅</button><button data-v="both">둘 다</button></div></div>
+          <label class="ctrl"><span>확인 간격 <output id="po-t-out"></output></span><input type="range" id="po-t" min="0" max="11" step="1" value="5"></label>
+          <label class="ctrl"><span>하루에 생기는 일 <output id="po-n-out"></output></span><input type="range" id="po-n" min="2" max="80" step="1" value="20"></label>
+          <label class="ctrl"><span>한 번 깨우는 값 <output id="po-c-out"></output></span><input type="range" id="po-c" min="0.002" max="0.1" step="0.002" value="0.02"></label>
+          <label class="ctrl"><span>웹훅이 중간에 사라질 확률 <output id="po-l-out"></output></span><input type="range" id="po-l" min="0" max="0.1" step="0.005" value="0.02"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">평균 지연</span><span class="v" id="po-o1">—</span></div>
+        <div class="stat"><span class="k">하루에 깨어나는 횟수</span><span class="v" id="po-o2">—</span></div>
+        <div class="stat"><span class="k">한 달 비용</span><span class="v" id="po-o3">—</span></div>
+        <div class="stat"><span class="k">한 달에 영영 놓치는 일</span><span class="v" id="po-o4">—</span></div>
+      </div>
+      <div class="sim-note">위 그림에서 선이 기울수록 늦게 안 것이다. ① 폴링 간격을 30분에서 5분으로 줄이면 평균 지연은 15분에서 2.5분이 되지만, 깨어나는 횟수는 48번에서 288번으로 는다. ② 웹훅으로 바꾸면 지연은 몇 초, 깨어나는 횟수는 일이 생긴 만큼인 20번이다. 그런데 신호가 2%만 사라져도 한 달에 12건을 영영 모른다. ③ “둘 다”를 고르고 간격을 6시간으로 해 보자. 하루 네 번만 더 깨어나면 놓치는 일이 없다. 많은 제품이 이렇게 웹훅을 주로 쓰고 드문 폴링으로 구멍을 메운다.</div>
+    </div>
+  </section>
+
+  <section id="schedule">
+    <h2>말이 시각이 되기까지</h2>
+    <p>“평일 아침 7시에 브리핑해 줘.” 사람에게는 분명한 말이지만 컴퓨터에는 빠진 것이 많다. 어느 나라의 7시인가? 공휴일은 평일인가? 출장을 가면 어떻게 하나? 예약 시스템은 대개 <span class="term">cron</span>이라는 다섯 칸짜리 표기로 때를 적는다. 분, 시, 일, 월, 요일의 순서다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 250" role="img" aria-label="예약 문장 평일 아침 7시 30분에 브리핑해 줘가 cron 다섯 칸으로 바뀌는 과정. 30은 분, 7은 시, 별표는 매일, 별표는 매달, 1-5는 월요일부터 금요일이다. 여기에 시간대 Asia/Seoul이 붙어야 실제 시각이 정해진다.">
+        <text x="430" y="32" text-anchor="middle" class="t-b" style="font-size:18px">“<tspan fill="var(--ctx)">평일</tspan> <tspan fill="var(--tool)">아침 7시</tspan> <tspan fill="var(--accent)">30분</tspan>에 브리핑해 줘”</text>
+        <g stroke-width="1.6" fill="none"><path d="M342 44C330 80 560 70 562 98" stroke="var(--ctx)"/><path d="M398 44C396 76 276 72 274 98" stroke="var(--tool)"/><path d="M462 44C462 70 190 62 178 98" stroke="var(--accent)"/></g>
+        <g font-family="var(--mono)" text-anchor="middle"><g transform="translate(130,102)"><rect width="88" height="56" rx="10" class="f-acc-soft"/><text x="44" y="36" class="t-b" style="font-size:22px">30</text></g><g transform="translate(228,102)"><rect width="88" height="56" rx="10" class="soft-tool"/><text x="44" y="36" class="t-b" style="font-size:22px">7</text></g><g transform="translate(326,102)"><rect width="88" height="56" rx="10" class="f-surface"/><text x="44" y="40" class="t-b" style="font-size:22px">*</text></g><g transform="translate(424,102)"><rect width="88" height="56" rx="10" class="f-surface"/><text x="44" y="40" class="t-b" style="font-size:22px">*</text></g><g transform="translate(522,102)"><rect width="88" height="56" rx="10" class="soft-ctx"/><text x="44" y="36" class="t-b" style="font-size:22px">1-5</text></g></g>
+        <g text-anchor="middle"><text x="174" y="178" class="t-dim">분</text><text x="272" y="178" class="t-dim">시</text><text x="370" y="178" class="t-dim">일 (매일)</text><text x="468" y="178" class="t-dim">월 (매달)</text><text x="566" y="178" class="t-dim">요일 (월~금)</text></g>
+        <text x="634" y="138" text-anchor="middle" class="t-b" style="font-size:22px">+</text>
+        <g transform="translate(656,102)"><rect width="150" height="56" rx="10" class="soft-guard"/><text x="75" y="26" text-anchor="middle" class="t-b">시간대</text><text x="75" y="44" text-anchor="middle" class="t-mono">Asia/Seoul</text></g><text x="731" y="178" text-anchor="middle" class="t-dim">말에는 없던 것</text>
+        <text x="430" y="218" text-anchor="middle" class="t">다섯 칸에는 시간대가 없다. 따로 적어 두지 않으면 서버가 있는 곳의 7시 반이 된다.</text>
+        <text x="430" y="238" text-anchor="middle" class="t-dim">별표는 ‘아무 값이나’, 1-5는 범위, */15는 ‘15마다’라는 뜻이다.</text>
+      </svg>
+      <figcaption><b>그림 3-2.</b> 예약 문장의 해부. 비서는 빠진 조건을 짐작하지 말고 되물어야 한다.</figcaption>
+    </figure>
+    <p>아래 실험은 브라우저에 들어 있는 실제 시간대 자료로 다음 실행 시각을 계산한다. 문장을 바꿔 보거나, 예약을 묶어 둔 시간대와 내가 있는 곳을 다르게 골라 보자.</p>
+    <div class="sim" id="sim-cron">
+      <div class="sim-head"><span class="sim-tag">실제 계산</span><h3>예약 문장을 시각으로</h3></div>
+      <div class="sim-body">
+        <div class="btns" id="cn-pre"></div>
+        <label class="ctrl"><span>예약 문장 (직접 고쳐도 된다)</span><input class="textin" id="cn-say" value="평일 아침 7시 30분에 브리핑해 줘" autocomplete="off"></label>
+        <p class="said" id="cn-read" style="margin:0"></p>
+        <div class="cron" id="cn-f"></div>
+        <div class="sim-controls row">
+          <label class="ctrl"><span>예약을 묶어 둔 시간대</span><select id="cn-a"></select></label>
+          <label class="ctrl"><span>내가 지금 있는 곳</span><select id="cn-b"></select></label>
+          <label class="ctrl"><span>기준 날짜</span><select id="cn-d"><option value="now">오늘</option><option value="2027-03-04T12:00:00Z">2027-03-04 (미국 서머타임 열흘 전)</option><option value="2027-03-12T12:00:00Z">2027-03-12 (서머타임 이틀 전)</option><option value="2027-11-04T12:00:00Z">2027-11-04 (서머타임 끝나기 사흘 전)</option></select></label>
+        </div>
+        <div class="anat">
+          <div class="sim-view"><canvas id="cn-cv"></canvas></div>
+          <div style="overflow-x:auto"><table class="runs" id="cn-out"></table></div>
+        </div>
+      </div>
+      <div class="sim-note">그림의 점은 앞으로 4주 동안 내 휴대폰이 울리는 시각이다. ① “서울 → 뉴욕 출장”을 눌러 보자. 서울 시각에 묶인 아침 7시 반 브리핑이 뉴욕에서는 저녁에 온다. ② “뉴욕 본사 회의”에서는 둘째 점부터 한 시간이 당겨진다. 2027년 3월 14일에 미국이 서머타임으로 바뀌어, 서울에서 보면 회의가 밤 11시가 아니라 10시에 시작하기 때문이다. ③ “새벽 2시 30분”은 그날 아예 없는 시각이다. 건너뛰는 구현도 있고 옮겨 실행하는 구현도 있다. 반대로 기준 날짜를 11월 4일로 바꾸고 “새벽 1시 30분”이라고 쓰면 하루에 두 번 있는 시각(×2)이 나온다. ④ “7시에 깨워 줘”라고만 써 보자. 오전인지 오후인지 알 수 없다. ⑤ “매달 1일 월요일”은 1일이거나 월요일인 날 모두 울린다. 일과 요일을 함께 적으면 cron은 둘 중 하나만 맞아도 실행한다.<sup class="ref"><a href="#sources">2</a></sup></div>
+    </div>
+  </section>
+
+  <section id="heartbeat">
+    <h2>심박: 깨어나서 조용히 잠들기</h2>
+    <p>예약도 사건도 잡아 주지 못하는 일이 있다. “사흘째 답장이 없는 메일”은 아무 사건도 일으키지 않는다. 그래서 심박이 필요하다. 일정한 간격으로 깨어나 짧은 점검표를 훑고, 할 말이 없으면 아무 말 없이 다시 잠든다. 오픈소스 비서 OpenClaw는 기본 30분마다 깨어나고, 알릴 것이 없으면 모델이 <code>NO_REPLY</code>라고 답하게 해서 그 답을 사용자에게 보내지 않는다.<sup class="ref"><a href="#sources">1</a></sup></p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 232" role="img" aria-label="심박 한 번의 흐름. 깨어나서 점검표와 최근 변화만 읽는다. 볼 것이 있는지 묻고, 없으면 NO_REPLY로 끝나 사용자에게 아무것도 보내지 않는다. 있으면 지금 알릴 일인지 물어 아니면 브리핑 상자에 넣고, 그렇다면 알린다.">
+        <defs><marker id="a33" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g transform="translate(14,60)"><circle cx="34" cy="34" r="32" class="soft-tool"/><text x="34" y="31" text-anchor="middle" class="t-b">심박</text><text x="34" y="48" text-anchor="middle" class="t-mono" style="font-size:10px">30분</text></g>
+        <path d="M84 94H122" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a33)"/>
+        <g transform="translate(128,58)"><rect width="158" height="72" rx="12" class="soft-state"/><text x="79" y="26" text-anchor="middle" class="t-b">가볍게 읽기</text><text x="79" y="46" text-anchor="middle" class="t-dim">점검표 +</text><text x="79" y="62" text-anchor="middle" class="t-dim">지난번 이후의 변화</text></g>
+        <path d="M288 94H326" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a33)"/>
+        <g transform="translate(396,94)"><path d="M-66 0L0 -44L66 0L0 44Z" class="f-acc-soft"/><text y="-2" text-anchor="middle" class="t-b">볼 것이</text><text y="15" text-anchor="middle" class="t-b">있나?</text></g>
+        <path d="M396 140V178" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a33)"/><text x="406" y="160" class="t-dim">없다</text>
+        <g transform="translate(316,182)"><rect width="160" height="36" rx="18" class="soft-user"/><text x="80" y="23" text-anchor="middle" class="t-mono" style="font-size:13px">NO_REPLY</text></g><text x="488" y="205" class="t-dim">사용자에게 아무것도 보내지 않는다</text>
+        <path d="M464 94H506" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a33)"/><text x="484" y="84" text-anchor="middle" class="t-dim">있다</text>
+        <g transform="translate(576,94)"><path d="M-66 0L0 -44L66 0L0 44Z" class="f-acc-soft"/><text y="-2" text-anchor="middle" class="t-b">지금</text><text y="15" text-anchor="middle" class="t-b">알릴까?</text></g>
+        <path d="M630 74C660 56 664 46 690 44" fill="none" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a33)"/><path d="M630 114C660 132 664 142 690 144" fill="none" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a33)"/>
+        <g transform="translate(696,20)"><rect width="150" height="48" rx="10" class="f-acc2-soft"/><text x="75" y="29" text-anchor="middle" class="t-b">알림 보내기</text></g>
+        <g transform="translate(696,120)"><rect width="150" height="48" rx="10" class="soft-state"/><text x="75" y="29" text-anchor="middle" class="t-b">브리핑 상자에 넣기</text></g>
+      </svg>
+      <figcaption><b>그림 3-3.</b> 심박 한 번. 가장 자주 지나는 길은 아래쪽, 조용히 끝나는 길이다. 그래서 이 길을 싸게 만드는 것이 설계의 핵심이 된다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-heartbeat">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>심박의 하루와 한 달 값</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="hb-cv"></canvas></div><div class="sim-view" style="margin-top:10px"><canvas id="hb-cv2"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>심박 간격 <output id="hb-t-out"></output></span><input type="range" id="hb-t" min="0" max="6" step="1" value="2"></label>
+          <label class="ctrl"><span>매번 읽는 맥락 <output id="hb-x-out"></output></span><input type="range" id="hb-x" min="0" max="7" step="1" value="6"></label>
+          <label class="ctrl"><span>입력 토큰 값 (백만 개당) <output id="hb-p-out"></output></span><input type="range" id="hb-p" min="0.25" max="15" step="0.25" value="3"></label>
+          <label class="ctrl"><span>하루에 알릴 만한 일 <output id="hb-e-out"></output></span><input type="range" id="hb-e" min="0" max="12" step="1" value="4"></label>
+          <label class="check"><input type="checkbox" id="hb-a"> 활동 시간(08~23시)에만 깨우기</label>
+          <label class="check"><input type="checkbox" id="hb-c"> 프롬프트 캐시 (한 시간 안에 다시 읽으면 값이 10분의 1)</label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">하루 심박</span><span class="v" id="hb-o1">—</span></div>
+        <div class="stat"><span class="k">조용히 끝난 비율</span><span class="v" id="hb-o2">—</span></div>
+        <div class="stat"><span class="k">하루에 읽는 토큰</span><span class="v" id="hb-o3">—</span></div>
+        <div class="stat"><span class="k">한 달 비용</span><span class="v" id="hb-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 기본값은 30분마다 긴 대화(100K 토큰)를 통째로 읽는 비서다. 하루 48번 중 44번은 할 말이 없는데, 한 달 값은 440달러쯤 된다. ② 맥락을 3K로 줄여 보자. 값이 30분의 1 근처로 떨어진다. 심박의 값은 몇 번 깨우느냐보다 매번 얼마나 읽느냐가 정한다. ③ 100K로 돌려놓고 캐시를 켜면 10분의 1이 된다. ④ 그 상태에서 간격을 2시간으로 늘려 보자. 네 번에 한 번만 깨우는데 값은 오히려 두 배 넘게 오른다. 캐시가 식어 매번 처음부터 읽기 때문이다. 한 잡지의 시험에서는 OpenClaw가 하루에 109.55달러어치 토큰을 쓴 적도 있다고 한다.<sup class="ref"><a href="#sources">5</a></sup></div>
+    </div>
+  </section>
+
+  <section id="queue">
+    <h2>현실의 자명종은 깔끔하지 않다</h2>
+    <p>웹훅을 보내는 쪽은 답이 늦으면 못 받은 줄 알고 같은 신호를 또 보낸다. 사람은 회의 시간을 1분 동안 여섯 번 고친다. 14분 걸리는 보고서를 10분마다 예약해 두기도 한다. 그리고 컴퓨터는 가끔 꺼진다. 이런 일을 다루는 장치는 네 가지다.</p>
+    <ul>
+      <li><b>중복 거르기</b>: 신호마다 고유 번호를 확인해 같은 번호는 한 번만 처리한다.</li>
+      <li><b>묶어 기다리기</b><span class="en">debounce</span>: 같은 대상의 변화가 이어지면 잠잠해질 때까지 기다렸다가 마지막 상태로 한 번만 처리한다.</li>
+      <li><b>한 번에 하나</b><span class="en">single flight</span>: 같은 일이 아직 끝나지 않았으면 새로 시작하지 않는다.</li>
+      <li><b>따라잡기</b><span class="en">catch-up</span>: 꺼져 있던 동안 놓친 일을 되짚되, 밀린 횟수만큼이 아니라 한 번만 한다.</li>
+    </ul>
+    <div class="sim" id="sim-queue">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>엉망인 한 시간을 정리하기</h3></div>
+      <div class="sim-body">
+        <div class="checks" style="display:flex;flex-wrap:wrap;gap:8px 18px">
+          <label class="check"><input type="checkbox" id="qu-1"> 중복 거르기</label>
+          <label class="check"><input type="checkbox" id="qu-2"> 묶어 기다리기 (3분)</label>
+          <label class="check"><input type="checkbox" id="qu-3"> 한 번에 하나</label>
+          <label class="check"><input type="checkbox" id="qu-4"> 따라잡기</label>
+        </div>
+        <div class="sim-view"><canvas id="qu-cv"></canvas></div>
+        <div class="legend"><span><i style="background:var(--env)"></i>필요한 실행</span><span><i style="background:var(--guard)"></i>필요 없던 실행</span><span><i style="background:var(--tool)"></i>서로 겹친 실행</span><span><i style="background:var(--user)"></i>건너뜀</span></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">실행</span><span class="v" id="qu-o1">—</span></div>
+        <div class="stat"><span class="k">쓸데없는 알림</span><span class="v" id="qu-o2">—</span></div>
+        <div class="stat"><span class="k">겹친 실행</span><span class="v" id="qu-o3">—</span></div>
+        <div class="stat"><span class="k">놓친 일</span><span class="v" id="qu-o4">—</span></div>
+      </div>
+      <div class="sim-note">한 시간 동안 일어난 일은 늘 같다. 메일 A가 세 번 도착하고(같은 신호의 재전송), 일정 하나가 3분 사이에 여섯 번 바뀌고, 14분짜리 보고서가 10분마다 예약되어 있고, 34분부터 12분 동안 컴퓨터가 꺼진다. ① 네 장치를 모두 끄면 쓸데없는 알림이 일곱 번 나가고 두 가지 일을 놓친다. ② 하나씩 켜 보며 어떤 막대가 사라지는지 보자. ③ 네 개를 모두 켜면 실행은 여섯 번이면 충분하다. ④ “따라잡기”만 켜고 “한 번에 하나”를 끄면 되살아난 보고서와 다음 예약이 다시 겹친다. 장치는 함께 있어야 제 몫을 한다.</div>
+    </div>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 168" role="img" aria-label="실패한 예약을 다시 시도하는 간격. 첫 실패 뒤 30초, 그다음 60초, 5분, 15분, 60분으로 간격이 점점 벌어진다. 성공하면 처음 간격으로 돌아간다.">
+        <path d="M40 84H826" stroke="var(--axis)" stroke-width="2"/>
+        <g text-anchor="middle">
+          <g transform="translate(60,84)"><circle r="10" fill="var(--guard)"/><path d="M-4 -4L4 4M4 -4L-4 4" stroke="var(--bg-elev)" stroke-width="2"/><text y="32" class="t-b">첫 실패</text></g>
+          <g transform="translate(130,84)"><circle r="8" class="soft-tool"/></g><g transform="translate(220,84)"><circle r="8" class="soft-tool"/></g><g transform="translate(360,84)"><circle r="8" class="soft-tool"/></g><g transform="translate(550,84)"><circle r="8" class="soft-tool"/></g><g transform="translate(790,84)"><circle r="8" class="soft-tool"/></g>
+          <g fill="none" stroke="var(--tool)" stroke-width="1.8"><path d="M62 72C76 50 112 50 128 74"/><path d="M132 74C150 44 200 44 218 74"/><path d="M222 74C250 36 330 36 358 74"/><path d="M362 74C400 28 510 28 548 74"/><path d="M552 74C600 18 740 18 788 74"/></g>
+          <text x="95" y="44" class="t-b">30초</text><text x="175" y="38" class="t-b">60초</text><text x="290" y="34" class="t-b">5분</text><text x="455" y="28" class="t-b">15분</text><text x="670" y="22" class="t-b">60분</text>
+        </g>
+        <text x="430" y="140" text-anchor="middle" class="t">잠깐의 장애는 30초 뒤면 풀리고, 긴 장애에는 매달려도 소용없다.</text>
+        <text x="430" y="159" text-anchor="middle" class="t-dim">가로 간격은 로그에 가깝게 줄여 그렸다.</text>
+      </svg>
+      <figcaption><b>그림 3-4.</b> 실패하면 간격을 벌리며 다시 한다. 숫자는 OpenClaw가 되풀이 예약에 쓰는 값이다. 한 번 성공하면 처음으로 돌아간다.<sup class="ref"><a href="#sources">2</a></sup></figcaption>
+    </figure>
+    <div class="prods">
+      <h4>제품에서는 <small>2026년 12월 기준 공개 자료</small></h4>
+      <div class="row">
+        <div class="prod p-duet"><b class="nm">Claude Duet</b>연결된 계정을 몇 시간마다 살핀다. 쉬지 않고 확인하면 요금제 한도를 훨씬 빨리 쓰기 때문이라고 설명한다. 이 장의 첫 공식 그대로다.<sup class="ref"><a href="#sources">3</a></sup></div>
+        <div class="prod p-muse"><b class="nm">Muse</b>정해 둔 일정과 관련 이벤트에 반응해 뒤에서 일한다고 설명한다. 간격은 공개하지 않았다.<sup class="ref"><a href="#sources">4</a></sup></div>
+        <div class="prod p-claw"><b class="nm">OpenClaw</b>기본 30분 심박, 한 번·간격·cron 세 가지 예약, 웹훅을 모두 쓴다. 정각에 몰리지 않도록 되풀이 예약을 최대 5분까지 흩뜨린다.<sup class="ref"><a href="#sources">1, 2</a></sup></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>모델은 스스로 깨어나지 못한다. 시각, 간격, 사건이라는 세 자명종이 비서를 깨운다.</li>
+      <li>폴링은 지연과 횟수의 곱이 늘 12시간이다. 웹훅은 그 굴레를 벗어나지만 신호를 놓칠 수 있어 드문 폴링으로 받쳐 준다.</li>
+      <li>예약에는 시간대가 꼭 붙어야 한다. 서머타임이 있는 곳에서는 없는 시각과 두 번 있는 시각도 생긴다.</li>
+      <li>심박의 값은 횟수보다 매번 읽는 양이 정한다. 조용히 끝나는 길을 싸게 만들어야 한다.</li>
+      <li>중복 거르기, 묶어 기다리기, 한 번에 하나, 따라잡기가 있어야 현실의 신호를 견딘다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 확인 간격을 60분에서 15분으로 줄이면 평균 지연과 하루 깨어나는 횟수는?</p><div class="opts">
+        <button class="opt" data-correct>30분 → 7.5분, 24번 → 96번</button>
+        <button class="opt">60분 → 15분, 24번 → 48번</button>
+        <button class="opt">30분 → 15분, 24번 → 96번</button>
+      </div><div class="quiz-exp">평균 지연은 간격의 절반이고, 횟수는 24시간을 간격으로 나눈 값이다. 곱은 언제나 12시간이다.</div></div>
+      <div class="quiz-q"><p>2. 웹훅만 쓰는 비서에 하루 몇 번의 폴링을 더하는 까닭은?</p><div class="opts">
+        <button class="opt">웹훅이 폴링보다 느려서</button>
+        <button class="opt" data-correct>중간에 사라진 신호를 뒤늦게라도 찾기 위해</button>
+        <button class="opt">토큰을 더 쓰기 위해</button>
+      </div><div class="quiz-exp">웹훅은 빠르지만 하나라도 사라지면 일이 있었다는 사실 자체를 모른다.</div></div>
+      <div class="quiz-q"><p>3. 캐시가 한 시간 유지될 때, 심박 간격을 30분에서 2시간으로 늘렸더니 비용이 올랐다. 까닭은?</p><div class="opts">
+        <button class="opt">깨어나는 횟수가 늘어서</button>
+        <button class="opt" data-correct>다음 심박 전에 캐시가 식어 맥락을 매번 제값에 읽어서</button>
+        <button class="opt">알릴 일이 많아져서</button>
+      </div><div class="quiz-exp">횟수는 4분의 1이 되었지만 한 번의 값이 열 배가 되었다.</div></div>
+      <div class="quiz-q"><p>4. 누군가 회의 시간을 3분 동안 여섯 번 고쳤다. 알림을 한 번만 보내려면 무엇이 필요한가?</p><div class="opts">
+        <button class="opt">중복 거르기</button>
+        <button class="opt" data-correct>묶어 기다리기</button>
+        <button class="opt">따라잡기</button>
+      </div><div class="quiz-exp">여섯 번은 저마다 다른 변경이라 번호가 다르다. 중복 거르기로는 걸러지지 않고, 잠잠해질 때까지 기다려야 한다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>OpenClaw 문서, <a href="https://docs.openclaw.ai/gateway/heartbeat">Heartbeat</a></li>
+      <li>OpenClaw 문서, <a href="https://docs.openclaw.ai/automation/cron-jobs">Cron jobs</a> · <a href="https://docs.openclaw.ai/automation/cron-jobs/schedules">Schedules</a>. 일과 요일의 ‘또는’ 규칙, 정각 흩뜨리기, 재시도 간격</li>
+      <li>Anthropic, <a href="https://claude.com/blog/claude-duet">Claude Duet</a>. 계정을 몇 시간마다 확인하는 까닭</li>
+      <li>Meta, <a href="https://about.fb.com/news/2026/09/introducing-muse-personal-ai-agent/">Introducing Muse</a></li>
+      <li>Agent Forger, <a href="https://agentforger.ai/insights/ai-personal-assistant-muse-grok-duet-dots">비교 기사</a>(2026-12-10 갱신). c’t의 2026년 1월 시험을 인용한 2차 자료다.</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 폴링과 웹훅 ---------------- */
+(function () {
+  const TV = [1, 2, 5, 10, 15, 30, 60, 120, 240, 360, 720, 1440], PUSH = 5 / 60; /* 웹훅 지연 5초(분 단위) */
+  const tf = (m) => (m < 1 ? Math.round(m * 60) + "초" : m < 60 ? (m % 1 ? m.toFixed(1) : m) + "분" : (m / 60) % 1 ? (m / 60).toFixed(1) + "시간" : m / 60 + "시간");
+  function model(mode, T, n, c, loss) {
+    const polls = 1440 / T;
+    if (mode === "poll") return { delay: T / 2, wakes: polls, miss: 0, cost: polls * c * 30.4 };
+    if (mode === "push") return { delay: PUSH, wakes: n * (1 - loss), miss: n * loss * 30.4, cost: n * (1 - loss) * c * 30.4 };
+    return { delay: PUSH * (1 - loss) + loss * (T / 2), wakes: n * (1 - loss) + polls, miss: 0, cost: (n * (1 - loss) + polls) * c * 30.4 };
+  }
+  PA.poll = model;
+  const md = PA.seg("po-m", () => up());
+  const g = () => [md(), TV[PA.val("po-t")], PA.val("po-n"), PA.val("po-c"), PA.val("po-l")];
+  const cv = PA.canvas("po-cv", { height: 176, draw });
+  function draw(c, w, h) {
+    const [mode, T, n, , loss] = g(), l = 14, r = w - 14, y1 = 44, y2 = 118, X = (m) => l + (m / 1440) * (r - l), rnd = PA.rng(11);
+    PA.text(c, "일이 생긴 때", l, 16, { size: 12, weight: 700 }); PA.text(c, "비서가 안 때", l, 144, { size: 12, weight: 700 });
+    if (mode !== "push") for (let t = 0; t <= 1440; t += T) { c.strokeStyle = PA.alpha(PA.col("tool"), T < 10 ? 0.25 : 0.6); c.lineWidth = T < 10 ? 0.8 : 1.5; c.beginPath(); c.moveTo(X(t), y2 - 7); c.lineTo(X(t), y2 + 7); c.stroke(); }
+    c.lineWidth = 1; c.strokeStyle = PA.col("axis"); c.beginPath(); c.moveTo(l, y1); c.lineTo(r, y1); c.moveTo(l, y2); c.lineTo(r, y2); c.stroke();
+    for (let i = 0; i < n; i++) {
+      const t = rnd() * 1430, lost = rnd() < loss, next = Math.min(1440, Math.ceil(t / T) * T);
+      const seen = mode === "poll" ? next : lost ? (mode === "both" ? next : null) : t + PUSH, x = X(t);
+      c.strokeStyle = PA.alpha(PA.col(seen == null ? "guard" : lost ? "accent-2" : "accent"), 0.65); c.lineWidth = 1.5;
+      if (seen == null) { c.setLineDash([3, 4]); c.beginPath(); c.moveTo(x, y1); c.lineTo(x, y1 + 34); c.stroke(); c.setLineDash([]); PA.text(c, "모름", x, y1 + 43, { size: 10.5, weight: 700, align: "center", color: PA.col("guard") }); }
+      else { c.beginPath(); c.moveTo(x, y1); c.lineTo(X(seen), y2); c.stroke(); c.fillStyle = PA.col("accent"); c.beginPath(); c.arc(X(seen), y2, 3, 0, 7); c.fill(); }
+      c.fillStyle = PA.col("ctx"); c.beginPath(); c.arc(x, y1, 4, 0, 7); c.fill(); c.lineWidth = 1;
+    }
+    [0, 6, 12, 18, 24].forEach((k) => PA.text(c, k + "시", PA.clamp(X(k * 60), l + 8, r - 10), h - 12, { size: 10.5, mono: true, align: "center", color: PA.col("text-faint") }));
+  }
+  const cv2 = PA.canvas("po-cv2", { height: 236, draw: draw2 });
+  let A, P;
+  function draw2(c, w, h) {
+    const [mode, T, n, p, loss] = g(), cur = model(mode, T, n, p, loss), costs = [p * 30.4 * 0.8, p * 1440 * 30.4], lo = Math.pow(10, Math.floor(Math.log10(costs[0]))), hi = Math.pow(10, Math.ceil(Math.log10(costs[1])));
+    const xt = []; for (let v = lo; v <= hi * 1.01; v *= 10) xt.push(v);
+    A = PA.axes(c, { box: { l: 58, t: 28, r: w - 22, b: h - 42 }, x: [lo, hi], logx: true, y: [0.05, 1000], logy: true, xt, yt: [0.0833, 1, 10, 60, 720], xf: (v) => "$" + (v < 1 ? +v.toPrecision(1) : v >= 1000 ? v / 1000 + "K" : v), yf: (v) => (v < 0.1 ? "5초" : tf(v)), xl: "한 달 비용 (로그 눈금)" });
+    PA.text(c, "평균 지연: 왼쪽 아래일수록 좋다", A.box.l, 13, { size: 12, weight: 700 });
+    P = TV.map((t) => ({ nm: `폴링 ${tf(t)}마다`, ...model("poll", t, n, p, loss) }));
+    PA.line(c, P.map((q) => [A.X(q.cost), A.Y(q.delay)]), PA.col("tool"), 2.2); P.forEach((q) => { c.fillStyle = PA.col("tool"); c.beginPath(); c.arc(A.X(q.cost), A.Y(q.delay), 3, 0, 7); c.fill(); });
+    const a = { nm: "웹훅만", ...model("push", T, n, p, loss) }, b = { nm: `웹훅 + ${tf(T)}마다 폴링`, ...model("both", T, n, p, loss) }; P.push(a, b);
+    const dot = (q, col, rr) => { const x = A.X(PA.clamp(q.cost, lo, hi)), y = A.Y(PA.clamp(q.delay, 0.05, 1000)); c.fillStyle = PA.col("canvas-bg"); c.beginPath(); c.arc(x, y, rr + 2, 0, 7); c.fill(); c.fillStyle = PA.col(col); c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill(); return [x, y]; };
+    const [ax, ay] = dot(a, "ctx", 4.5); PA.text(c, "웹훅", ax - 9, ay, { size: 11, weight: 700, align: "right" });
+    const [bx, by] = dot(b, "env", 4.5); if (bx + 40 < w) PA.text(c, "둘 다", bx + 9, by, { size: 11, weight: 700 }); else PA.text(c, "둘 다", w - 6, by - 15, { size: 11, weight: 700, align: "right" });
+    const q = P[TV.indexOf(5)]; PA.text(c, "폴링", A.X(q.cost) + 8, A.Y(q.delay) - 9, { size: 11, weight: 700 });
+    const [cx, cy] = [A.X(cur.cost), A.Y(Math.max(0.05, cur.delay))]; c.strokeStyle = PA.col("accent-2"); c.lineWidth = 2.6; c.beginPath(); c.arc(cx, cy, 9.5, 0, 7); c.stroke(); c.lineWidth = 1;
+  }
+  PA.tip(cv2, (x, y) => { if (!A) return null; let b = null, bd = 26; P.forEach((q) => { const d = Math.hypot(A.X(q.cost) - x, A.Y(q.delay) - y); if (d < bd) { bd = d; b = q; } }); return b && { x: A.X(b.cost), y: A.Y(b.delay), html: `<b>${b.nm}</b><br>평균 지연 <b>${tf(b.delay)}</b><br>한 달 <b>${PA.usd(b.cost)}</b>` }; });
+  const up = PA.wire(["po-t", "po-n", "po-c", "po-l"], () => {
+    const m = model(...g());
+    PA.set("po-o1", tf(m.delay), m.delay < 5 ? "good" : m.delay > 60 ? "bad" : ""); PA.set("po-o2", PA.fmt(m.wakes, m.wakes % 1 > 0.05 && m.wakes < 100 ? 1 : 0) + "번"); PA.set("po-o3", PA.usd(m.cost)); PA.set("po-o4", m.miss < 0.5 ? "없음" : Math.round(m.miss) + "건", m.miss < 0.5 ? "good" : "bad");
+    cv.redraw(); cv2.redraw();
+  }, { "po-t": (v) => tf(TV[v]), "po-n": (v) => v + "건", "po-c": (v) => "$" + v.toFixed(3), "po-l": (v) => PA.pct(v, 1) });
+})();
+
+/* ---------------- 2. 예약 문장 → cron → 실제 시각 ---------------- */
+(function () {
+  const Z = [["Asia/Seoul", "서울"], ["America/New_York", "뉴욕"], ["America/Los_Angeles", "샌프란시스코"], ["Europe/Berlin", "베를린"], ["UTC", "UTC"]];
+  const W = ["일", "월", "화", "수", "목", "금", "토"], fc = {};
+  const parts = (ms, tz) => { const f = fc[tz] || (fc[tz] = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" })), o = {}; f.formatToParts(ms).forEach((p) => { if (p.type !== "literal") o[p.type] = +p.value; }); return o; };
+  const off = (ms, tz) => { const p = parts(ms, tz); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000; };
+  /* 그 지역의 날짜와 시각 → UTC. 없는 시각이면 ok=false, 두 번 있으면 twice=true */
+  function toUTC(y, mo, d, h, mi, tz) {
+    const want = Date.UTC(y, mo - 1, d, h, mi); let t = want - off(want, tz); t = want - off(t, tz);
+    const p = parts(t, tz), ok = p.hour === h && p.minute === mi && p.day === d;
+    const q = parts(t + 3600e3, tz);
+    return { ms: t, ok, twice: ok && q.hour === h && q.minute === mi && q.day === d };
+  }
+  function field(s, lo, hi) {
+    const set = new Set();
+    for (const part of s.split(",")) { const m = /^(\*|\d+(?:-\d+)?)(?:\/(\d+))?$/.exec(part); if (!m) return null; let a = lo, b = hi; if (m[1] !== "*") { const r = m[1].split("-").map(Number); a = r[0]; b = r.length > 1 ? r[1] : m[2] ? hi : r[0]; } if (a < lo || b > hi || a > b) return null; for (let v = a; v <= b; v += +(m[2] || 1)) set.add(v); }
+    return set;
+  }
+  function parse(expr) { const f = expr.trim().split(/\s+/); if (f.length !== 5) return null; const R = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 7]], S = f.map((x, i) => field(x, ...R[i])); if (S.some((x) => !x)) return null; if (S[4].has(7)) S[4].add(0); return { S, dom: f[2] !== "*", dow: f[4] !== "*" }; }
+  function next(expr, tz, from, until, max) {
+    const c = parse(expr), out = []; if (!c) return out; const p0 = parts(from, tz);
+    const H = [...c.S[1]].sort((a, b) => a - b), M = [...c.S[0]].sort((a, b) => a - b);
+    for (let i = 0; i < 800 && out.length < max; i++) {
+      const day = new Date(Date.UTC(p0.year, p0.month - 1, p0.day + i)), y = day.getUTCFullYear(), mo = day.getUTCMonth() + 1, d = day.getUTCDate(), wd = day.getUTCDay();
+      if (until && day.getTime() - 2 * 86400e3 > until) break; if (!c.S[3].has(mo)) continue;
+      const a = c.S[2].has(d), b = c.S[4].has(wd); if (!(c.dom && c.dow ? a || b : a && b)) continue;
+      for (const h of H) for (const mi of M) { const r = toUTC(y, mo, d, h, mi, tz); if (r.ms <= from || (until && r.ms > until) || out.length >= max) continue; out.push({ ...r, local: { y, mo, d, h, mi, wd } }); }
+    }
+    return out;
+  }
+  PA.cron = { parse, next, toUTC, parts };
+  /* 아주 작은 규칙 기반 해석기. 실제 비서에서는 모델이 이 일을 한다 */
+  function read(s) {
+    let min = null, hour = null, dom = "*", dow = "*"; const hit = [], warn = [], add = (m) => { if (m) hit.push(m[0]); return m; }; let m;
+    if ((m = add(/(평일|주중)/.exec(s)))) dow = "1-5"; else if ((m = add(/주말/.exec(s)))) dow = "0,6";
+    const ds = [...s.matchAll(/([일월화수목금토])요일/g)]; if (ds.length) { ds.forEach((x) => hit.push(x[0])); dow = [...new Set(ds.map((x) => W.indexOf(x[1])))].sort().join(","); }
+    if ((m = add(/(?:매달|매월)\s*(\d{1,2})일/.exec(s)))) dom = m[1]; else if ((m = add(/말일/.exec(s)))) { dom = "28-31"; warn.push("cron에는 ‘말일’이 없다. 28~31일에 모두 깨워 놓고 오늘이 말일인지 따로 확인해야 한다."); }
+    if ((m = add(/(\d{1,2})분마다/.exec(s)))) { min = "*/" + m[1]; hour = /업무\s*시간/.test(s) ? "9-18" : "*"; if (hour !== "*") add(/업무\s*시간/.exec(s)); }
+    else if ((m = add(/(\d{1,2})시간마다/.exec(s)))) { min = "0"; hour = "*/" + m[1]; }
+    else if ((m = add(/정오/.exec(s)))) { min = "0"; hour = "12"; } else if ((m = add(/자정/.exec(s)))) { min = "0"; hour = "0"; }
+    else if ((m = add(/(오전|아침|새벽|오후|저녁|밤|낮)?\s*(\d{1,2})시(?:\s*(\d{1,2})분|\s*(반))?/.exec(s)))) {
+      let h = +m[2]; const z = m[1]; if (h > 24) h = 0; if (/오후|저녁|낮/.test(z || "") && h < 12) h += 12; if (z === "밤" && h >= 6 && h < 12) h += 12; if (z === "밤" && h === 12) h = 0; if (/오전|아침|새벽/.test(z || "") && h === 12) h = 0;
+      if (!z && h >= 1 && h <= 12) warn.push(`${h}시가 오전인지 오후인지 적혀 있지 않다. 여기서는 오전으로 읽었지만, 비서라면 되물어야 한다.`);
+      min = m[4] ? "30" : String(+(m[3] || 0)); hour = String(h % 24);
+    }
+    if (dom !== "*" && dow !== "*") warn.push("일과 요일을 함께 적으면 둘 중 하나만 맞아도 실행된다.");
+    if (hour == null) return { expr: null, hit, warn: ["시각을 찾지 못했다. “아침 7시”나 “15분마다”처럼 때를 적어 보자."] };
+    return { expr: [min, hour, dom, "*", dow].join(" "), hit, warn };
+  }
+  PA.readCron = read;
+  const PRE = [["평일 아침", "평일 아침 7시 30분에 브리핑해 줘", 0, 0, "now"], ["서울 → 뉴욕 출장", "평일 아침 7시 30분에 브리핑해 줘", 0, 1, "now"], ["뉴욕 본사 회의", "월요일 오전 9시 회의 10분 전 자료 준비", 1, 0, 1], ["새벽 2시 30분", "매일 새벽 2시 30분에 백업해 줘", 1, 1, 2], ["15분마다", "업무시간에 15분마다 메일 확인해 줘", 0, 0, "now"], ["매달 1일 월요일", "매달 1일 월요일 오전 10시에 가계부 정리", 0, 0, "now"], ["7시에 깨워 줘", "내일부터 7시에 깨워 줘", 0, 0, "now"]];
+  PA.el("cn-a").innerHTML = PA.el("cn-b").innerHTML = Z.map(([v, n]) => `<option value="${v}">${n} (${v})</option>`).join("");
+  PA.el("cn-pre").innerHTML = PRE.map((p, i) => `<button class="btn" data-i="${i}" style="padding:6px 12px;font-size:13px">${p[0]}</button>`).join("");
+  PA.$$("#cn-pre button").forEach((b) => b.addEventListener("click", () => { const p = PRE[+b.dataset.i]; PA.el("cn-say").value = p[1]; PA.el("cn-a").selectedIndex = p[2]; PA.el("cn-b").selectedIndex = p[3]; PA.el("cn-d").selectedIndex = p[4] === "now" ? 0 : p[4]; render(); }));
+  const cv = PA.canvas("cn-cv", { height: 268, draw });
+  let runs = [], from = Date.now(), tzB = "Asia/Seoul";
+  const nm = (tz) => Z.find((z) => z[0] === tz)[1], p2 = (v) => String(v).padStart(2, "0");
+  const show = (p) => { const wd = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay(); return `${p.month}/${p.day}(${W[wd]}) ${p2(p.hour)}:${p2(p.minute)}`; };
+  let A;
+  function draw(c, w, h) {
+    A = PA.axes(c, { box: { l: 44, t: 30, r: w - 20, b: h - 40 }, x: [0, 28], y: [24, 0], xt: [0, 7, 14, 21, 28], yt: [0, 6, 12, 18, 24], yf: (v) => v + "시", xf: (v) => { const p = parts(from + v * 86400e3, tzB); return p.month + "/" + p.day; } });
+    PA.text(c, `${nm(tzB)}에서 울리는 시각, 앞으로 4주`, 10, 14, { size: 12, weight: 700 });
+    c.fillStyle = PA.alpha(PA.col("accent"), 0.07); c.fillRect(A.box.l, A.Y(0), A.box.r - A.box.l, A.Y(7) - A.Y(0)); c.fillRect(A.box.l, A.Y(23), A.box.r - A.box.l, A.Y(24) - A.Y(23));
+    if (w > 380) PA.text(c, "옅은 띠: 자는 시간", A.box.r, 14, { size: 10.5, align: "right", color: PA.col("text-faint") });
+    const d0 = parts(from, tzB), day0 = Date.UTC(d0.year, d0.month - 1, d0.day);
+    runs.forEach((r) => { if (!r.ok) return; const p = parts(r.ms, tzB), x = (Date.UTC(p.year, p.month - 1, p.day) - day0) / 86400e3 + 0.5; if (x > 28) return; c.fillStyle = PA.col("tool"); c.beginPath(); c.arc(A.X(x), A.Y(p.hour + p.minute / 60), runs.length > 200 ? 1.5 : 4.2, 0, 7); c.fill(); });
+  }
+  PA.tip(cv, (x, y) => { if (!A) return null; let b = null, bd = 16; const d0 = parts(from, tzB), day0 = Date.UTC(d0.year, d0.month - 1, d0.day); runs.forEach((r) => { if (!r.ok) return; const p = parts(r.ms, tzB), px = A.X((Date.UTC(p.year, p.month - 1, p.day) - day0) / 86400e3 + 0.5), py = A.Y(p.hour + p.minute / 60), d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; b = { x: px, y: py, html: `<b>${show(p)}</b>` }; } }); return b; });
+  function render() {
+    const say = PA.el("cn-say").value, R = read(say), tzA = PA.el("cn-a").value, dv = PA.el("cn-d").value; tzB = PA.el("cn-b").value; from = dv === "now" ? Date.now() : Date.parse(dv);
+    let html = PA.esc(say); R.hit.forEach((t) => { const e = PA.esc(t.trim()); if (e) html = html.replace(e, `<mark>${e}</mark>`); });
+    PA.el("cn-read").innerHTML = `읽은 부분: ${html}${R.warn.map((x) => `<br><b style="color:var(--guard)">주의</b> ${PA.esc(x)}`).join("")}`;
+    const F = R.expr ? R.expr.split(" ") : ["?", "?", "?", "?", "?"], L = ["분", "시", "일", "월", "요일"];
+    PA.el("cn-f").innerHTML = F.map((f, i) => `<div class="${f !== "*" && f !== "?" ? "set" : ""}"><b>${f}</b><small>${L[i]}</small></div>`).join("");
+    runs = R.expr ? next(R.expr, tzA, from, from + 29 * 86400e3, 1200) : [];
+    const five = R.expr ? next(R.expr, tzA, from, 0, 5) : [];
+    PA.el("cn-out").innerHTML = `<thead><tr><th>${nm(tzA)} (예약)</th><th>${nm(tzB)} (나)</th></tr></thead><tbody>` + (five.length ? five.map((r) => { const a = r.local, A1 = `${a.mo}/${a.d}(${W[a.wd]}) ${p2(a.h)}:${p2(a.mi)}`; return r.ok ? `<tr><td>${A1}${r.twice ? " ×2" : ""}</td><td>${show(parts(r.ms, tzB))}</td></tr>` : `<tr class="gap"><td>${A1}</td><td>이 날에는 없는 시각</td></tr>`; }).join("") : `<tr><td colspan="2">계산할 예약이 없다</td></tr>`) + "</tbody>";
+    cv.redraw();
+  }
+  PA.el("cn-say").addEventListener("input", render);
+  ["cn-a", "cn-b", "cn-d"].forEach((i) => PA.el(i).addEventListener("change", render));
+  render();
+})();
+
+/* ---------------- 3. 심박의 값 ---------------- */
+(function () {
+  const TV = [10, 15, 30, 60, 120, 240, 480], XV = [1, 3, 8, 20, 50, 80, 100, 200];
+  const tf = (m) => (m < 60 ? m + "분" : m / 60 + "시간");
+  function model(T, ctx, price, ev, active, cache) {
+    const beats = Math.floor((active ? 15 : 24) * 60 / T), hit = cache && T <= 60;
+    const speak = Math.min(beats, ev), inp = ctx * 1000 * price / 1e6 * (hit ? 0.1 : 1), out = (beats - speak) * 60 + speak * 400;
+    const day = beats * inp + out * price * 5 / 1e6;
+    return { beats, speak, quiet: beats ? 1 - speak / beats : 1, tok: beats * ctx * 1000, day, month: day * 30.4, hit };
+  }
+  PA.beat = model;
+  const g = () => [TV[PA.val("hb-t")], XV[PA.val("hb-x")], PA.val("hb-p"), PA.val("hb-e"), PA.el("hb-a").checked, PA.el("hb-c").checked];
+  const cv = PA.canvas("hb-cv", { height: 166, draw });
+  function draw(c, w, h) {
+    const [T, , , ev, active] = g(), m = model(...g()), l = 14, r = w - 14, cw = (r - l) / 24, per = Math.max(1, 60 / T);
+    PA.text(c, "하루의 심박: 점 하나가 한 번", l, 15, { size: 12, weight: 700 });
+    c.fillStyle = PA.alpha(PA.col("accent"), 0.08); c.fillRect(l, 28, cw * 7, h - 74); c.fillRect(l + 23 * cw, 28, cw, h - 74);
+    const all = []; for (let t = 0; t < 1440; t += T) all.push(t); const on = all.filter((t) => !active || (t >= 480 && t < 1380)), day = on.filter((t) => t >= 420 && t < 1380), sp = new Set(); for (let i = 0; i < Math.min(m.speak, day.length || on.length); i++) { const src = day.length ? day : on; sp.add(src[Math.floor(((i + 0.5) / m.speak) * src.length)]); }
+    all.forEach((t) => {
+      const hr = Math.floor(t / 60), k = Math.round((t % 60) / T), x = l + (hr + 0.5) * cw, y = h - 60 - k * Math.min(17, (h - 100) / per), rr = Math.min(6, cw * 0.32);
+      c.beginPath(); c.arc(x, y, rr, 0, 7);
+      if (!on.includes(t)) { c.strokeStyle = PA.alpha(PA.col("user"), 0.35); c.stroke(); }
+      else if (sp.has(t)) { c.fillStyle = PA.col("accent-2"); c.fill(); } else { c.fillStyle = PA.alpha(PA.col("user"), 0.6); c.fill(); }
+    });
+    [0, 6, 12, 18].forEach((k) => PA.text(c, k + "시", l + (k + 0.5) * cw, h - 38, { size: 10.5, mono: true, align: "center", color: PA.col("text-faint") }));
+    let x = l; [["조용히 끝남", "user", 0.6], ["알림", "accent-2", 1]].forEach(([s, k, a]) => { c.fillStyle = PA.alpha(PA.col(k), a); c.beginPath(); c.arc(x + 5, h - 13, 5, 0, 7); c.fill(); PA.text(c, s, x + 15, h - 13, { size: 11, color: PA.col("text-dim") }); x += 30 + PA.textW(c, s, { size: 11 }); });
+  }
+  const cv2 = PA.canvas("hb-cv2", { height: 198, draw: draw2 });
+  let B = [];
+  function draw2(c, w, h) {
+    const [T, x, p, e, a, k] = g(), cur = model(...g()).month;
+    B = [["긴 맥락(100K), 하루 종일", model(T, 100, p, e, false, false).month], ["+ 활동 시간에만", model(T, 100, p, e, true, false).month], ["+ 캐시", model(T, 100, p, e, true, true).month], ["가벼운 맥락(3K)", model(T, 3, p, e, true, false).month], ["지금 설정", cur]];
+    const mx = Math.max(...B.map((b) => b[1])), lw = Math.min(170, w * 0.4);
+    PA.text(c, "설정별 한 달 비용", 12, 15, { size: 12, weight: 700 });
+    B.forEach(([s, v], i) => { const y = 42 + i * 31, me = i === 4, L = Math.max(2, (v / mx) * (w - lw - 80)); PA.text(c, s, lw - 4, y, { size: 11.5, align: "right", weight: me ? 700 : 400, color: PA.col(me ? "text" : "text-dim") }); c.fillStyle = PA.col(me ? "accent-2" : "accent"); PA.rrect(c, lw + 6, y - 8, L, 16, 3); c.fill(); PA.text(c, PA.usd(v), lw + 12 + L, y, { size: 11.5, mono: true }); });
+  }
+  const up = PA.wire(["hb-t", "hb-x", "hb-p", "hb-e"], () => {
+    const m = model(...g()); PA.set("hb-o1", m.beats + "번"); PA.set("hb-o2", PA.pct(m.quiet)); PA.set("hb-o3", m.tok >= 1e6 ? (m.tok / 1e6).toFixed(1) + "M" : PA.si(m.tok)); PA.set("hb-o4", PA.usd(m.month), m.month > 100 ? "bad" : m.month < 20 ? "good" : "");
+    cv.redraw(); cv2.redraw();
+  }, { "hb-t": (v) => tf(TV[v]), "hb-x": (v) => XV[v] + "K 토큰", "hb-p": (v) => "$" + v.toFixed(2), "hb-e": (v) => v + "건" });
+  ["hb-a", "hb-c"].forEach((i) => PA.el(i).addEventListener("change", up));
+})();
+
+/* ---------------- 4. 중복, 겹침, 놓침 ---------------- */
+(function () {
+  const OUT = [34, 46];
+  function run(o) {
+    const R = [], miss = [], down = (t) => t >= OUT[0] && t < OUT[1];
+    /* 메일: 같은 신호가 세 번, 꺼진 동안 하나, 나중에 하나 */
+    [[2, "A"], [3.5, "A"], [7, "A"], [37, "B"], [53, "D"]].reduce((seen, [t, id]) => {
+      if (down(t)) { if (o.catchup) R.push({ lane: 0, t: OUT[1], d: 2, id, st: "ok", late: 1 }); else miss.push({ lane: 0, t, id }); return seen; }
+      const dup = seen.has(id); if (dup && o.dedupe) { R.push({ lane: 0, t, d: 0, id, st: "skip" }); return seen; }
+      R.push({ lane: 0, t, d: 2, id, st: dup ? "waste" : "ok" }); seen.add(id); return seen;
+    }, new Set());
+    /* 일정: 여섯 번 고침 */
+    const C = [11, 11.6, 12.1, 12.7, 13.3, 14]; if (o.debounce) R.push({ lane: 1, t: C[5] + 3, d: 2, id: "한 번", st: "ok" }); else C.forEach((t, i) => R.push({ lane: 1, t, d: 2, id: "", st: i === 5 ? "ok" : "waste", row: i % 3 }));
+    /* 보고서: 10분마다, 14분 걸림 */
+    const J = []; let pend = false;
+    const start = (t) => { const busy = J.some((j) => t >= j.t && t < j.t + j.d); if (busy && o.single) { R.push({ lane: 2, t, d: 0, id: "", st: "skip" }); return; } const cut = t < OUT[0] && t + 14 > OUT[0], j = { lane: 2, t, d: cut ? OUT[0] - t : 14, id: "", st: "ok", cut }; if (busy) { j.st = "over"; j.row = 1; J.filter((q) => t >= q.t && t < q.t + q.d).forEach((q) => { if (q.row) j.row = 0; }); } J.push(j); R.push(j); };
+    [20, 30, 40, 50].forEach((t) => { if (t === 50 && pend) { start(OUT[1]); pend = false; } if (down(t)) { if (o.catchup) pend = true; else miss.push({ lane: 2, t, id: "" }); } else start(t); });
+    const n = (s) => R.filter((x) => x.st === s).length;
+    return { R, miss, C, runs: R.filter((x) => x.d).length, waste: n("waste"), over: n("over"), lost: miss.length };
+  }
+  PA.queue = run;
+  const opt = () => ({ dedupe: PA.el("qu-1").checked, debounce: PA.el("qu-2").checked, single: PA.el("qu-3").checked, catchup: PA.el("qu-4").checked });
+  const cv = PA.canvas("qu-cv", { height: 286, draw });
+  function draw(c, w, h) {
+    const small = w < 560, l = small ? 54 : 78, r = w - 14, X = (t) => l + (t / 62) * (r - l), S = run(opt()), LY = [58, 134, 214], N = ["메일", "일정", "보고서"], COL = { ok: "env", waste: "guard", over: "tool" };
+    [0, 10, 20, 30, 40, 50, 60].forEach((t) => { c.strokeStyle = PA.col("grid"); c.beginPath(); c.moveTo(X(t), 28); c.lineTo(X(t), h - 24); c.stroke(); PA.text(c, t + "분", X(t), h - 11, { size: 10.5, mono: true, align: "center", color: PA.col("text-faint") }); });
+    c.fillStyle = PA.alpha(PA.col("user"), 0.16); c.fillRect(X(OUT[0]), 28, X(OUT[1]) - X(OUT[0]), h - 52); PA.text(c, "컴퓨터 꺼짐", (X(OUT[0]) + X(OUT[1])) / 2, 16, { size: 11, weight: 700, align: "center", color: PA.col("text-dim") });
+    LY.forEach((y, i) => { PA.text(c, N[i], 12, y + 12, { size: 12.5, weight: 700 }); });
+    /* 도착한 신호 */
+    const sig = (t, y) => { c.fillStyle = PA.col("ctx"); c.beginPath(); c.moveTo(X(t), y - 4); c.lineTo(X(t) - 4, y - 12); c.lineTo(X(t) + 4, y - 12); c.closePath(); c.fill(); };
+    [2, 3.5, 7, 37, 53].forEach((t) => sig(t, LY[0])); S.C.forEach((t) => sig(t, LY[1])); [20, 30, 40, 50].forEach((t) => sig(t, LY[2]));
+    S.R.forEach((q) => {
+      const y = LY[q.lane] + (q.row || 0) * 18, x = X(q.t);
+      if (!q.d) { c.strokeStyle = PA.col("user"); c.setLineDash([3, 3]); const sw = small ? 14 : 40; PA.rrect(c, x, y + 20, sw, 15, 4); c.stroke(); c.setLineDash([]); if (!small) PA.text(c, "건너뜀", x + sw / 2, y + 28, { size: 9.5, align: "center", color: PA.col("text-dim") }); return; }
+      const W = Math.max(8, Math.min(r, X(q.t + q.d)) - x); c.fillStyle = PA.alpha(PA.col(COL[q.st]), 0.8); PA.rrect(c, x, y, W, 15, 3); c.fill(); c.strokeStyle = PA.col("canvas-bg"); c.lineWidth = 1.5; c.stroke(); c.lineWidth = 1;
+      if (q.cut) PA.text(c, "끊김", x + W + 5, y + 8, { size: 10.5, weight: 700, color: PA.col("guard") });
+      if (q.late && !small) PA.text(c, "따라잡음", x + W + 4, y + 8, { size: 10, color: PA.col("text-dim") });
+    });
+    S.miss.forEach((q) => { const x = X(q.t), y = LY[q.lane] + 8; c.strokeStyle = PA.col("guard"); c.lineWidth = 2.6; c.beginPath(); c.moveTo(x - 5, y - 5); c.lineTo(x + 5, y + 5); c.moveTo(x + 5, y - 5); c.lineTo(x - 5, y + 5); c.stroke(); c.lineWidth = 1; PA.text(c, "놓침", x + 9, y, { size: 10.5, weight: 700, color: PA.col("guard") }); });
+    PA.text(c, "▼ 도착한 신호", 12, 16, { size: 11, color: PA.col("text-dim") });
+  }
+  const up = () => { const s = run(opt()); PA.set("qu-o1", s.runs + "번"); PA.set("qu-o2", s.waste + "번", s.waste ? "bad" : "good"); PA.set("qu-o3", s.over + "번", s.over ? "warn" : "good"); PA.set("qu-o4", s.lost + "건", s.lost ? "bad" : "good"); cv.redraw(); };
+  ["qu-1", "qu-2", "qu-3", "qu-4"].forEach((i) => PA.el(i).addEventListener("change", up));
+  up();
+})();
+</script>
+</body>
+</html>

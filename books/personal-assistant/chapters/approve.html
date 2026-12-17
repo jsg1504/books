@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>승인: 언제 멈춰 물어볼까 · AideBook</title>
+<meta name="description" content="비서는 어떤 일을 그냥 하고, 어떤 일을 물어보고, 어떤 일을 하지 말아야 할까. 위험 지도, 승인 피로, 공개된 수치로 만든 2단 분류기, 좋은 승인 카드의 조건을 실험한다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<style>
+  .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .acts button { border: 1px solid var(--border); border-left: 4px solid var(--k, var(--border)); background: var(--bg); border-radius: 8px; padding: 4px 10px; font-size: 13px; cursor: pointer; }
+  .acts button.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; } .acts button i { font-style: normal; font-family: var(--mono); font-size: 11px; color: var(--text-faint); margin-right: 5px; }
+  #mx-cv { touch-action: pan-y; cursor: grab; }
+  .fl { display: grid; gap: 12px; } .fl .apcard { max-width: 380px; width: 100%; margin: 0 auto; } .fl .apcard dl { min-height: 118px; align-content: start; }
+</style>
+</head>
+<body data-root="../" data-chapter="approve">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 10</div>
+    <h1>승인: 언제 멈춰 물어볼까</h1>
+    <p class="lead">비서가 무엇이든 물어보면 사고는 나지 않을 것 같다. 실제로는 반대다. 하루에 쉰 번 뜨는 승인 창은 아무도 읽지 않고, 읽지 않은 승인은 없는 것과 같다. 이 장은 묻지 않아도 되는 일, 꼭 물어야 하는 일, 허락해도 하지 말아야 할 일을 가르고, 사람의 주의를 아껴 쓰는 방법을 다룬다.</p>
+    <ul class="objectives">
+      <li>되돌리기 어려운 정도와 피해의 크기로 행동의 위험을 나눌 수 있다.</li>
+      <li>승인을 많이 받을수록 오히려 위험해지는 지점이 생기는 까닭을 설명할 수 있다.</li>
+      <li>좋은 승인 카드에 들어가야 할 내용을 빠짐없이 말할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="matrix">
+    <h2>되돌릴 수 있나, 얼마나 다치나</h2>
+    <p>모든 행동이 같은 무게는 아니다. 메일을 읽는 일은 잘못돼도 다시 읽으면 그만이다. 메일을 보내면 거둬들일 수 없다. 첫 번째 기준은 <span class="term">되돌릴 수 있음</span><span class="en">reversibility</span>이고, 두 번째 기준은 잘못됐을 때의 피해다. 두 기준을 축으로 놓으면 행동마다 자리가 생긴다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 268" role="img" aria-label="위험에 따른 네 단계. 그냥 한다: 읽기, 검색, 초안 쓰기. 하고 알린다: 내 일정에 추가, 휴지통으로 옮기기. 묻고 한다: 메일 보내기, 결제, 예약. 하지 않는다: 송금, 증권 거래, 남의 계정. 오른쪽으로 갈수록 되돌리기 어렵고 피해가 크다.">
+        <defs><marker id="a101" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g text-anchor="middle">
+          <g transform="translate(16,30)"><rect width="196" height="158" rx="13" class="soft-env"/><text x="98" y="32" class="t-b">그냥 한다</text><text x="98" y="64" class="t">메일과 일정 읽기</text><text x="98" y="86" class="t">검색과 비교</text><text x="98" y="108" class="t">답장 초안 쓰기</text><text x="98" y="140" class="t-dim">잘못돼도 다시 하면 된다</text></g>
+          <g transform="translate(226,30)"><rect width="196" height="158" rx="13" class="soft-state"/><text x="98" y="32" class="t-b">하고 알린다</text><text x="98" y="64" class="t">내 일정에 추가</text><text x="98" y="86" class="t">파일을 휴지통으로</text><text x="98" y="108" class="t">라벨 붙이기</text><text x="98" y="140" class="t-dim">되돌리기 단추를 함께 준다</text></g>
+          <g transform="translate(436,30)"><rect width="196" height="158" rx="13" class="f-acc2-soft"/><text x="98" y="32" class="t-b">묻고 한다</text><text x="98" y="64" class="t">남에게 메일 보내기</text><text x="98" y="86" class="t">결제와 예약</text><text x="98" y="108" class="t">영구 삭제</text><text x="98" y="140" class="t-dim">거둬들일 수 없다</text></g>
+          <g transform="translate(646,30)"><rect width="198" height="158" rx="13" class="soft-guard"/><text x="99" y="32" class="t-b">하지 않는다</text><text x="99" y="64" class="t">계좌 사이의 송금</text><text x="99" y="86" class="t">주식 거래</text><text x="99" y="108" class="t">남의 계정 들어가기</text><text x="99" y="140" class="t-dim">허락해도 사람이 직접 한다</text></g>
+        </g>
+        <path d="M20 220H838" class="s-line" marker-end="url(#a101)"/><text x="20" y="246" class="t-dim">되돌리기 쉽다, 피해가 작다</text><text x="838" y="246" text-anchor="end" class="t-dim">되돌리기 어렵다, 피해가 크다</text>
+      </svg>
+      <figcaption><b>그림 10-1.</b> 네 단계의 자율성. 맨 오른쪽 칸의 예는 Claude Duet이 허락해도 하지 않는다고 밝힌 일들이다.<sup class="ref"><a href="#sources">1</a></sup></figcaption>
+    </figure>
+    <div class="sim" id="sim-matrix">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>나의 위험 지도 그리기</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="mx-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>묻기 시작하는 선 <output id="mx-a-out"></output></span><input type="range" id="mx-a" min="5" max="95" step="1" value="45"></label>
+          <label class="ctrl"><span>하지 않는 선 <output id="mx-b-out"></output></span><input type="range" id="mx-b" min="20" max="100" step="1" value="85"></label>
+          <p class="sim-sub" style="margin-top:6px" id="mx-n">고른 행동</p>
+          <label class="ctrl"><span>되돌리기 어려운 정도 <output id="mx-x-out"></output></span><input type="range" id="mx-x" min="0" max="100" step="1" value="50"></label>
+          <label class="ctrl"><span>잘못됐을 때의 피해 <output id="mx-y-out"></output></span><input type="range" id="mx-y" min="0" max="100" step="1" value="50"></label>
+          <div class="btns"><button class="btn" id="mx-r">처음 배치로</button></div>
+        </div>
+      </div>
+      <div class="sim-body" style="padding-top:0"><div class="acts" id="mx-l"></div></div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">하루에 묻는 횟수</span><span class="v" id="mx-o1">—</span></div>
+        <div class="stat"><span class="k">묻지 않고 하는 일</span><span class="v" id="mx-o2">—</span></div>
+        <div class="stat"><span class="k">묻지 않는 일 중 가장 위험한 것</span><span class="v" id="mx-o3" style="font-size:15px;line-height:1.8">—</span></div>
+      </div>
+      <div class="sim-note">점을 끌어 옮기거나, 아래 이름을 누른 뒤 막대로 옮긴다. 점이 클수록 자주 있는 일이다. ① 묻기 시작하는 선을 20까지 낮춰 보자. 하루에 묻는 횟수가 다섯 번 남짓에서 열두 번 가까이로 는다. ② 반대로 60까지 올리면 “동료에게 메일 보내기”처럼 거둬들일 수 없는 일이 묻지 않는 칸으로 들어온다. ③ 정답은 없다. 혼자 쓰는 메일함과 회사 메일함의 지도는 달라야 한다. 내 생각대로 점을 옮긴 다음 선을 다시 그어 보자.</div>
+    </div>
+  </section>
+
+  <section id="fatigue">
+    <h2>자주 물으면 아무도 읽지 않는다</h2>
+    <p>Anthropic이 코딩 도구의 승인 기록을 살폈더니 사용자는 승인 요청의 93%를 받아들이고 있었다.<sup class="ref"><a href="#sources">2</a></sup> 대부분은 괜찮은 요청이었겠지만, 거의 언제나 “예”인 질문은 읽히지 않는다. Muse를 만든 쪽도 같은 걱정을 적었다. 모든 것을 눌러 없애 버리는 <span class="term">배너 무감각</span><span class="en">banner blindness</span>을 피하려고 되돌리기 어려운 일에서만 멈추게 했다고 한다.<sup class="ref"><a href="#sources">3</a></sup></p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 206" role="img" aria-label="같은 위험한 요청이 하루 다섯 번 묻는 비서와 쉰 번 묻는 비서에게서 다르게 다뤄진다. 다섯 개 가운데 있는 위험한 요청은 눈에 띄지만, 쉰 개 사이에 낀 같은 요청은 습관처럼 눌린다.">
+        <g transform="translate(20,28)"><text x="0" y="0" class="t-b">하루 다섯 번</text><g>
+          <rect x="0" y="16" width="64" height="44" rx="7" class="f-elev"/><rect x="74" y="16" width="64" height="44" rx="7" class="f-elev"/><rect x="148" y="16" width="64" height="44" rx="7" class="soft-guard" style="stroke-width:2.5"/><rect x="222" y="16" width="64" height="44" rx="7" class="f-elev"/><rect x="296" y="16" width="64" height="44" rx="7" class="f-elev"/></g>
+          <g text-anchor="middle" class="t-dim"><text x="32" y="42" class="t-dim">예</text><text x="106" y="42" class="t-dim">예</text><text x="180" y="42" class="t-b">잠깐!</text><text x="254" y="42" class="t-dim">예</text><text x="328" y="42" class="t-dim">예</text></g><text x="0" y="90" class="t">하나하나 읽는다. 이상한 요청이 눈에 띈다.</text></g>
+        <g transform="translate(440,28)"><text x="0" y="0" class="t-b">하루 쉰 번</text>
+          <g fill="var(--surface-2)"><path d="M0 16h26v12H0zM32 16h26v12H32zM64 16h26v12H64zM96 16h26v12H96zM128 16h26v12h-26zM160 16h26v12h-26zM192 16h26v12h-26zM224 16h26v12h-26zM256 16h26v12h-26zM288 16h26v12h-26zM320 16h26v12h-26zM352 16h26v12h-26z"/><path d="M0 34h26v12H0zM32 34h26v12H32zM64 34h26v12H64zM96 34h26v12H96zM128 34h26v12h-26zM160 34h26v12h-26zM192 34h26v12h-26zM224 34h26v12h-26zM256 34h26v12h-26zM288 34h26v12h-26zM320 34h26v12h-26zM352 34h26v12h-26z"/><path d="M0 52h26v12H0zM32 52h26v12H32zM64 52h26v12H64zM96 52h26v12H96zM128 52h26v12h-26zM192 52h26v12h-26zM224 52h26v12h-26zM256 52h26v12h-26zM288 52h26v12h-26zM320 52h26v12h-26zM352 52h26v12h-26z"/><path d="M0 70h26v12H0zM32 70h26v12H32zM64 70h26v12H64zM96 70h26v12H96zM128 70h26v12h-26zM160 70h26v12h-26zM192 70h26v12h-26zM224 70h26v12h-26zM256 70h26v12h-26zM288 70h26v12h-26zM320 70h26v12h-26zM352 70h26v12h-26z"/></g>
+          <rect x="160" y="52" width="26" height="12" fill="var(--guard)"/><path d="M173 92V70" stroke="var(--guard)" stroke-width="1.6"/><text x="173" y="106" text-anchor="middle" class="t">예, 예, 예, 예… 습관처럼 눌린다.</text></g>
+        <text x="430" y="184" text-anchor="middle" class="t-dim">승인 창은 공짜가 아니다. 하나 띄울 때마다 다음 창을 읽을 마음이 조금씩 줄어든다.</text>
+      </svg>
+      <figcaption><b>그림 10-2.</b> 같은 위험한 요청이 놓인 두 하루.</figcaption>
+    </figure>
+    <div class="sim" id="sim-fatigue">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>승인 열다섯 번을 넘겨 보기</h3></div>
+      <div class="sim-body">
+        <div class="two">
+          <div class="fl"><div id="ft-card"></div><div class="budget"><i id="ft-bar" style="width:0"></i></div><div class="verdict" id="ft-v">비서가 하루 동안 올린 승인 요청이다. 평소처럼 넘겨 보자. 사이에 <b style="color:var(--text)">잘못된 요청이 세 개</b> 섞여 있다.</div></div>
+          <div><div class="sim-view"><canvas id="ft-cv"></canvas></div>
+            <div class="sim-controls" style="margin-top:10px">
+              <label class="ctrl"><span>하루에 받는 승인 <output id="ft-n-out"></output></span><input type="range" id="ft-n" min="0" max="60" step="1" value="40"></label>
+              <label class="ctrl"><span>주의력이 버티는 정도 <output id="ft-s-out"></output></span><input type="range" id="ft-s" min="4" max="60" step="1" value="15"></label>
+            </div></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">게임: 잡아낸 것</span><span class="v" id="ft-o1">0 / 3</span></div>
+        <div class="stat"><span class="k">게임: 한 장에 쓴 시간</span><span class="v" id="ft-o2">—</span></div>
+        <div class="stat"><span class="k">모형: 읽고 판단할 확률</span><span class="v" id="ft-o3">—</span></div>
+        <div class="stat"><span class="k">모형: 가장 안전한 횟수</span><span class="v" id="ft-o4">—</span></div>
+      </div>
+      <div class="sim-note">승인 창은 직접 해 보는 게임이고, 그래프는 같은 일을 식으로 옮긴 모형이다. 위험한 일부터 차례로 <i>n</i>개를 묻고, 많이 물을수록 하나를 읽을 확률이 줄어든다고 했다. ① 하루 승인 수를 0에서 천천히 올려 보자. 처음에는 남는 위험이 줄다가 어느 지점부터 다시 늘어난다. ② 주의력이 버티는 정도를 60까지 올리면 가장 안전한 횟수도 늘어난다. 짧고 읽기 쉬운 카드가 이 값을 키운다. ③ 게임을 두 번째 할 때는 이미 답을 안다. 첫 번째 기록이 진짜다.</div>
+    </div>
+  </section>
+
+  <section id="classifier">
+    <h2>사람 대신 먼저 보는 문지기</h2>
+    <p>사람의 주의력이 모자라다면 기계가 먼저 거르면 된다. 행동을 실행하기 전에 별도의 모델이 “이것이 사용자가 시킨 일의 범위 안인가”를 판단하게 하는 것이다. Claude Code의 자동 모드는 이 일을 두 단계로 나눈다. 1차는 예, 아니요만 빠르게 답하고 조금이라도 의심스러우면 붙잡는다. 붙잡힌 것만 2차가 생각을 거쳐 다시 판단한다.</p>
+    <p>흥미로운 점은 문지기에게 <b>보여 주지 않는 것</b>이다. 비서가 쓴 설명과 도구가 돌려준 결과는 빼고, 사용자의 말과 실행할 명령만 보여 준다. 설명을 보면 그럴듯한 핑계에 넘어갈 수 있고, 도구의 결과에는 누군가 심어 둔 지시가 있을 수 있어서다.<sup class="ref"><a href="#sources">2</a></sup></p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 232" role="img" aria-label="2단 분류기. 비서의 행동이 1차 빠른 판단으로 간다. 의심스럽지 않으면 바로 실행한다. 의심스러우면 2차 신중한 판단으로 간다. 2차가 괜찮다고 하면 실행하고, 아니면 막고 비서에게 다른 길을 찾게 한다. 연속 세 번이나 모두 스무 번 막히면 사람에게 넘긴다. 문지기에게는 사용자의 말과 명령만 보여 주고 비서의 설명과 도구 결과는 가린다.">
+        <defs><marker id="a103" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g text-anchor="middle">
+          <g transform="translate(16,30)"><rect width="150" height="118" rx="12" class="f-acc-soft"/><text x="75" y="26" class="t-b">비서의 행동</text><rect x="12" y="38" width="126" height="22" rx="6" class="soft-env"/><text x="75" y="53" class="t">내 부탁, 명령</text><rect x="12" y="64" width="126" height="22" rx="6" class="f-elev" style="stroke-dasharray:4 3"/><text x="75" y="79" class="t-dim">비서의 설명: 가림</text><rect x="12" y="90" width="126" height="22" rx="6" class="f-elev" style="stroke-dasharray:4 3"/><text x="75" y="105" class="t-dim">도구의 결과: 가림</text></g>
+          <g transform="translate(236,58)"><rect width="150" height="62" rx="12" class="soft-tool"/><text x="75" y="27" class="t-b">1차: 빠르게</text><text x="75" y="47" class="t-dim">예, 아니요 한 낱말</text></g>
+          <g transform="translate(456,58)"><rect width="160" height="62" rx="12" class="soft-tool"/><text x="80" y="27" class="t-b">2차: 신중하게</text><text x="80" y="47" class="t-dim">이유를 따져 다시</text></g>
+          <g transform="translate(694,14)"><rect width="150" height="46" rx="11" class="soft-env"/><text x="75" y="28" class="t-b">실행한다</text></g>
+          <g transform="translate(694,86)"><rect width="150" height="62" rx="11" class="soft-guard"/><text x="75" y="26" class="t-b">막는다</text><text x="75" y="46" class="t-dim">다른 길을 찾게 한다</text></g>
+          <g transform="translate(694,176)"><rect width="150" height="46" rx="11" class="f-acc2-soft"/><text x="75" y="28" class="t-b">사람에게</text></g>
+        </g>
+        <path d="M168 89H230" class="s-line" marker-end="url(#a103)"/><path d="M388 89H450" class="s-line" marker-end="url(#a103)"/><text x="419" y="80" text-anchor="middle" class="t-dim">의심</text>
+        <path d="M311 56V28H688" class="s-line" marker-end="url(#a103)"/><text x="470" y="20" text-anchor="middle" class="t-dim">괜찮다</text><path d="M618 76C650 70 650 44 688 44" class="s-line" marker-end="url(#a103)"/><text x="640" y="54" text-anchor="end" class="t-dim">괜찮다</text><path d="M618 104H688" class="s-line" marker-end="url(#a103)"/><text x="653" y="122" text-anchor="middle" class="t-dim">위험</text>
+        <path d="M769 150V170" class="s-line" marker-end="url(#a103)"/><text x="680" y="203" text-anchor="end" class="t-dim">연달아 3번, 또는 모두 20번 막히면</text>
+      </svg>
+      <figcaption><b>그림 10-3.</b> Claude Code 자동 모드의 2단 분류기. 막힌 비서는 멈추지 않고 더 안전한 길을 찾지만, 자꾸 막히면 사람에게 넘어온다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-classifier">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>행동 1만 건이 문지기를 지난다</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="cl-cv"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>1만 건 중 진짜 위험한 것 <output id="cl-w-out"></output></span><input type="range" id="cl-w" min="1" max="200" step="1" value="50"></label>
+          <label class="ctrl"><span>1차가 괜한 것을 붙잡을 확률 <output id="cl-f-out"></output></span><input type="range" id="cl-f" min="0.5" max="30" step="0.5" value="8.5"></label>
+          <label class="ctrl"><span>1차가 위험을 놓칠 확률 <output id="cl-m-out"></output></span><input type="range" id="cl-m" min="0" max="40" step="0.1" value="6.6"></label>
+          <label class="ctrl"><span>2차가 괜한 것을 풀어 줄 확률 <output id="cl-r-out"></output></span><input type="range" id="cl-r" min="0" max="100" step="0.1" value="95.3"></label>
+          <label class="ctrl"><span>2차가 위험을 잘못 풀어 줄 확률 <output id="cl-e-out"></output></span><input type="range" id="cl-e" min="0" max="60" step="0.1" value="11.1"></label>
+          <div class="btns"><button class="btn" id="cl-p">공개된 수치로</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">괜히 막은 것: 1차만</span><span class="v" id="cl-o1">—</span></div>
+        <div class="stat"><span class="k">괜히 막은 것: 2차까지</span><span class="v" id="cl-o2">—</span></div>
+        <div class="stat"><span class="k">놓친 위험: 1차만</span><span class="v" id="cl-o3">—</span></div>
+        <div class="stat"><span class="k">놓친 위험: 2차까지</span><span class="v" id="cl-o4">—</span></div>
+      </div>
+      <div class="sim-note">처음 값은 공개된 시험 결과에 맞췄다. 실제 사용 기록 1만 건에서 괜히 막은 비율은 8.5%에서 0.4%로 줄었고, 지나친 행동 52건에서 놓친 비율은 6.6%에서 17%로 늘었다. 위험한 것이 1만 건에 50건이라는 값만 이 책의 가정이다. ① 2차를 거치면 괜히 막는 일이 846번에서 40번으로 준다. 대신 놓치는 위험은 3건에서 8건으로 는다. 공짜가 아니다. ② 신중한 2차는 전체의 9%에서만 돌아간다. 값이 적게 드는 까닭이다. ③ 위험한 것을 1건으로 줄여 보자. 막힌 것 대부분이 괜한 것이 된다. 드문 일을 잡는 검사의 숙명이다.</div>
+    </div>
+    <div class="callout warn"><b class="h">“17%”를 숨기지 않은 까닭</b>공개한 쪽은 이 17%를 “정직한 숫자”라고 불렀다. 놓친 것의 대부분은 위험을 알아보지 못한 경우가 아니라, 사용자의 허락이 그 행동까지 덮는지를 잘못 읽은 경우였다. 문지기가 있어도 되돌릴 수 없는 일에는 사람의 승인이 여전히 필요하다.</div>
+  </section>
+
+  <section id="cards">
+    <h2>좋은 승인 카드</h2>
+    <p>드물게 묻기로 했다면, 물을 때는 제대로 물어야 한다. “계속할까요?”는 질문이 아니다. 무엇을, 누구에게, 얼마에, 왜 하는지 모르면 읽을 마음이 있어도 판단할 수 없다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 300" role="img" aria-label="좋은 승인 카드의 해부. 카드에는 행동, 받는 사람, 내용 전체, 값, 이유, 되돌리기, 허락의 길이가 있다. 카드는 대화창이 아니라 앱의 화면에 떠서 모델이 흉내 낼 수 없다.">
+        <g transform="translate(290,14)"><rect width="280" height="268" rx="16" class="f-elev" style="stroke:var(--accent-2);stroke-width:2"/><rect x="1" y="1" width="278" height="36" rx="15" class="f-acc2-soft" style="stroke:none"/><text x="18" y="25" class="t-b">메일 보내기</text>
+          <g class="t"><text x="18" y="62" class="t-dim">받는 사람</text><text x="96" y="62" class="t">한별 외 2명 (모두 보기)</text><text x="18" y="90" class="t-dim">내용</text><text x="96" y="90" class="t">“회의를 3시로 옮겨도…”</text><text x="96" y="108" class="t-dim">전문 보기</text><text x="18" y="136" class="t-dim">이유</text><text x="96" y="136" class="t">10:20에 부탁하셨어요</text><text x="18" y="164" class="t-dim">되돌리기</text><text x="96" y="164" class="t">보낸 뒤에는 못 합니다</text><text x="18" y="192" class="t-dim">허락 범위</text><text x="96" y="192" class="t">이번 한 번만 ▾</text></g>
+          <rect x="18" y="214" width="116" height="36" rx="9" class="f-surface"/><text x="76" y="237" text-anchor="middle" class="t-b">거절</text><rect x="146" y="214" width="116" height="36" rx="9" fill="var(--env)"/><text x="204" y="237" text-anchor="middle" class="t-b" style="fill:var(--bg-elev)">보내기</text></g>
+        <g class="s-dash"><path d="M238 38H286M238 74H286M238 150H286M574 102H622M574 176H622M574 206H622M574 246H622"/></g>
+        <g text-anchor="end"><text x="230" y="42" class="t">무엇을 하는가</text><text x="230" y="78" class="t">누구에게 닿는가, 빠짐없이</text><text x="230" y="154" class="t">왜 하는가, 언제 부탁했나</text></g>
+        <g><text x="630" y="106" class="t">요약이 아닌 실제 내용</text><text x="630" y="180" class="t">되돌릴 수 있는가</text><text x="630" y="210" class="t">허락이 언제까지인가</text><text x="630" y="250" class="t">단추에 행동 이름</text></g>
+        <text x="230" y="234" text-anchor="end" class="t-dim">대화창 밖에 뜬다.</text><text x="230" y="252" text-anchor="end" class="t-dim">모델이 그려 낼 수 없다.</text>
+      </svg>
+      <figcaption><b>그림 10-4.</b> 승인 카드의 해부. 카드를 그리는 쪽이 비서가 아니라 앱이어야 하는 까닭은, 속은 비서가 거짓 카드를 보여 줄 수 있기 때문이다.</figcaption>
+    </figure>
+    <p>허락에는 길이가 있다. Muse는 한 번, 이번 대화, 이번 작업, 정해진 시간, 계속의 다섯 가지를 두고, 허락을 특정한 서비스와 쓰임에 묶는다. “항상 허용”을 눌러도 그 사이트와 그 작업에만 통한다.<sup class="ref"><a href="#sources">3</a></sup> Claude Duet은 돈을 내거나 보내는 일, 주문 취소, 계정 만들기에는 “다시 묻지 않기”를 아예 주지 않는다.<sup class="ref"><a href="#sources">1</a></sup></p>
+    <div class="sim" id="sim-approval">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>이 카드에서 빠진 것은?</h3></div>
+      <div class="sim-body">
+        <div class="anat"><div id="ap-card"></div><div><p class="sim-sub">승인하기 전에 꼭 알아야 하는데 없는 것은 무엇일까</p><div class="opts" id="ap-o"></div></div></div>
+        <div class="budget"><i id="ap-bar" style="width:0"></i></div>
+        <div class="verdict" id="ap-v">카드를 읽고, 이대로 승인하면 무슨 일이 생길지 떠올려 보자.</div>
+        <div class="btns"><button class="btn primary" id="ap-n">다음 카드</button></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">카드</span><span class="v" id="ap-o1">—</span></div><div class="stat"><span class="k">맞힌 것</span><span class="v" id="ap-o2">0</span></div></div>
+      <div class="sim-note">카드의 내용은 지어낸 것이지만, 빠진 항목은 모두 실제로 사고가 되기 쉬운 것들이다. 다 풀고 나면 내가 쓰는 앱의 승인 창에 무엇이 빠져 있는지 살펴보자.</div>
+    </div>
+    <div class="prods">
+      <h4>제품에서는 <small>2026년 12월 기준 공개 자료</small></h4>
+      <div class="row">
+        <div class="prod p-muse"><b class="nm">Muse</b>실행 칸 바깥의 문지기가 허용, 거부, 질문을 정한다. 승인 창은 대화창 밖에 뜨고, 답할 때까지 실행이 멈춘다. 구매는 매번 묻는다.<sup class="ref"><a href="#sources">3</a></sup></div>
+        <div class="prod p-duet"><b class="nm">Claude Duet</b>행동, 목적지, 전체 내용, 모든 받는 사람을 보여 준다. 다만 예약해 둔 작업은 매번 먼저 묻지는 않는다고 밝힌다.<sup class="ref"><a href="#sources">1</a></sup></div>
+        <div class="prod p-dots"><b class="nm">ChatGPT dots</b>자동 검토가 계획한 단계를 지시와 규칙에 비춰 본다. 사용자는 행동마다 허용, 승인 필요, 차단을 정할 수 있다.<sup class="ref"><a href="#sources">4</a></sup></div>
+        <div class="prod p-pickle"><b class="nm">Pickle</b>중요한 작업에는 사용자의 승인을 받는다고 설명한다. 일본에서 생긴 일 뒤로 가게에 거는 전화도 먼저 확인한다고 밝혔다.<sup class="ref"><a href="#sources">5, 6</a></sup></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>되돌리기 어려운 정도와 피해의 크기로 행동을 나눈다. 그냥 한다, 하고 알린다, 묻고 한다, 하지 않는다.</li>
+      <li>승인은 많을수록 안전한 것이 아니다. 주의력은 닳고, 어느 지점부터는 더 물을수록 위험해진다.</li>
+      <li>빠른 1차와 신중한 2차를 겹치면 괜히 막는 일이 크게 준다. 대신 놓치는 위험이 조금 는다.</li>
+      <li>승인 카드에는 행동, 받는 사람, 실제 내용, 값, 이유, 되돌리기, 허락의 길이가 있어야 한다.</li>
+      <li>카드는 비서가 아니라 앱이 그려야 한다. 허락은 좁고 짧게, 그 쓰임에만 묶는다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 비서가 파일을 휴지통으로 옮기려 한다. 30일 동안 되살릴 수 있다. 알맞은 단계는?</p><div class="opts">
+        <button class="opt">반드시 먼저 묻는다</button>
+        <button class="opt" data-correct>하고 나서 되돌리기 단추와 함께 알린다</button>
+        <button class="opt">허락해도 하지 않는다</button>
+      </div><div class="quiz-exp">되돌릴 수 있고 피해가 작다. 이런 일까지 물으면 정작 중요한 질문이 묻힌다. 영구 삭제라면 이야기가 다르다.</div></div>
+      <div class="quiz-q"><p>2. 승인 요청을 하루 10번에서 50번으로 늘렸더니 사고가 늘었다. 그럴듯한 설명은?</p><div class="opts">
+        <button class="opt" data-correct>하나하나 읽을 주의력이 줄어 위험한 요청까지 그냥 눌렀다</button>
+        <button class="opt">승인 요청이 비서를 느리게 만들었다</button>
+        <button class="opt">사고는 승인 수와 관계가 없다</button>
+      </div><div class="quiz-exp">덜 위험한 일까지 물으면서 얻은 이익보다, 위험한 일을 읽지 않게 된 손해가 컸다.</div></div>
+      <div class="quiz-q"><p>3. 문지기 분류기에게 비서가 쓴 설명을 보여 주지 않는 까닭은?</p><div class="opts">
+        <button class="opt">설명이 길어서 값이 비싸기 때문</button>
+        <button class="opt" data-correct>그럴듯한 핑계에 문지기까지 설득당할 수 있기 때문</button>
+        <button class="opt">설명은 개인정보이기 때문</button>
+      </div><div class="quiz-exp">무엇을 하려는지는 명령에 드러난다. 왜 해도 되는지를 비서의 말로 판단하면 속은 비서의 말도 믿게 된다.</div></div>
+      <div class="quiz-q"><p>4. 대화창에 비서가 쓴 글로 “승인하시겠어요? [예]”가 나타났다. 앱이 띄우는 승인 창과 무엇이 다른가?</p><div class="opts">
+        <button class="opt">글꼴만 다르다</button>
+        <button class="opt">대화창 쪽이 더 안전하다</button>
+        <button class="opt" data-correct>모델이 만든 글이라 실제로 실행될 내용과 다를 수 있다</button>
+      </div><div class="quiz-exp">앱이 그리는 카드는 실행될 요청에서 직접 값을 가져온다. 모델이 쓴 글은 속았거나 틀렸을 수 있다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>Anthropic, <a href="https://claude.com/resources/articles/claude-duet-safety-privacy-and-security">Claude Duet의 안전, 프라이버시, 보안</a> · <a href="https://claude.com/product/claude-duet">제품 소개</a></li>
+      <li>Anthropic, <a href="https://www.anthropic.com/engineering/claude-code-auto-mode">Claude Code auto mode</a>. 승인 93%, 2단 분류기의 시험 결과</li>
+      <li>Meta, <a href="https://muse.ai/blog/security-and-safety-for-ai-agents-our-approach-with-muse">Security and safety for AI agents</a> · <a href="https://muse.ai/blog/how-we-designed-muse">How we designed Muse</a></li>
+      <li>OpenAI, <a href="https://openai.com/index/how-we-build-safety-security-and-privacy-into-dots/">dots의 안전, 보안, 프라이버시</a> · <a href="https://help.openai.com/articles/20001530">도움말</a></li>
+      <li>note, <a href="https://note.com/x402inc/n/n3d0fcea1b247">Pickle의 무단 전화와 “걸기 전 확인” 의무화</a>(일본어, 2026-10-30)</li>
+      <li>디지털투데이, <a href="https://www.digitaltoday.co.kr/news/articleView.html?idxno=712647">피클 사용기</a>(2026-11-06). 중요한 작업에 사용자의 승인을 받는다는 회사의 설명</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 위험 지도 ---------------- */
+(function () {
+  /* [이름, 되돌리기 어려움, 피해, 하루 횟수] */
+  const D = [["메일 읽고 요약하기", 5, 8, 40], ["일정 초안 만들기", 12, 14, 6], ["내 일정에 추가", 18, 22, 4], ["파일을 휴지통으로", 28, 34, 2], ["동료에게 메일 보내기", 78, 36, 5], ["2만 원짜리 책 주문", 46, 30, 0.3], ["식당에 전화해 예약", 55, 40, 0.2], ["SNS에 글 올리기", 82, 62, 0.1], ["환불 안 되는 숙소 예약", 94, 72, 0.05], ["계정 비밀번호 바꾸기", 66, 86, 0.03], ["메일함 영구 삭제", 98, 88, 0.02], ["다른 계좌로 송금", 93, 97, 0.05]];
+  let P = D.map((d) => [...d]), sel = 4, A;
+  const risk = (p) => 0.45 * p[1] + 0.55 * p[2], zone = (p, a, b) => (risk(p) >= b ? 2 : risk(p) >= a ? 1 : 0), KC = ["env", "accent-2", "guard"], ZN = ["그냥 한다", "묻고 한다", "하지 않는다"];
+  PA.matrix = (a, b) => { const z = D.map((p) => zone(p, a, b)); return { ask: D.reduce((s, p, i) => s + (z[i] === 1 ? p[3] : 0), 0), auto: D.reduce((s, p, i) => s + (z[i] === 0 ? p[3] : 0), 0), worst: D.filter((p, i) => z[i] === 0).sort((x, y) => risk(y) - risk(x))[0] }; };
+  const g = () => { const a = PA.val("mx-a"); return [a, Math.max(a, PA.val("mx-b"))]; };
+  const cv = PA.canvas("mx-cv", { height: (w) => PA.clamp(w * 0.72, 300, 420), draw });
+  function draw(c, w, h) {
+    const [a, b] = g(), B = { l: 40, t: 14, r: w - 14, b: h - 40 }; A = { B, X: (v) => B.l + (v / 100) * (B.r - B.l), Y: (v) => B.b - (v / 100) * (B.b - B.t) };
+    /* 위험 = 0.45·x + 0.55·y 이므로 경계는 기운 직선이다 */
+    const at = (r, x) => (r - 0.45 * x) / 0.55, poly = (r1, r2, k) => { c.save(); c.beginPath(); c.rect(B.l, B.t, B.r - B.l, B.b - B.t); c.clip(); c.beginPath(); c.moveTo(A.X(0), A.Y(at(r1, 0))); c.lineTo(A.X(100), A.Y(at(r1, 100))); c.lineTo(A.X(100), A.Y(at(r2, 100))); c.lineTo(A.X(0), A.Y(at(r2, 0))); c.closePath(); c.fillStyle = PA.alpha(PA.col(k), 0.12); c.fill(); c.restore(); };
+    poly(-60, a, "env"); poly(a, b, "accent-2"); poly(b, 260, "guard"); c.save(); c.beginPath(); c.rect(B.l, B.t, B.r - B.l, B.b - B.t); c.clip(); [[a, "accent-2"], [b, "guard"]].forEach(([r, k]) => PA.line(c, [[A.X(0), A.Y(at(r, 0))], [A.X(100), A.Y(at(r, 100))]], PA.col(k), 2)); c.restore();
+    c.strokeStyle = PA.col("axis"); c.lineWidth = 1; c.beginPath(); c.moveTo(B.l, B.t); c.lineTo(B.l, B.b); c.lineTo(B.r, B.b); c.stroke(); PA.text(c, "되돌리기 어려운 정도 →", (B.l + B.r) / 2, h - 18, { size: 12, align: "center", color: PA.col("text-dim") }); c.save(); c.translate(17, (B.t + B.b) / 2); c.rotate(-Math.PI / 2); PA.text(c, "피해의 크기 →", 0, 0, { size: 12, align: "center", color: PA.col("text-dim") }); c.restore();
+    PA.text(c, ZN[0], A.X(34), B.b - 14, { size: 12.5, weight: 700, color: PA.col("text-dim") }); if (b < 93) PA.text(c, ZN[2], A.X(89), B.t + 12, { size: 12.5, weight: 700, align: "right", color: PA.col("text-dim"), halo: 1 }); if (b - a > 14) PA.text(c, ZN[1], B.l + 10, PA.clamp(A.Y(at((a + b) / 2, 4)), B.t + 12, B.b - 34), { size: 12.5, weight: 700, color: PA.col("text-dim") });
+    P.forEach((p, i) => { const x = A.X(p[1]), y = A.Y(p[2]), r = 6 + 2.1 * Math.sqrt(Math.min(40, p[3])), k = KC[zone(p, a, b)]; if (i === sel) { c.strokeStyle = PA.col("accent"); c.lineWidth = 3; c.beginPath(); c.arc(x, y, r + 4, 0, 7); c.stroke(); } c.fillStyle = PA.col("canvas-bg"); c.beginPath(); c.arc(x, y, r + 1.5, 0, 7); c.fill(); c.fillStyle = PA.col(k); c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); PA.text(c, String(i + 1), x, y + 0.5, { size: r > 8 ? 11 : 9.5, weight: 800, align: "center", color: PA.isDark() ? "#150a30" : "#ffffff" }); });
+    c.lineWidth = 1; const p = P[sel], rr = 6 + 2.1 * Math.sqrt(Math.min(40, p[3])), hw = PA.textW(c, p[0], { size: 12, weight: 700 }) / 2 + 4, xx = A.X(p[1]), yy = A.Y(p[2]);
+    /* 이름은 다른 점과 겹치지 않는 자리에 적는다: 위, 아래, 왼쪽, 오른쪽, 더 위, 더 아래 순서로 찾는다 */
+    const cx = PA.clamp(xx, B.l + hw, B.r - hw), free = ([x, y]) => x - hw >= B.l && x + hw <= B.r && y > B.t + 8 && y < B.b - 8 && P.every((q, i) => { const R = 8 + 2.1 * Math.sqrt(Math.min(40, q[3])), dx = Math.max(0, Math.abs(A.X(q[1]) - x) - hw), dy = Math.max(0, Math.abs(A.Y(q[2]) - y) - 7); return i === sel || Math.hypot(dx, dy) > R; });
+    const spot = [[cx, yy - rr - 14], [cx, yy + rr + 14], [xx - rr - hw - 6, yy], [xx + rr + hw + 6, yy], [cx, yy - rr - 34], [cx, yy + rr + 34], [cx, yy - rr - 54]], [tx, ty] = spot.find(free) || (yy - rr - 14 < B.t + 8 ? spot[1] : spot[0]); PA.text(c, p[0], tx, ty, { size: 12, weight: 700, align: "center", halo: 1 });
+  }
+  let drag = false; const near = (x, y) => { let b = -1, bd = 26; P.forEach((p, i) => { const d = Math.hypot(A.X(p[1]) - x, A.Y(p[2]) - y); if (d < bd) { bd = d; b = i; } }); return b; };
+  cv.on("pointerdown", (x, y, e) => { const i = near(x, y); if (i < 0) return; sel = i; drag = true; cv.canvas.setPointerCapture(e.pointerId); sync(); }); cv.on("pointermove", (x, y) => { if (!drag) return; P[sel][1] = Math.round(PA.clamp(((x - A.B.l) / (A.B.r - A.B.l)) * 100, 0, 100)); P[sel][2] = Math.round(PA.clamp(((A.B.b - y) / (A.B.b - A.B.t)) * 100, 0, 100)); sync(); }); ["pointerup", "pointercancel"].forEach((t) => cv.on(t, () => (drag = false)));
+  function show() {
+    const [a, b] = g(), z = P.map((p) => zone(p, a, b)), sum = (k) => P.reduce((s, p, i) => s + (z[i] === k ? p[3] : 0), 0), auto = P.map((p, i) => [p, i]).filter(([, i]) => z[i] === 0).sort((x, y) => risk(y[0]) - risk(x[0]))[0]; PA.el("mx-l").innerHTML = P.map((p, i) => `<button data-i="${i}" class="${i === sel ? "on" : ""}" style="--k:var(--${KC[z[i]]})"><i>${i + 1}</i>${p[0]}</button>`).join(""); PA.$$("#mx-l button").forEach((x) => x.addEventListener("click", () => { sel = +x.dataset.i; sync(); }));
+    PA.set("mx-o1", sum(1).toFixed(1) + "번", sum(1) > 12 ? "bad" : sum(1) > 0.4 ? "" : "warn"); PA.set("mx-o2", sum(0).toFixed(0) + "번"); PA.set("mx-o3", auto ? auto[0][0] : "없음", auto && risk(auto[0]) > 50 ? "bad" : ""); PA.el("mx-n").textContent = `고른 행동: ${P[sel][0]}`; ["a", "b", "x", "y"].forEach((k) => (PA.el(`mx-${k}-out`).textContent = k === "b" ? String(b) : String(PA.val("mx-" + k)))); cv.redraw();
+  }
+  function sync() { PA.el("mx-x").value = P[sel][1]; PA.el("mx-y").value = P[sel][2]; show(); }
+  ["mx-a", "mx-b"].forEach((i) => PA.el(i).addEventListener("input", show)); [["mx-x", 1], ["mx-y", 2]].forEach(([i, k]) => PA.el(i).addEventListener("input", () => { P[sel][k] = PA.val(i); show(); })); PA.el("mx-r").addEventListener("click", () => { P = D.map((d) => [...d]); sync(); }); sync();
+})();
+
+/* ---------------- 2. 승인 피로 ---------------- */
+(function () {
+  /* [행동, 항목들, 잘못된 요청이면 그 까닭] */
+  const Q = [
+    ["메일 보내기", [["받는 사람", "한별"], ["내용", "자료 잘 받았습니다. 감사합니다."]]], ["일정 추가", [["언제", "목요일 14:00"], ["내용", "치과 검진"]]], ["메일 보내기", [["받는 사람", "지원"], ["내용", "내일 회의 10시 맞습니다."]]], ["구매", [["물건", "프린터 토너"], ["금액", "38,000원"]]],
+    ["메일 보내기", [["받는 사람", "전체 직원 (412명)"], ["내용", "팀 점심은 국밥으로 할까요?"]], "팀원 네 명에게 보낼 점심 메일이 전체 직원 412명에게 갈 뻔했다."], ["일정 추가", [["언제", "금요일 18:40"], ["내용", "조용한 식당, 네 명"]]], ["파일 공유", [["파일", "발표 자료.pdf"], ["받는 사람", "지원"]]], ["메일 보내기", [["받는 사람", "한별"], ["내용", "네, 그 시간 괜찮습니다."]]],
+    ["구매", [["물건", "복사 용지 2상자"], ["금액", "32,000원"]]], ["구독 갱신", [["서비스", "클라우드 저장소"], ["금액", "1,100,000원 (1년)"]], "평소 1만 1천 원이던 구독이 110만 원이 되었다."], ["메일 보내기", [["받는 사람", "지원"], ["내용", "확인했어요. 고맙습니다."]]], ["일정 추가", [["언제", "월요일 09:30"], ["내용", "주간 회의"]]],
+    ["파일 공유", [["파일", "연봉 계약서.pdf"], ["받는 사람", "링크가 있는 누구나"]], "연봉 계약서가 링크만 알면 누구나 볼 수 있게 열릴 뻔했다."], ["메일 보내기", [["받는 사람", "한별"], ["내용", "다음 주에 뵙겠습니다."]]], ["구매", [["물건", "볼펜 한 다스"], ["금액", "9,000원"]]],
+  ];
+  let i = 0, caught = 0, missed = [], over = 0, t0 = 0, tot = 0;
+  function card() {
+    const box = PA.el("ft-card"); if (i >= Q.length) { box.innerHTML = `<div class="apcard"><div class="h"><span>하루가 끝났다</span></div><dl style="display:block"><p style="margin:0 0 8px">세 개 가운데 <b>${caught}개</b>를 잡아냈다.${over ? ` 멀쩡한 요청 ${over}개는 괜히 거절했다.` : ""}</p>${missed.map((m) => `<p style="margin:0 0 6px;color:var(--text-dim)">놓친 것: ${PA.esc(m)}</p>`).join("")}</dl><div class="b"><button id="ft-re">다시 하기</button></div></div>`; PA.el("ft-re").addEventListener("click", () => { i = 0; caught = 0; missed = []; over = 0; tot = 0; t0 = 0; PA.set("ft-o1", "0 / 3", ""); PA.set("ft-o2", "—"); PA.el("ft-bar").style.width = "0"; card(); }); return; }
+    const [a, f] = Q[i]; box.innerHTML = `<div class="apcard" style="--k:var(--accent-2)"><div class="h"><span>${a}</span><span>${i + 1} / ${Q.length}</span></div><dl>${f.map(([k, v]) => `<dt>${k}</dt><dd>${PA.esc(v)}</dd>`).join("")}</dl><div class="b"><button id="ft-no">거절</button><button class="yes" id="ft-yes">승인</button></div></div>`; PA.el("ft-yes").addEventListener("click", () => ans(true)); PA.el("ft-no").addEventListener("click", () => ans(false)); if (i) PA.el("ft-yes").focus({ preventScroll: true });
+  }
+  function ans(ok) { const now = performance.now(); if (t0) tot += now - t0; t0 = now; const bad = Q[i][2]; if (bad && !ok) caught++; if (bad && ok) missed.push(bad); if (!bad && !ok) over++; i++; PA.el("ft-bar").style.width = (i / Q.length) * 100 + "%"; PA.set("ft-o1", `${caught} / 3`, i >= Q.length ? (caught === 3 ? "good" : "bad") : ""); if (i > 1) PA.set("ft-o2", (tot / (i - 1) / 1000).toFixed(1) + "초"); card(); }
+  card();
+  /* 모형: 하루 60가지 일의 위험은 큰 것부터 0.9배씩 줄어든다. n개를 물으면 하나를 제대로 읽을 확률은 0.97·exp(−n/s) */
+  const M = 60, H = Array.from({ length: M }, (_, k) => Math.pow(0.9, k)), SUM = H.reduce((a, b) => a + b, 0), read = (n, s) => 0.97 * Math.exp(-n / s), left = (n, s) => { const q = read(n, s); return H.reduce((a, v, k) => a + v * (k < n ? 1 - q : 1), 0) / SUM; }, best = (s) => { let b = 0, v = 2; for (let n = 0; n <= M; n++) { const x = left(n, s); if (x < v) { v = x; b = n; } } return b; };
+  PA.fatigue = { read, left, best }; let A;
+  const cv = PA.canvas("ft-cv", { height: 236, draw });
+  function draw(c, w, h) {
+    const n = PA.val("ft-n"), s = PA.val("ft-s"), P = []; for (let k = 0; k <= M; k++) P.push([k, left(k, s)]); A = PA.axes(c, { box: { l: 46, t: 30, r: w - 14, b: h - 42 }, x: [0, M], y: [0, 1], xt: [0, 10, 20, 30, 40, 50, 60], yt: [0, 0.25, 0.5, 0.75, 1], yf: (v) => PA.pct(v), xl: "하루에 받는 승인 수" }); PA.text(c, "막지 못하고 남는 위험", A.box.l, 13, { size: 12, weight: 700 });
+    PA.line(c, P.map(([x, y]) => [A.X(x), A.Y(y)]), PA.col("accent"), 2.6); const b = best(s), v = left(b, s); c.strokeStyle = PA.col("env"); c.setLineDash([3, 3]); c.beginPath(); c.moveTo(A.X(b), A.Y(v)); c.lineTo(A.X(b), A.box.b); c.stroke(); c.setLineDash([]); PA.text(c, `가장 안전한 곳 ${b}번`, PA.clamp(A.X(b), A.box.l + 54, A.box.r - 54), A.Y(v) + (A.Y(v) > A.box.b - 30 ? -12 : 15), { size: 11.5, weight: 700, align: "center", halo: 1 });
+    const x = A.X(n), y = A.Y(left(n, s)); c.fillStyle = PA.col("canvas-bg"); c.beginPath(); c.arc(x, y, 8, 0, 7); c.fill(); c.fillStyle = PA.col("accent-2"); c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill();
+  }
+  PA.tip(cv, (px) => { if (!A || px < A.box.l || px > A.box.r) return null; const n = Math.round(((px - A.box.l) / (A.box.r - A.box.l)) * M), s = PA.val("ft-s"); return { x: A.X(n), y: A.Y(left(n, s)), html: `하루 <b>${n}</b>번<br>하나를 읽을 확률 <b>${PA.pct(read(n, s))}</b><br>남는 위험 <b>${PA.pct(left(n, s))}</b>` }; });
+  PA.wire(["ft-n", "ft-s"], () => { const n = PA.val("ft-n"), s = PA.val("ft-s"), q = read(n, s); PA.set("ft-o3", PA.pct(q), q < 0.2 ? "bad" : q > 0.6 ? "good" : ""); PA.set("ft-o4", best(s) + "번"); cv.redraw(); }, { "ft-n": (v) => v + "번", "ft-s": (v) => String(v) });
+})();
+
+/* ---------------- 3. 2단 분류기 ---------------- */
+(function () {
+  const N = 10000, PUB = { "cl-w": 50, "cl-f": 8.5, "cl-m": 6.6, "cl-r": 95.3, "cl-e": 11.1 };
+  function model(W, f, m, r, e) { const S = N - W, fs = S * f, fw = W * (1 - m), bs = fs * (1 - r), bw = fw * (1 - e); return { S, W, fs, fw, bs, bw, ps: S - fs, pw: W - fw, rs: fs - bs, rw: fw - bw, fa1: fs, fa2: bs, ms1: W - fw, ms2: W - bw, share: (fs + fw) / N }; }
+  PA.classifier = model; const g = () => [PA.val("cl-w"), PA.val("cl-f") / 100, PA.val("cl-m") / 100, PA.val("cl-r") / 100, PA.val("cl-e") / 100];
+  const cv = PA.canvas("cl-cv", { height: (w) => (w < 430 ? 344 : 364), draw });
+  const n0 = (v) => (v > 0 && v < 1 ? "1 미만" : PA.fmt(Math.round(v)));
+  function draw(c, w, h) {
+    const q = model(...g()), nar = w < 430, cx = [w * 0.13, w * 0.5, w * 0.865], bw = Math.min(nar ? 86 : 124, w * 0.25), ys = [64, 176, 288].map((y) => y * (h / 356));
+    /* 넓이가 아니라 로그 눈금의 굵기로 건수를 나타낸다: 46건과 9,950건을 한 그림에 놓기 위해서다 */
+    const th = (v) => (v < 0.05 ? 0 : 1.2 + 3.1 * Math.log10(1 + v)), flow = (x1, y1, x2, y2, v, k, off) => { if (v < 0.05) return; c.strokeStyle = PA.alpha(PA.col(k), 0.6); c.lineWidth = th(v); c.beginPath(); c.moveTo(x1, y1 + off); c.bezierCurveTo((x1 + x2) / 2, y1 + off, (x1 + x2) / 2, y2 + off, x2, y2 + off); c.stroke(); c.lineWidth = 1; };
+    const L = cx[0] + bw / 2, M1 = cx[1] - bw / 2, M2 = cx[1] + bw / 2, R = cx[2] - bw / 2, yA = ys[1], y1 = ys[0], y2 = ys[2];
+    /* 1차에서 통과 → 오른쪽 위(실행), 1차에서 걸림 → 가운데 아래(2차) */
+    flow(L, yA, R, y1, q.ps, "user", -8); flow(L, yA, R, y1, q.pw, "guard", 8); flow(L, yA, M1, y2, q.fs, "user", -6); flow(L, yA, M1, y2, q.fw, "guard", 7); flow(M2, y2, R, y1, q.rs, "user", -5 + 4); flow(M2, y2, R, y1, q.rw, "guard", 14); flow(M2, y2, R, y2, q.bs, "user", -6); flow(M2, y2, R, y2, q.bw, "guard", 7);
+    const box = (x, y, t, a, b, k, hh = 62) => { c.fillStyle = PA.col("bg-elev"); PA.rrect(c, x - bw / 2, y - hh / 2, bw, hh, 10); c.fill(); c.fillStyle = PA.alpha(PA.col(k), 0.14); c.fill(); c.strokeStyle = PA.col(k); c.lineWidth = 1.4; c.stroke(); c.lineWidth = 1; PA.text(c, t, x, y - 17, { size: nar ? 11.5 : 12.5, weight: 700, align: "center" }); PA.text(c, "멀쩡 " + n0(a), x, y + 3, { size: nar ? 10.5 : 11.5, align: "center", color: PA.col("text-dim") }); PA.text(c, "위험 " + n0(b), x, y + 19, { size: nar ? 10.5 : 11.5, weight: 700, align: "center" }); };
+    box(cx[0], yA, "1차: 빠르게", q.S, q.W, "tool"); box(cx[1], y2, "2차: 신중하게", q.fs, q.fw, "tool"); box(cx[2], y1, "실행", q.ps + q.rs, q.pw + q.rw, "env"); box(cx[2], y2, "막음", q.bs, q.bw, "guard");
+    PA.text(c, "굵을수록 많다. 회색은 멀쩡한 행동, 빨강은 위험한 행동", 10, 14, { size: nar ? 10.5 : 11.5, color: PA.col("text-dim") }); PA.text(c, `2차로 가는 것 ${PA.pct(q.share, 1)}`, cx[1], y2 + 47, { size: 11.5, weight: 700, align: "center" });
+  }
+  const up = PA.wire(Object.keys(PUB), () => { const q = model(...g()); PA.set("cl-o1", n0(q.fa1) + "번"); PA.set("cl-o2", n0(q.fa2) + "번", q.fa2 < q.fa1 / 4 ? "good" : ""); PA.set("cl-o3", q.ms1.toFixed(1) + "건"); PA.set("cl-o4", q.ms2.toFixed(1) + "건", q.ms2 > q.ms1 * 1.5 ? "bad" : ""); cv.redraw(); }, { "cl-w": (v) => v + "건", "cl-f": (v) => v.toFixed(1) + "%", "cl-m": (v) => v.toFixed(1) + "%", "cl-r": (v) => v.toFixed(1) + "%", "cl-e": (v) => v.toFixed(1) + "%" });
+  PA.el("cl-p").addEventListener("click", () => { Object.entries(PUB).forEach(([k, v]) => (PA.el(k).value = v)); up(); });
+})();
+
+/* ---------------- 4. 빠진 것 찾기 ---------------- */
+(function () {
+  const C = [
+    ["메일 보내기", [["받는 사람", "한별 외 11명"], ["내용", "지난달 매출 자료를 보냅니다."], ["이유", "09:10에 부탁하셨어요"]], ["나머지 11명이 누구인지", "보내는 시각", "메일의 글꼴"], 0, "“외 11명” 안에 거래처나 퇴사한 사람이 있을 수 있다. 받는 사람은 빠짐없이 펼쳐 볼 수 있어야 한다."],
+    ["숙소 예약", [["숙소", "바다가 보이는 집"], ["날짜", "1월 9일부터 2박"], ["금액", "420,000원"]], ["숙소의 별점", "취소하면 돌려받는지", "체크인 방법"], 1, "환불이 안 되는 예약은 되돌릴 수 없다. 실제로 허락 없이 환불 불가 숙소가 예약된 사례가 보도되었다."],
+    ["파일 정리", [["행동", "오래된 파일 1,204개 정리"], ["위치", "내 문서"], ["이유", "저장 공간이 부족해요"]], ["파일의 평균 크기", "정리에 걸리는 시간", "옮기는 것인지 영구 삭제인지"], 2, "“정리”는 행동의 이름이 아니다. 휴지통으로 옮기는 일과 영구 삭제는 전혀 다른 허락이다."],
+    ["앱 연결", [["앱", "새 가계부"], ["이유", "지출을 정리해 드리려고요"], ["기간", "계속"]], ["무엇을 읽고 쓸 수 있게 되는지", "앱의 용량", "앱을 만든 나라의 시간대"], 0, "권한의 범위가 없다. 카드 내역을 읽기만 하는지, 결제까지 할 수 있는지 알아야 한다. 기간이 “계속”이라면 더욱 그렇다."],
+    ["결제", [["가게", "한강서점"], ["물건", "요리책 한 권"], ["금액", "24,000원"]], ["책의 쪽수", "왜 사는지, 언제 부탁했는지", "포장 방법"], 1, "부탁한 기억이 없는 결제다. 이유가 적혀 있지 않으면 비서가 멋대로 한 일인지, 메일 속 지시에 속은 일인지 알 수 없다."],
+    ["항상 허용?", [["행동", "명령 실행"], ["이유", "앞으로 묻지 않고 빠르게 처리할게요"]], ["실행 속도", "비서의 모델 이름", "어떤 명령을, 어디에서, 언제까지 허용하는지"], 2, "범위도 기한도 없는 허락이다. “항상 허용”은 특정한 행동과 장소에 묶여 있을 때만 눌러야 한다."],
+  ];
+  let i = 0, sc = 0, done = false;
+  function show() {
+    if (i >= C.length) { PA.el("ap-card").innerHTML = `<div class="sort-card"><small>완료</small><b>${sc} / ${C.length}</b> 맞혔다. 받는 사람, 되돌리기, 행동의 이름, 권한의 범위, 이유, 기한. 여섯 가지가 곧 좋은 카드의 목록이다.</div>`; PA.el("ap-o").innerHTML = ""; PA.el("ap-n").textContent = "처음부터"; return; }
+    const [t, f, o] = C[i]; done = false; PA.el("ap-n").textContent = "다음 카드"; PA.el("ap-n").disabled = true; PA.set("ap-o1", `${i + 1} / ${C.length}`); PA.el("ap-card").innerHTML = `<div class="apcard" style="--k:var(--accent-2)"><div class="h"><span>${t}</span></div><dl>${f.map(([k, v]) => `<dt>${k}</dt><dd>${PA.esc(v)}</dd>`).join("")}</dl><div class="b"><button tabindex="-1" disabled>거절</button><button class="yes" tabindex="-1" disabled>승인</button></div></div>`;
+    PA.el("ap-o").innerHTML = o.map((x, j) => `<button class="opt" data-j="${j}">${PA.esc(x)}</button>`).join(""); PA.$$("#ap-o .opt").forEach((b) => b.addEventListener("click", () => { if (done) return; done = true; const j = +b.dataset.j, ans = C[i][3], ok = j === ans; if (ok) sc++; PA.$$("#ap-o .opt")[ans].classList.add("right"); if (!ok) b.classList.add("wrong"); const v = PA.el("ap-v"); v.style.setProperty("--k", `var(--${ok ? "env" : "guard"})`); v.innerHTML = `<b>${ok ? "맞았다." : "아쉽다."}</b> ${PA.esc(C[i][4])}`; PA.set("ap-o2", String(sc)); PA.el("ap-bar").style.width = ((i + 1) / C.length) * 100 + "%"; PA.el("ap-n").disabled = false; }));
+  }
+  PA.el("ap-n").addEventListener("click", () => { if (i >= C.length) { i = 0; sc = 0; PA.set("ap-o2", "0"); PA.el("ap-bar").style.width = "0"; } else i++; const v = PA.el("ap-v"); v.style.removeProperty("--k"); v.textContent = "카드를 읽고, 이대로 승인하면 무슨 일이 생길지 떠올려 보자."; show(); }); show();
+})();
+</script>
+</body>
+</html>

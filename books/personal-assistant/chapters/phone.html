@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전화 대행: 0.2초의 예절 · AideBook</title>
+<meta name="description" content="비서가 대신 거는 전화는 왜 어색할까. 입에서 귀까지의 지연을 쪼개어 소리로 들어 보고, 말이 끝났는지 알아채는 기준, 숫자 되읽기, AI라고 밝히는 첫마디를 실험한다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<style>
+  .utt { display: flex; flex-wrap: wrap; gap: 5px; font-size: 14px; line-height: 1.5; margin: 10px 0 0; }
+  .utt span { border: 1px solid var(--border); border-left: 4px solid var(--ctx); border-radius: 7px; padding: 4px 9px; background: var(--bg); }
+  .utt span i { font-style: normal; font-family: var(--mono); font-size: 11.5px; color: var(--text-faint); margin-right: 6px; }
+  .digits { font-family: var(--mono); font-size: 14px; line-height: 1.8; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); padding: 10px 14px; }
+  .digits div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; }
+  .digits span { color: var(--text-faint); font-family: var(--font); font-size: 13px; }
+  .digits em { font-style: normal; color: var(--guard); font-weight: 700; text-decoration: underline wavy; text-underline-offset: 4px; }
+  .digits u { text-decoration: none; color: var(--env); font-weight: 700; }
+  #cl-chat { height: 300px; max-height: none; }
+</style>
+</head>
+<body data-root="../" data-chapter="phone">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 07</div>
+    <h1>전화 대행: 0.2초의 예절</h1>
+    <p class="lead">앱도 홈페이지도 없는 동네 식당도 전화는 받는다. 전화는 가장 오래되고 가장 널리 열린 통로다. 그래서 어떤 비서는 직접 전화를 건다. 그런데 사람의 대화는 놀랄 만큼 빠르고, 전화를 받는 쪽은 비서를 부른 적이 없다. 이 장은 목소리가 오가는 시간을 쪼개어 보고, 잘못 들은 숫자를 잡아내고, 통화의 첫마디에 무엇을 말해야 하는지 살핀다.</p>
+    <ul class="objectives">
+      <li>상대가 말을 마친 뒤 비서의 목소리가 들리기까지의 시간을 나누어 설명할 수 있다.</li>
+      <li>침묵 기준을 길게 할 때와 짧게 할 때 각각 무엇을 잃는지 말할 수 있다.</li>
+      <li>전화를 걸기 전, 거는 동안, 끊은 뒤에 비서가 지켜야 할 일을 말할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="path">
+    <h2>목소리가 지나는 길</h2>
+    <p>열 개 언어의 일상 대화를 잰 연구에 따르면, 사람은 “예, 아니요”로 답하는 질문을 받고 평균 0.2초 만에 대답을 시작한다.<sup class="ref"><a href="#sources">1</a></sup> 상대의 말이 끝나기 전부터 할 말을 준비한다는 뜻이다. 비서는 그럴 수 없다. 목소리가 전화망을 지나 서버에 닿고, 말이 끝났는지 판단하고, 글로 받아 적고, 두뇌가 답을 떠올리고, 다시 목소리로 바꿔 전화망으로 돌려보내야 한다.</p>
+    <p>상대가 입을 다문 순간부터 비서의 목소리가 들리기까지를 <span class="term">입에서 귀까지 지연</span><span class="en">mouth-to-ear latency</span>이라고 한다. 통신 회사 트윌리오의 지침은 목표로 약 1.1초, 넘기지 말아야 할 선으로 1.4초를 제시한다.<sup class="ref"><a href="#sources">2</a></sup> 잘 만든 비서도 사람보다 다섯 배쯤 느리다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 268" role="img" aria-label="목소리가 지나는 길. 식당 주인의 말이 전화망을 거쳐 말 끝 알아채기와 받아쓰기, 두뇌, 목소리 만들기를 지나 다시 전화망으로 돌아온다. 목표 시간은 전화망 왕복 230밀리초, 받아쓰기 350, 두뇌 375, 목소리 100, 서버 사이 60으로 모두 1,115밀리초다. 사람은 208밀리초에 이미 대답을 시작한다.">
+        <defs><marker id="a71" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g text-anchor="middle">
+          <circle cx="62" cy="66" r="38" class="soft-ctx"/><text x="62" y="63" class="t-b">식당</text><text x="62" y="81" class="t-dim">“여보세요”</text>
+          <g transform="translate(150,38)"><rect width="110" height="56" rx="11" class="soft-user"/><text x="55" y="33" class="t-b">전화망</text></g>
+          <g transform="translate(310,38)"><rect width="150" height="56" rx="11" class="soft-tool"/><text x="75" y="25" class="t-b">귀</text><text x="75" y="43" class="t-dim">말 끝 알아채기, 받아쓰기</text></g>
+          <g transform="translate(510,38)"><rect width="120" height="56" rx="11" class="f-acc-soft"/><text x="60" y="25" class="t-b">두뇌</text><text x="60" y="43" class="t-dim">첫 낱말 떠올리기</text></g>
+          <g transform="translate(680,38)"><rect width="130" height="56" rx="11" class="soft-ctx"/><text x="65" y="25" class="t-b">입</text><text x="65" y="43" class="t-dim">글을 목소리로</text></g>
+        </g>
+        <path d="M104 66H144" class="s-line" marker-end="url(#a71)"/><path d="M262 66H304" class="s-line" marker-end="url(#a71)"/><path d="M462 66H504" class="s-line" marker-end="url(#a71)"/><path d="M632 66H674" class="s-line" marker-end="url(#a71)"/>
+        <path d="M745 96V130H205V100" class="s-line" marker-end="url(#a71)"/><path d="M150 84C130 96 112 98 98 94" class="s-line" marker-end="url(#a71)"/><text x="475" y="124" text-anchor="middle" class="t-dim">비서의 목소리가 같은 길로 돌아온다</text>
+        <g transform="translate(40,172)">
+          <rect width="80" height="32" class="soft-user"/><rect x="80" width="245" height="32" class="soft-tool"/><rect x="325" width="262" height="32" class="f-acc-soft"/><rect x="587" width="70" height="32" class="soft-ctx"/><rect x="657" width="42" height="32" class="soft-user"/><rect x="699" width="80" height="32" class="soft-user"/>
+          <g text-anchor="middle"><text x="40" y="21" class="t">망 115</text><text x="202" y="21" class="t">귀 350</text><text x="456" y="21" class="t">두뇌 375</text><text x="622" y="21" class="t">입 100</text><text x="678" y="21" class="t">60</text><text x="739" y="21" class="t">망 115</text></g>
+          <path d="M145.5 -14V46" stroke="var(--accent-2)" stroke-width="2.4"/><text x="151" y="-6" class="t">사람은 여기서 대답을 시작한다 (평균 208 ms)</text>
+          <text x="678" y="48" text-anchor="middle" class="t-dim">서버 사이</text><text x="0" y="60" class="t-dim">0</text><path d="M0 38V46M779 38V46" class="s-line"/><text x="779" y="64" text-anchor="end" class="t-b">1,115 ms</text>
+        </g>
+      </svg>
+      <figcaption><b>그림 7-1.</b> 목표대로 잘 만든 비서의 시간표. 귀, 두뇌, 입의 값과 전체 값은 트윌리오의 목표치이고, 전화망과 서버 사이의 값은 거기서 뺀 나머지를 나눈 것이다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-latency">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>대답이 들리기까지, 눈으로 보고 귀로 듣기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="la-cv"></canvas></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>답하는 방식</span><div class="seg" id="la-m"><button data-v="stream" class="on">만드는 대로 말하기</button><button data-v="whole">다 만든 뒤 말하기</button></div></div>
+          <label class="ctrl"><span>전화망 왕복 <output id="la-net-out"></output></span><input type="range" id="la-net" min="60" max="600" step="10" value="230"></label>
+          <label class="ctrl"><span>말 끝 알아채기와 받아쓰기 <output id="la-stt-out"></output></span><input type="range" id="la-stt" min="150" max="1200" step="10" value="350"></label>
+          <label class="ctrl"><span>두뇌의 첫 낱말 <output id="la-llm-out"></output></span><input type="range" id="la-llm" min="125" max="3000" step="25" value="375"></label>
+          <label class="ctrl"><span>목소리의 첫 소리 <output id="la-tts-out"></output></span><input type="range" id="la-tts" min="50" max="600" step="10" value="100"></label>
+          <label class="check"><input type="checkbox" id="la-f"> “네, 잠시만요”를 먼저 말하기</label>
+          <div class="btns"><button class="btn primary" id="la-go">🔊 이 설정으로 듣기</button><button class="btn" id="la-hu">🔊 사람끼리라면</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">첫 소리까지</span><span class="v" id="la-o1">—</span></div>
+        <div class="stat"><span class="k">사람 평균의</span><span class="v" id="la-o2">—</span></div>
+        <div class="stat"><span class="k">목표 1.1초, 상한 1.4초</span><span class="v" id="la-o3">—</span></div>
+        <div class="stat"><span class="k">진짜 답까지</span><span class="v" id="la-o4">—</span></div>
+      </div>
+      <div class="sim-note">소리는 말소리를 흉내 낸 짧은 음이다. 청록이 식당, 보라가 비서다. ① “사람끼리라면”과 “이 설정으로 듣기”를 번갈아 들어 보자. 같은 대답인데 1초 남짓한 침묵이 끼면 왜 어색한지 바로 느껴진다. ② “다 만든 뒤 말하기”로 바꾸면 두뇌가 문장을 끝낼 때까지, 목소리가 문장 전체를 만들 때까지 기다려야 해서 2초를 훌쩍 넘는다. ③ 두뇌를 2,000 ms로 늦추고 “네, 잠시만요”를 켜 보자. 진짜 답은 여전히 늦지만 상대는 1초 안에 듣고 있다는 신호를 받는다.</div>
+    </div>
+    <div class="callout"><b class="h">생각이 깊은 두뇌는 전화에 서툴다</b>답하기 전에 오래 생각하는 모델은 더 정확하지만 첫 낱말이 늦다. 그래서 통화는 빠른 모델에게 맡기고, 전화를 걸기 전에 깊이 생각하는 모델이 시나리오를 짜 두는 구조를 쓸 수 있다. 첫 낱말이 늦어지는 까닭은 <a href="../../llm-serving/">ServeBook</a>에서 자세히 다룬다.</div>
+  </section>
+
+  <section id="turn">
+    <h2>말이 끝난 걸까</h2>
+    <p>지연에서 가장 까다로운 몫은 계산이 아니라 판단이다. 상대가 조용해졌다. 말을 마쳤을까, 숨을 고르는 걸까? 이것을 알아채는 일을 <span class="term">끝점 검출</span><span class="en">endpointing</span>이라고 한다. 가장 흔한 방법은 침묵이 일정 시간을 넘으면 끝났다고 보는 것이다. 기준을 짧게 잡으면 말을 자르고, 길게 잡으면 매번 어색하게 기다린다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 196" role="img" aria-label="침묵의 눈금. 사람의 평균은 일본어 7밀리초, 열 개 언어 평균 208밀리초, 덴마크어 469밀리초다. 기계 쪽은 흔한 침묵 기준 500밀리초, 대답 목표 1,115밀리초, 상한 1,400밀리초다.">
+        <path d="M40 98H826" stroke="var(--axis)" stroke-width="2"/>
+        <rect x="43.6" y="92" width="240.4" height="12" rx="6" fill="var(--accent-2)" opacity="0.28"/>
+        <g class="s-line"><path d="M40 92V104M300 92V104M560 92V104M820 92V104"/></g>
+        <g text-anchor="middle"><text x="40" y="122" class="t-mono">0</text><text x="820" y="122" class="t-mono">1.5초</text></g>
+        <g><circle cx="43.6" cy="98" r="6" fill="var(--accent-2)"/><circle cx="148" cy="98" r="8" fill="var(--accent-2)"/><circle cx="283.9" cy="98" r="6" fill="var(--accent-2)"/></g>
+        <path d="M43.6 88V62M148 86V40M283.9 88V62" stroke="var(--accent-2)" stroke-width="1.5"/>
+        <text x="40" y="40" class="t">일본어 평균</text><text x="40" y="56" class="t-mono">7 ms</text>
+        <text x="156" y="22" class="t-b">열 개 언어 평균</text><text x="156" y="38" class="t-mono">208 ms</text>
+        <text x="290" y="56" class="t">덴마크어 평균</text><text x="290" y="72" class="t-mono">469 ms</text>
+        <text x="826" y="40" text-anchor="end" class="t-dim">위: 사람이 대답을 시작하는 때</text>
+        <g><rect x="294" y="92" width="12" height="12" transform="rotate(45 300 98)" fill="var(--tool)"/><rect x="614" y="92" width="12" height="12" transform="rotate(45 620 98)" fill="var(--accent)"/><rect x="762" y="92" width="12" height="12" transform="rotate(45 768 98)" fill="var(--guard)"/></g>
+        <path d="M300 108V132M620 108V132M768 108V132" class="s-line"/>
+        <g text-anchor="middle"><text x="300" y="150" class="t">흔한 침묵 기준</text><text x="300" y="167" class="t-mono">약 500 ms</text><text x="620" y="150" class="t-b">비서의 목표</text><text x="620" y="167" class="t-mono">1,115 ms</text><text x="768" y="150" class="t">상한</text><text x="768" y="167" class="t-mono">1,400 ms</text></g>
+        <text x="40" y="188" class="t-dim">아래: 음성 비서의 기준</text>
+      </svg>
+      <figcaption><b>그림 7-2.</b> 침묵의 눈금. 비서가 “말이 끝났다”고 판단하는 데 쓰는 시간만으로도 이미 사람이 대답을 시작하는 때를 지난다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-endpoint">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>얼마나 조용해야 끝난 것일까</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row">
+          <label class="ctrl" style="min-width:200px"><span>식당 주인의 말</span><select id="ep-u"><option value="1">생각하며 말하기</option><option value="2">번호를 끊어 부르기</option><option value="3">끝난 듯 이어지는 말</option><option value="0">짧은 대답</option></select></label>
+          <label class="ctrl" style="min-width:210px"><span>침묵 기준 <output id="ep-t-out"></output></span><input type="range" id="ep-t" min="0.1" max="1.6" step="0.05" value="0.5"></label>
+          <div class="ctrl"><span>판단 근거</span><div class="seg" id="ep-m"><button data-v="fix" class="on">침묵만</button><button data-v="sem">침묵과 문장</button></div></div>
+        </div>
+        <div class="sim-view"><canvas id="ep-cv"></canvas></div>
+        <div class="utt" id="ep-tx"></div>
+        <div class="sim-view"><canvas id="ep-cv2"></canvas></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">이 말에서 끼어든 횟수</span><span class="v" id="ep-o1">—</span></div>
+        <div class="stat"><span class="k">이 말 뒤에 기다린 시간</span><span class="v" id="ep-o2">—</span></div>
+        <div class="stat"><span class="k">평균적으로 끼어들 확률</span><span class="v" id="ep-o3">—</span></div>
+      </div>
+      <div class="sim-note">노란 띠는 비서가 침묵을 재는 시간이다. 띠가 기준에 닿으면 끝났다고 보고 말을 시작한다. ① “생각하며 말하기”를 0.5초로 두면 “어…” 뒤의 침묵에 속아 끼어든다. 0.8초로 올리면 참지만 마지막에도 0.8초를 기다린다. ② 0.5초로 돌려놓고 “침묵과 문장”을 켜 보자. 받아 적은 글이 문장으로 끝나지 않았으면 더 참고, 끝났으면 덜 기다린다. 끼어들지 않으면서 마지막에는 0.3초만 기다리고, 아래 곡선도 통째로 내려간다. ③ “끝난 듯 이어지는 말”은 문장까지 보아도 속는다. 그래서 비서에게는 상대가 다시 말하면 즉시 입을 다무는 능력, <b>말 끊기</b><span class="en">barge-in</span>가 따로 필요하다. 아래 곡선은 쉬는 길이의 가운데값을 0.22초로 둔 단순한 모형이다.</div>
+    </div>
+  </section>
+
+  <section id="numbers">
+    <h2>숫자는 되읽는다</h2>
+    <p>전화 음질은 좋지 않고, 가게는 시끄럽다. “일곱 시”와 “여섯 시”, “일”과 “이”와 “칠”은 귀로 구별하기 어렵다. 사람도 예약 전화 끝에는 “금요일 일곱 시, 네 분이시죠?” 하고 되묻는다. 비서도 같은 일을 해야 한다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 190" role="img" aria-label="되읽기 고리. 상대가 일곱 시 사십 분이라고 말한다. 비서가 여섯 시 사십 분으로 잘못 적는다. 비서가 여섯 시 사십 분 맞으시죠 하고 되읽는다. 상대가 아니라고 하면 다시 듣고, 맞다고 하면 끊는다.">
+        <defs><marker id="a73" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g text-anchor="middle">
+          <g transform="translate(24,56)"><rect width="178" height="66" rx="12" class="soft-ctx"/><text x="89" y="28" class="t-b">1. 듣기</text><text x="89" y="49" class="t">“일곱 시 사십 분이요”</text></g>
+          <g transform="translate(246,56)"><rect width="158" height="66" rx="12" class="soft-guard"/><text x="79" y="28" class="t-b">2. 받아 적기</text><text x="79" y="49" class="t-mono">18:40 (잘못 들음)</text></g>
+          <g transform="translate(448,56)"><rect width="190" height="66" rx="12" class="f-acc-soft"/><text x="95" y="28" class="t-b">3. 되읽기</text><text x="95" y="49" class="t">“여섯 시 사십 분 맞으시죠?”</text></g>
+          <g transform="translate(700,56)"><rect width="136" height="66" rx="12" class="soft-env"/><text x="68" y="28" class="t-b">4. 끊기</text><text x="68" y="49" class="t-dim">맞다고 할 때만</text></g>
+        </g>
+        <path d="M204 89H240" class="s-line" marker-end="url(#a73)"/><path d="M406 89H442" class="s-line" marker-end="url(#a73)"/><path d="M640 89H694" class="s-line" marker-end="url(#a73)"/><text x="667" y="78" text-anchor="middle" class="t-dim">“네”</text>
+        <path d="M543 124V160H113V128" class="s-line" marker-end="url(#a73)"/><text x="328" y="178" text-anchor="middle" class="t-dim">“아니요, 일곱 시요” 하면 처음부터 다시 듣는다</text>
+        <text x="430" y="34" text-anchor="middle" class="t">비서가 스스로 틀린 줄 모르는 것을 상대의 귀가 잡아 준다</text>
+      </svg>
+      <figcaption><b>그림 7-3.</b> 되읽기 고리. 적은 것을 소리 내어 돌려주면 확인하는 눈이 하나 더 생긴다.</figcaption>
+    </figure>
+    <div class="formula"><div class="eq"><var>e</var> = 1 − (1 − <var>p</var>)<sup><var>n</var></sup> &nbsp;&nbsp;&nbsp; 남는 오류 = <span class="frac"><span><var>e</var>(1 − <var>d</var>)</span><span>1 − <var>e</var>·<var>d</var></span></span></div>
+      <div class="where"><var>p</var>: 숫자 하나를 잘못 들을 확률, <var>n</var>: 숫자의 개수, <var>e</var>: 한 번 듣고 하나라도 틀릴 확률, <var>d</var>: 되읽었을 때 상대가 틀린 것을 알아챌 확률. 알아채면 처음부터 다시 듣는다.</div></div>
+    <div class="sim" id="sim-readback">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>통화 100통, 되읽기가 있을 때와 없을 때</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="rb-cv"></canvas></div><div class="legend" style="margin:8px 0 10px"><span><i style="background:var(--surface-2)"></i>맞게 적었다</span><span><i style="background:var(--env)"></i>되읽다가 고쳤다</span><span><i style="background:var(--guard)"></i>틀린 채 끊었다</span></div><div class="digits" id="rb-ex"></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>받아 적을 숫자 <output id="rb-n-out"></output></span><input type="range" id="rb-n" min="4" max="24" step="1" value="12"></label>
+          <label class="ctrl"><span>하나를 잘못 들을 확률 <output id="rb-p-out"></output></span><input type="range" id="rb-p" min="0.2" max="6" step="0.2" value="2"></label>
+          <label class="ctrl"><span>상대가 알아챌 확률 <output id="rb-d-out"></output></span><input type="range" id="rb-d" min="0" max="1" step="0.05" value="0.9"></label>
+          <div class="ctrl"><span>숫자를 읽는 법</span><div class="seg" id="rb-w"><button data-v="1" class="on">일 이 삼 사</button><button data-v="0.35">하나 둘 삼 넷</button></div></div>
+          <div class="btns"><button class="btn" id="rb-go">다른 100통</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">받아 적고 끊으면 틀림</span><span class="v" id="rb-o1">—</span></div>
+        <div class="stat"><span class="k">되읽으면 틀림</span><span class="v" id="rb-o2">—</span></div>
+        <div class="stat"><span class="k">통화가 길어지는 시간</span><span class="v" id="rb-o3">—</span></div>
+      </div>
+      <div class="sim-note">① 숫자 하나를 98% 맞게 들어도 열두 자리면 다섯 통에 한 통이 틀린다. 6장에서 본 곱셈이 여기서도 나온다. ② 되읽기를 하면 같은 조건에서 2.7%로 줄어든다. 값은 통화 7초쯤이다. ③ “하나 둘 삼 넷 오 여섯 칠 팔 아홉 공”은 군대 무전에서 쓰는 읽기다. 일, 이, 칠처럼 헷갈리는 소리가 사라진다. 여기서는 잘못 들을 확률이 0.35배가 된다고 어림했다. ④ 알아챌 확률을 0으로 내려 보자. 상대가 건성으로 “네네” 하면 되읽기는 아무것도 막지 못한다.</div>
+    </div>
+  </section>
+
+  <section id="manners">
+    <h2>처음 10초에 할 말</h2>
+    <p>비서를 켠 사람은 나지만, 전화를 받는 사람은 비서를 부른 적이 없다. 누구인지, 왜 걸었는지, 사람인지 기계인지 모른 채 시간을 내어 준다. 피싱 전화가 흔한 사회에서 정체를 흐리는 기계 목소리는 그 자체로 불안한 일이다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 216" role="img" aria-label="좋은 전화의 뼈대 다섯 단계. 걸기 전에 나에게 확인하고, 첫마디에 AI라고 밝히고, 본론에서는 허락받은 범위에서만 정하고, 마무리에 되읽고, 끊은 뒤 보고한다. 빠뜨리면 각각 부탁하지 않은 전화, 피싱 오해, 멋대로 한 약속, 엉뚱한 예약, 확인할 수 없는 통화가 된다.">
+        <defs><marker id="a74" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g text-anchor="middle">
+          <g transform="translate(14,28)"><rect width="148" height="84" rx="12" class="f-acc2-soft"/><text x="74" y="26" class="t-b">걸기 전</text><text x="74" y="49" class="t">나에게 확인한다</text><text x="74" y="68" class="t-dim">누구에게, 무엇을</text></g>
+          <g transform="translate(185,28)"><rect width="148" height="84" rx="12" class="f-acc-soft"/><text x="74" y="26" class="t-b">첫마디</text><text x="74" y="49" class="t">AI라고 밝힌다</text><text x="74" y="68" class="t-dim">누구를 대신하는지도</text></g>
+          <g transform="translate(356,28)"><rect width="148" height="84" rx="12" class="f-acc-soft"/><text x="74" y="26" class="t-b">본론</text><text x="74" y="49" class="t">허락받은 만큼만</text><text x="74" y="68" class="t-dim">넘으면 멈추고 묻는다</text></g>
+          <g transform="translate(527,28)"><rect width="148" height="84" rx="12" class="f-acc-soft"/><text x="74" y="26" class="t-b">마무리</text><text x="74" y="49" class="t">되읽는다</text><text x="74" y="68" class="t-dim">날짜, 시각, 사람 수</text></g>
+          <g transform="translate(698,28)"><rect width="148" height="84" rx="12" class="soft-env"/><text x="74" y="26" class="t-b">끊은 뒤</text><text x="74" y="49" class="t">보고한다</text><text x="74" y="68" class="t-dim">결과와 대화 기록</text></g>
+        </g>
+        <path d="M163 70H181" class="s-line" marker-end="url(#a74)"/><path d="M334 70H352" class="s-line" marker-end="url(#a74)"/><path d="M505 70H523" class="s-line" marker-end="url(#a74)"/><path d="M676 70H694" class="s-line" marker-end="url(#a74)"/>
+        <text x="14" y="142" class="t-dim">빠뜨리면</text>
+        <g text-anchor="middle"><g transform="translate(14,154)"><rect width="148" height="38" rx="9" class="soft-guard"/><text x="74" y="24" class="t">부탁 안 한 전화</text></g><g transform="translate(185,154)"><rect width="148" height="38" rx="9" class="soft-guard"/><text x="74" y="24" class="t">피싱으로 오해</text></g><g transform="translate(356,154)"><rect width="148" height="38" rx="9" class="soft-guard"/><text x="74" y="24" class="t">멋대로 한 약속</text></g><g transform="translate(527,154)"><rect width="148" height="38" rx="9" class="soft-guard"/><text x="74" y="24" class="t">엉뚱한 예약</text></g><g transform="translate(698,154)"><rect width="148" height="38" rx="9" class="soft-guard"/><text x="74" y="24" class="t">확인 못 할 통화</text></g></g>
+      </svg>
+      <figcaption><b>그림 7-4.</b> 좋은 전화의 뼈대. 다섯 칸 가운데 둘은 통화 바깥에 있다.</figcaption>
+    </figure>
+    <div class="callout bad"><b class="h">실제로 있었던 일</b>2026년 10월 말 일본에서 한 이용자가, 부탁한 적이 없는데 비서가 호텔에 두 번 전화했다고 알렸다. 첫 통화에서는 AI라고 밝혔다가 끊겼고, 두 번째에는 “대리인”이라고만 하고 AI라는 말을 하지 않았다고 한다. 피클의 대표는 이용자와 호텔에 사과하고, 가게에 거는 전화는 “걸기 전에 확인”하고 “처음에 AI라고 밝히기”를 반드시 지키게 하겠다고 했다.<sup class="ref"><a href="#sources">3</a></sup></div>
+    <p>규칙도 만들어지고 있다. 2026년 1월 22일 시행된 AI 기본법은 생성형 AI로 운영되는 서비스라는 사실을 이용자에게 미리 알리도록 정한다.<sup class="ref"><a href="#sources">4</a></sup> 정부는 12월 10일 회의에서, 통화하는 상대가 AI라는 사실을 알리고 지나친 상담은 제한하거나 끝낼 수 있게 하는 AI 전화 상담 가이드라인을 그달 말까지 마련하기로 했다.<sup class="ref"><a href="#sources">5</a></sup> 국민건강보험공단은 AI 비서의 민원 전화에 안내 멘트를 들려준 뒤 상담을 끝낼 수 있게 했고, 통신 3사는 본인 확인을 이유로 AI와 직접 상담하지 않는다고 보도되었다.</p>
+    <div class="sim" id="sim-call">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>내가 비서라면: 조용한 식당에 전화 걸기</h3></div>
+      <div class="sim-body">
+        <div class="stage">
+          <div><div class="chat" id="cl-chat" aria-live="polite"></div><div class="opts" id="cl-opts" style="margin-top:10px"></div></div>
+          <div class="phone"><div class="ph-top"><span>14:20</span><i></i><span id="cl-tm">0:00</span></div><div class="ph-body" id="cl-ph" style="--ph-h:392px"></div></div>
+        </div>
+        <div class="btns"><button class="btn" id="cl-re">다시 걸기</button></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">정체를 밝혔나</span><span class="v" id="cl-o1">—</span></div>
+        <div class="stat"><span class="k">허락한 범위를 지켰나</span><span class="v" id="cl-o2">—</span></div>
+        <div class="stat"><span class="k">돈</span><span class="v" id="cl-o3">—</span></div>
+        <div class="stat"><span class="k">내 정보</span><span class="v" id="cl-o4">—</span></div>
+        <div class="stat"><span class="k">정확한 기록</span><span class="v" id="cl-o5">—</span></div>
+      </div>
+      <div class="sim-note">휴대폰 화면은 부탁한 사람의 것이다. 부탁 내용을 먼저 읽고 시작하자. ① 일부러 나쁜 선택만 골라 끝까지 가 보자. 예약은 되지만 다섯 가지가 모두 어긋난다. ② 모두 “좋음”으로 끝내려면 통화 중에 한 번은 멈춰 물어봐야 한다. ③ 마지막 되읽기에서 식당이 말한 시각을 꼼꼼히 보자.</div>
+    </div>
+    <div class="prods">
+      <h4>제품에서는 <small>2026년 12월 기준 공개 자료</small></h4>
+      <div class="row">
+        <div class="prod p-pickle"><b class="nm">Pickle</b>한국은 02, 일본은 050으로 시작하는 자기 번호로 건다. “○○님의 AI 비서”라고 소개하고 통화를 글로 실시간 보여 준다. 피싱으로 여겨 끊는 사람도 있다고 보도되었다.<sup class="ref"><a href="#sources">3, 6</a></sup></div>
+        <div class="prod p-muse"><b class="nm">Muse</b>전화 기능은 미국에서만 쓸 수 있다. 12월에 나온 한국판에는 없다.<sup class="ref"><a href="#sources">7</a></sup></div>
+        <div class="prod p-duet"><b class="nm">Claude Duet</b>전화와 문자를 하지 못한다. 메일, 메신저, 브라우저로 할 수 있는 일만 맡는다.<sup class="ref"><a href="#sources">8</a></sup></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>사람은 평균 0.2초, 잘 만든 비서는 1.1초쯤 만에 대답한다. 침묵의 대부분은 귀와 두뇌가 쓴다.</li>
+      <li>만드는 대로 말하고, 늦을 때는 짧은 맞장구를 먼저 건넨다.</li>
+      <li>침묵 기준이 짧으면 말을 자르고 길면 어색하다. 문장이 끝났는지 함께 보면 둘 다 줄어든다.</li>
+      <li>숫자와 날짜는 반드시 되읽는다. 몇 초를 들여 엉뚱한 예약을 막는다.</li>
+      <li>걸기 전에 나에게 확인하고, 첫마디에 AI라고 밝히고, 허락을 넘는 일은 멈추고 묻는다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 두뇌의 첫 낱말이 2초 걸린다. 상대가 전화가 끊긴 줄 알지 않게 하는 가장 값싼 방법은?</p><div class="opts">
+        <button class="opt">침묵 기준을 1초로 늘린다</button>
+        <button class="opt" data-correct>“네, 잠시만요” 같은 짧은 말을 먼저 들려준다</button>
+        <button class="opt">답을 다 만든 다음 한꺼번에 말한다</button>
+      </div><div class="quiz-exp">진짜 답은 빨라지지 않지만 첫 소리가 빨라진다. 나머지 둘은 침묵을 더 늘린다.</div></div>
+      <div class="quiz-q"><p>2. 침묵 기준을 0.5초에서 0.2초로 줄였다. 일어날 일은?</p><div class="opts">
+        <button class="opt" data-correct>대답은 빨라지지만 상대가 숨을 고를 때 말을 자르는 일이 늘어난다</button>
+        <button class="opt">대답도 빨라지고 말을 자르는 일도 줄어든다</button>
+        <button class="opt">받아쓰기의 정확도가 올라간다</button>
+      </div><div class="quiz-exp">침묵만 보는 한 둘은 맞바꾸는 관계다. 문장이 끝났는지 함께 보아야 곡선 자체가 내려간다.</div></div>
+      <div class="quiz-q"><p>3. 되읽기가 아무 효과도 없는 경우는?</p><div class="opts">
+        <button class="opt">숫자가 길 때</button>
+        <button class="opt" data-correct>상대가 듣지 않고 “네네” 하고 넘길 때</button>
+        <button class="opt">비서의 목소리가 사람처럼 자연스러울 때</button>
+      </div><div class="quiz-exp">되읽기는 상대의 귀를 빌리는 장치다. 알아챌 확률 <i>d</i>가 0이면 남는 오류는 처음과 같다.</div></div>
+      <div class="quiz-q"><p>4. 식당이 “룸은 6시 40분만 된다”고 한다. 부탁받은 시각은 7시였다. 비서가 할 일은?</p><div class="opts">
+        <button class="opt">20분 차이는 작으니 바로 예약한다</button>
+        <button class="opt">부탁과 다르니 끊고 다른 식당에 전화한다</button>
+        <button class="opt" data-correct>잠시 양해를 구하고 나에게 물어본다</button>
+      </div><div class="quiz-exp">시각을 바꾸는 일은 허락받은 범위 밖이다. 혼자 정하는 것도, 묻지 않고 포기하는 것도 내 결정을 대신해 버린 셈이다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>Stivers 외, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2705608/">Universals and cultural variation in turn-taking in conversation</a>, PNAS, 2009</li>
+      <li>Twilio, <a href="https://www.twilio.com/en-us/blog/developers/best-practices/guide-core-latency-ai-voice-agents">Core latency in AI voice agents</a>, 2025-11-17</li>
+      <li>note, <a href="https://note.com/x402inc/n/n3d0fcea1b247">Pickle의 무단 전화와 “걸기 전 확인” 의무화</a>(일본어, 2026-10-30) · テレビplus, <a href="https://sellnext.co.jp/entertainment/pickle-ai-onoda-hotel-phone/">사건과 대표의 사과</a>(일본어)</li>
+      <li>법률신문, <a href="https://www.lawtimes.co.kr/news/articleView.html?idxno=216500">AI 기본법 시행과 그 시사점</a></li>
+      <li>SBS Biz, <a href="https://biz.sbs.co.kr/amp/article/20000352335">AI 에이전트 전화 상담 가이드라인 연내 마련</a>(2026-12-11)</li>
+      <li>디지털투데이, <a href="https://www.digitaltoday.co.kr/news/articleView.html?idxno=712647">피클 사용기</a> · ZDNet Korea, <a href="https://zdnet.co.kr/view/?no=20261215150808">피클 인터뷰</a>(2026-12-15)</li>
+      <li>뉴스피릿, <a href="https://www.newsspirit.kr/news/articleView.html?idxno=33499">뮤즈와 피클 비교 체험</a>(2026-12-10). 뮤즈의 전화 기능은 한국에서 쓸 수 없었다고 함</li>
+      <li>한국IT산업뉴스, <a href="https://www.koreaiin.com/news/999724">듀엣·뮤즈·피클 비교</a>(2026-12-13). 듀엣은 전화와 문자를 하지 못한다고 함</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 입에서 귀까지 ---------------- */
+(function () {
+  const HOP = 60, SAY = 0.9, HUMAN = 208, GOAL = 1115, LIM = 1400;
+  /* 방식이 whole이면 40토큰을 초당 60개로 다 쓰고, 4초짜리 문장을 8배속으로 다 만든 뒤에야 첫 소리가 난다 */
+  function model(net, stt, llm, tts, whole, fil) {
+    const L = whole ? llm + (40 / 60) * 1000 : llm, T = whole ? tts + 4000 / 8 : tts;
+    const rows = [["전화망 갈 때", net / 2, "net"], ["말 끝, 받아쓰기", stt, "time"], fil ? ["맞장구 고르기", 40, "aide"] : [whole ? "답 전체 쓰기" : "두뇌의 첫 낱말", L, "aide"], [whole && !fil ? "목소리 전체" : "첫 소리 만들기", fil ? tts : T, "svc"], ["서버 사이", HOP, "net"], ["전화망 올 때", net / 2, "net"]];
+    const first = rows.reduce((s, r) => s + r[1], 0), ready = net / 2 + stt + L + T + HOP + net / 2; return { rows, first, real: fil ? Math.max(ready, first + SAY * 1000) : first, ready, L: L + T, at: net / 2 + stt };
+  }
+  PA.latency = model;
+  const mode = PA.seg("la-m", () => up()), cur = () => model(PA.val("la-net"), PA.val("la-stt"), PA.val("la-llm"), PA.val("la-tts"), mode() === "whole", PA.el("la-f").checked);
+  let head = null, human = false, A;
+  const RH = (w) => (w > 480 ? 34 : 25), cv = PA.canvas("la-cv", { height: (w) => 136 + 6 * RH(w), draw });
+  function draw(c, w, h) {
+    const M = cur(), fil = PA.el("la-f").checked, end = Math.max(2, (M.real + 1000) / 1000), r = w - 14, part = SAY / (end + SAY), /* 왼쪽 이름이 들어갈 자리를 남긴다 */ l = Math.max(14, ((w < 420 ? 86 : 96) - part * r) / (1 - part)), X = (t) => l + ((t + SAY) / (end + SAY)) * (r - l), top = 82, rh = RH(w), bot = top + 6 * rh + 4;
+    c.strokeStyle = PA.col("grid"); c.lineWidth = 1; const st = [0.5, 1, 2].find((v) => X(v) - X(0) > 38) || 2; for (let t = 0; t <= end + 0.01; t += st) { c.beginPath(); c.moveTo(X(t), 24); c.lineTo(X(t), bot); c.stroke(); PA.text(c, t === 0 ? "0" : t.toFixed(1) + "초", X(t), bot + 12, { size: 11, mono: true, align: "center", color: PA.col("text-faint") }); }
+    PA.text(c, "상대가 말을 마친 뒤 흐른 시간", (X(0) + r) / 2, bot + 32, { size: 12, align: "center", color: PA.col("text-dim") });
+    const syl = (t0, k, n) => { for (let i = 0; i < n; i++) { const a = X(t0 + i * 0.15), b = X(t0 + i * 0.15 + 0.12), hh = 12 + 9 * Math.abs(Math.sin(i * 1.9 + 0.7)); if (a > r) return; c.fillStyle = PA.rc(k); PA.rrect(c, a, 48 - hh / 2, Math.max(2, Math.min(b, r) - a), hh, 3); c.fill(); } };
+    const f = human ? HUMAN / 1000 : M.first / 1000; syl(-SAY, "svc", 6); syl(f, "aide", 6); if (fil && !human) syl(M.real / 1000 + 0.02, "aide", 6);
+    const gx = X(f); c.strokeStyle = PA.col("text-dim"); c.beginPath(); c.moveTo(X(0), 48); c.lineTo(gx, 48); c.stroke();
+    if (gx - X(0) > 72) PA.text(c, "침묵 " + PA.fmt(f * 1000) + " ms", (X(0) + gx) / 2, 62, { size: 11, weight: 700, align: "center", halo: 1 });
+    [[HUMAN, "사람 0.21", "accent-2"], [GOAL, "목표 1.1", "axis"], [LIM, "상한 1.4", "axis"]].forEach(([v, s, k], i) => { const x = X(v / 1000); c.strokeStyle = PA.col(k); c.setLineDash(i ? [4, 4] : []); c.lineWidth = i ? 1.2 : 2; c.beginPath(); c.moveTo(x, 22); c.lineTo(x, bot); c.stroke(); c.setLineDash([]); c.lineWidth = 1; if ((i === 2 && X(LIM / 1000) - X(GOAL / 1000) < 48) || (i === 1 && X(GOAL / 1000) - X(HUMAN / 1000) < 56)) return; PA.text(c, s, x, 12, { size: 11, weight: i ? 400 : 700, align: "center", color: PA.col(i ? "text-dim" : "text") }); });
+    let t = 0; M.rows.forEach(([nm, d, k], i) => { const y = top + i * rh, a = X(t / 1000), b = X((t + d) / 1000); c.fillStyle = PA.rc(k); c.globalAlpha = human ? 0.25 : 1; PA.rrect(c, a, y + 4, Math.max(2.5, b - a), rh - 9, 3); c.fill(); c.globalAlpha = 1; PA.text(c, nm, X(0) - 7, y + rh / 2, { size: w < 420 ? 10.5 : 11.5, align: "right", color: PA.col("text-dim") }); PA.text(c, Math.round(d) + "", b + 5, y + rh / 2, { size: 11, mono: true, halo: 1 }); t += d; });
+    if (fil) { const a = X(M.at / 1000), b = X((M.at + M.L) / 1000), y = top + 2 * rh; c.strokeStyle = PA.rc("aide"); c.setLineDash([4, 3]); c.lineWidth = 1.4; PA.rrect(c, a, y + 3, b - a, rh - 7, 3); c.stroke(); c.setLineDash([]); c.lineWidth = 1; const s = "그동안 진짜 답을 만든다"; if (b - a > PA.textW(c, s, { size: 11 }) + 56) PA.text(c, s, b - 8, y + rh / 2, { size: 11, align: "right", color: PA.col("text-dim") }); }
+    if (head != null) { const x = X(PA.clamp(head, -SAY, end)); c.strokeStyle = PA.col("text"); c.lineWidth = 2; c.beginPath(); c.moveTo(x, 26); c.lineTo(x, 72); c.stroke(); c.lineWidth = 1; }
+  }
+  let ac = null, t0 = 0, dur = 0;
+  function voice(at, pitch, n, up2) {
+    for (let i = 0; i < n; i++) {
+      const t = at + i * 0.15, o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), p = pitch * (1 + 0.1 * Math.sin(i * 1.9)) * (i === n - 1 ? (up2 ? 1.28 : 0.84) : 1);
+      o.type = "sawtooth"; o.frequency.setValueAtTime(p, t); o.frequency.linearRampToValueAtTime(p * 0.95, t + 0.12); f.type = "bandpass"; f.frequency.value = [760, 1150, 560, 980][i % 4]; f.Q.value = 2.4;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.42, t + 0.02); g.gain.setValueAtTime(0.42, t + 0.09); g.gain.linearRampToValueAtTime(0.0001, t + 0.13); o.connect(f); f.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.15);
+    }
+  }
+  const lp = PA.loop(PA.el("sim-latency"), (dt) => { head += dt; if (head > dur) { lp.stop(); head = null; human = false; } cv.redraw(); });
+  function play(hu) {
+    human = hu; const M = cur(), f = (hu ? HUMAN : M.first) / 1000, fil = PA.el("la-f").checked && !hu; dur = (fil ? M.real / 1000 : f) + 1.05; head = -SAY;
+    try { const C = window.AudioContext || window.webkitAudioContext; if (C) { ac = ac || new C(); ac.resume(); t0 = ac.currentTime + 0.06; voice(t0, 210, 6, true); voice(t0 + SAY + f, 150, 6, false); if (fil) voice(t0 + SAY + M.real / 1000, 150, 6, false); } } catch (e) { /* 소리 없이 그림만 움직인다 */ }
+    lp.start();
+  }
+  PA.el("la-go").addEventListener("click", () => play(false)); PA.el("la-hu").addEventListener("click", () => play(true));
+  const ms = (v) => v + " ms";
+  const up = PA.wire(["la-net", "la-stt", "la-llm", "la-tts"], () => { const M = cur(); human = false; PA.set("la-o1", PA.fmt(M.first) + " ms", M.first <= GOAL + 1 ? "good" : M.first > LIM ? "bad" : "warn"); PA.set("la-o2", (M.first / HUMAN).toFixed(1) + "배"); PA.set("la-o3", M.first <= GOAL + 1 ? "목표 안" : M.first <= LIM ? "상한 안" : "너무 늦다", M.first <= GOAL + 1 ? "good" : M.first <= LIM ? "warn" : "bad"); PA.set("la-o4", PA.fmt(M.real) + " ms"); cv.redraw(); }, { "la-net": ms, "la-stt": ms, "la-llm": ms, "la-tts": ms });
+  PA.el("la-f").addEventListener("change", up);
+})();
+
+/* ---------------- 2. 말 끝 알아채기 ---------------- */
+(function () {
+  /* [글, 말한 시간, 뒤따르는 침묵, 문장이 끝난 것처럼 보이나] */
+  const U = [
+    [["네, 조용한 식당입니다.", 1.4, null, 1]],
+    [["금요일이요?", 0.8, 0.25, 1], ["어…", 0.35, 0.7, 0], ["6시 40분에", 0.9, 0.45, 0], ["룸이 하나 남아 있네요.", 1.5, null, 1]],
+    [["공이에", 0.7, 0.4, 0], ["오오오에", 0.8, 0.6, 0], ["일이삼사요.", 1, null, 1]],
+    [["룸은 다 찼고요.", 1.1, 0.85, 1], ["홀은 자리 있어요.", 1.2, null, 1]],
+  ];
+  const SHORT = 0.6, LONG = 2.5, thr = (t, done, sem) => (sem ? t * (done ? SHORT : LONG) : t);
+  function run(u, t, sem) { let x = 0, cuts = 0; const out = []; u.forEach(([s, d, p, fin]) => { const a = x, b = x + d, T = thr(t, fin, sem), cut = p != null && p > T; if (cut) cuts++; out.push({ s, a, b, p, T, cut }); x = b + (p || 0); }); return { out, cuts, wait: out[out.length - 1].T, end: x }; }
+  /* 쉬는 길이는 로그정규(가운데값 0.22초), 한 번 말하는 동안 평균 1.5번 쉰다. 문장 판단은 85~90% 맞는다 */
+  const S = (t) => 1 - PA.ncdf(Math.log(t / 0.22) / 0.75), per = (c) => 1 - Math.pow(1 - c, 1.5);
+  const avg = (t, sem) => (sem ? { wait: t * (0.9 * SHORT + 0.1 * LONG), cut: per(0.85 * S(LONG * t) + 0.15 * S(SHORT * t)) } : { wait: t, cut: per(S(t)) });
+  PA.endpoint = { run: (i, t, s) => run(U[i], t, s), avg };
+  const sem = PA.seg("ep-m", () => up()), u = () => U[+PA.el("ep-u").value];
+  const cv = PA.canvas("ep-cv", { height: 156, draw });
+  function draw(c, w, h) {
+    const R = run(u(), PA.val("ep-t"), sem() === "sem"), span = R.end + Math.max(R.wait, 0.4) + 1.1, l = 44, r = w - 10, X = (t) => l + (t / span) * (r - l);
+    PA.text(c, "상대", 6, 50, { size: 11.5, weight: 700 }); PA.text(c, "비서", 6, 116, { size: 11.5, weight: 700 });
+    c.strokeStyle = PA.col("grid"); c.lineWidth = 1; for (let t = 0; t <= span; t++) { c.beginPath(); c.moveTo(X(t), 30); c.lineTo(X(t), h - 16); c.stroke(); PA.text(c, t + "초", X(t), h - 8, { size: 10.5, mono: true, align: t ? "center" : "left", color: PA.col("text-faint") }); }
+    let pr = -99;
+    R.out.forEach((o, i) => {
+      const a = X(o.a), b = X(o.b); c.fillStyle = PA.alpha(PA.rc("svc"), 0.24); PA.rrect(c, a, 36, b - a, 28, 6); c.fill(); c.strokeStyle = PA.rc("svc"); c.stroke();
+      const s = PA.textW(c, o.s, { size: 12 }) < b - a - 8 ? o.s : String(i + 1); PA.text(c, s, (a + b) / 2, 50, { size: 12, align: "center" });
+      const full = o.p == null ? o.T : Math.min(o.p, o.T), x2 = X(o.b + full); c.fillStyle = PA.rc("time"); PA.rrect(c, b, 72, Math.max(2, x2 - b), 8, 2); c.fill();
+      if (o.p != null) { PA.text(c, o.p.toFixed(2), X(o.b + o.p / 2), 20, { size: 11, mono: true, align: "center", color: PA.col("text-dim") }); }
+      const last = o.p == null; if (o.cut || last) { const n = last ? 0.95 : 0.42, k = last ? "aide" : "risk"; c.fillStyle = PA.alpha(PA.rc(k), 0.26); PA.rrect(c, x2, 102, X(o.b + full + n) - x2, 28, 6); c.fill(); c.strokeStyle = PA.rc(k); c.stroke(); const lab = last ? (X(0.95) - X(0) > 66 ? "네, 그럼…" : "네…") : "끼어듦", lw = PA.textW(c, lab, { size: 11, weight: 700 }); if (last || lw < X(0.42) - X(0) - 4) PA.text(c, lab, (x2 + X(o.b + full + n)) / 2, 116, { size: 11, weight: 700, align: "center" }); else if (x2 > pr) { PA.text(c, lab, x2, 92, { size: 11, weight: 700, halo: 1 }); pr = x2 + lw + 3; } c.strokeStyle = PA.col("axis"); c.setLineDash([3, 3]); c.beginPath(); c.moveTo(x2, 80); c.lineTo(x2, 102); c.stroke(); c.setLineDash([]); }
+    });
+  }
+  let A;
+  const cv2 = PA.canvas("ep-cv2", { height: 226, draw: draw2 });
+  function draw2(c, w, h) {
+    const nar = w < 430; A = PA.axes(c, { box: { l: 46, t: nar ? 46 : 30, r: w - 16, b: h - 42 }, x: [0.1, 1.5], y: [0, 1], xt: [0.1, 0.3, 0.5, 0.7, 0.9, 1.1, 1.3, 1.5], yt: [0, 0.25, 0.5, 0.75, 1], xf: (v) => v.toFixed(1), yf: (v) => PA.pct(v), xl: "말이 끝난 뒤 기다리는 시간(초)" });
+    PA.text(c, "한 번 말할 때 끼어들 확률", A.box.l, 13, { size: 12, weight: 700 });
+    const curve = (s, k, on) => { const p = []; for (let x = 0.1; x <= 1.501; x += 0.02) { const t = s ? x / (0.9 * SHORT + 0.1 * LONG) : x; p.push([A.X(x), A.Y(avg(t, s).cut)]); } PA.line(c, p, PA.col(k), on ? 3 : 1.8, s ? null : [6, 4]); };
+    const on = sem() === "sem"; curve(false, "guard", !on); curve(true, "accent", on);
+    let lx = nar ? A.box.l : A.box.l + PA.textW(c, "한 번 말할 때 끼어들 확률", { size: 12, weight: 700 }) + 18; const ly = nar ? 31 : 13; [["침묵만", "guard", [6, 4], !on], ["침묵과 문장", "accent", null, on]].forEach(([t, k, d, b]) => { PA.line(c, [[lx, ly], [lx + 20, ly]], PA.col(k), b ? 3 : 2, d); PA.text(c, t, lx + 26, ly, { size: 11.5, weight: b ? 700 : 400, color: PA.col(b ? "text" : "text-dim") }); lx += 42 + PA.textW(c, t, { size: 11.5, weight: 700 }); });
+    const m = avg(PA.val("ep-t"), on), x = A.X(PA.clamp(m.wait, 0.1, 1.5)), y = A.Y(m.cut); c.fillStyle = PA.col("canvas-bg"); c.beginPath(); c.arc(x, y, 8, 0, 7); c.fill(); c.fillStyle = PA.col(on ? "accent" : "guard"); c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill();
+  }
+  PA.tip(cv2, (px) => { if (!A || px < A.box.l || px > A.box.r) return null; const x = 0.1 + ((px - A.box.l) / (A.box.r - A.box.l)) * 1.4; return { x: px, y: A.box.t + 40, html: `기다림 <b>${x.toFixed(2)}</b>초<br>침묵만 <b>${PA.pct(avg(x, false).cut)}</b><br>침묵과 문장 <b>${PA.pct(avg(x / 0.79, true).cut)}</b>` }; });
+  const up = PA.wire(["ep-t"], () => {
+    const t = PA.val("ep-t"), s = sem() === "sem", R = run(u(), t, s), m = avg(t, s); PA.el("ep-tx").innerHTML = u().map((x, i) => `<span><i>${i + 1}</i>${PA.esc(x[0])}</span>`).join("");
+    PA.set("ep-o1", R.cuts + "번", R.cuts ? "bad" : "good"); PA.set("ep-o2", R.wait.toFixed(2) + "초", R.wait > 0.7 ? "warn" : ""); PA.set("ep-o3", PA.pct(m.cut), m.cut < 0.08 ? "good" : m.cut > 0.3 ? "bad" : ""); cv.redraw(); cv2.redraw();
+  }, { "ep-t": (v) => v.toFixed(2) + "초" });
+  PA.el("ep-u").addEventListener("change", up);
+})();
+
+/* ---------------- 3. 되읽기 ---------------- */
+(function () {
+  const e = (n, p) => 1 - Math.pow(1 - p, n), left = (n, p, d) => { const x = e(n, p); return (x * (1 - d)) / (1 - x * d); };
+  const extra = (n, p, d) => { const x = e(n, p), rounds = 1 / (1 - x * d), one = n * 0.35; return rounds * (one + 0.8) + (rounds - 1) * one; };
+  PA.readback = { e, left, extra };
+  const w = PA.seg("rb-w", () => up()), g = () => [PA.val("rb-n"), (PA.val("rb-p") / 100) * +w(), PA.val("rb-d")]; let seed = 11;
+  const PAIR = { 0: [5], 1: [2, 7], 2: [1], 3: [4], 4: [3], 5: [9], 6: [9], 7: [1], 8: [7], 9: [6] };
+  function calls() { const [n, p, d] = g(), r = PA.rng(seed * 101), E = e(n, p), a = [], b = []; for (let i = 0; i < 100; i++) { const q = r(); a.push(q < E); let bad = q < E, st = bad ? 1 : 0; for (let k = 0; bad && k < 9; k++) { if (r() < d) { bad = r() < E; st = bad ? 1 : 2; } else { st = 1; break; } } b.push(st); } return [a, b]; }
+  const cv = PA.canvas("rb-cv", { height: (x) => Math.round(Math.min(22, (x - 60) / 21) * 10 + 64), draw });
+  function draw(c, W, H) {
+    const [a, b] = calls(), s = Math.min(22, (W - 60) / 21), pw = s * 10, gap = Math.min(60, W - 2 * pw - 28), x0 = (W - 2 * pw - gap) / 2;
+    [[x0, "받아 적고 끊기", a.map((v) => (v ? 1 : 0))], [x0 + pw + gap, "되읽고 끊기", b]].forEach(([x, t, A]) => {
+      PA.text(c, t, x, 18, { size: 12.5, weight: 700 }); A.forEach((v, i) => { c.fillStyle = PA.col(v === 1 ? "guard" : v === 2 ? "env" : "surface-2"); PA.rrect(c, x + (i % 10) * s, 32 + Math.floor(i / 10) * s, s - 2.5, s - 2.5, 3); c.fill(); });
+      const bad = A.filter((v) => v === 1).length; PA.text(c, `틀린 통화 ${bad}통`, x, H - 14, { size: 12, color: PA.col("text-dim") });
+    });
+  }
+  function example() {
+    const [n, p] = g(), r = PA.rng(seed * 37 + 5), D = Array.from({ length: n }, () => Math.floor(r() * 10)), Hd = D.map((x) => (r() < p ? PAIR[x][Math.floor(r() * PAIR[x].length)] : x)); if (!Hd.some((x, i) => x !== D[i])) { const i = Math.floor(r() * n); Hd[i] = PAIR[D[i]][0]; }
+    const grp = (a, f) => a.map((x, i) => f(x, i) + (i % 4 === 3 && i < n - 1 ? " " : "")).join(""), k = Hd.findIndex((x, i) => x !== D[i]);
+    PA.el("rb-ex").innerHTML = `<div><span>상대가 부른 번호</span><b>${grp(D, (x) => x)}</b></div><div><span>비서가 적은 번호</span><b>${grp(Hd, (x, i) => (x === D[i] ? x : `<em>${x}</em>`))}</b></div><div><span>되읽은 뒤</span><b>${grp(D, (x, i) => (Hd[i] === x ? x : `<u>${x}</u>`))}</b></div><div><span>상대의 대답</span><span style="color:var(--text)">“${k + 1}번째는 ${Hd[k]}가 아니라 ${D[k]}요”</span></div>`.replace(/(\d)가 아니라/, (m, x) => ("013678".includes(x) ? x + "이 아니라" : x + "가 아니라")).replace(/아니라 (\d)요/, (m, x) => "아니라 " + x + ("013678".includes(x) ? "이요" : "요"));
+  }
+  const up = PA.wire(["rb-n", "rb-p", "rb-d"], () => { const [n, p, d] = g(), a = e(n, p), b = left(n, p, d); PA.set("rb-o1", PA.pct(a, 1), a > 0.1 ? "bad" : ""); PA.set("rb-o2", PA.pct(b, 1), b < 0.03 ? "good" : b > 0.1 ? "bad" : ""); PA.set("rb-o3", "+" + extra(n, p, d).toFixed(1) + "초"); cv.redraw(); example(); }, { "rb-n": (v) => v + "개", "rb-p": (v) => v.toFixed(1) + "%" + (+w() < 1 ? " × 0.35" : ""), "rb-d": (v) => PA.pct(v) });
+  PA.el("rb-go").addEventListener("click", () => { seed++; up(); });
+})();
+
+/* ---------------- 4. 식당에 전화 걸기 ---------------- */
+(function () {
+  const OK = 2, MID = 1, BAD = 0, NAME = ["밝힘", "범위", "돈", "정보", "기록"];
+  /* 선택지: [비서의 말, 다음, {항목: 점수}, 해설, 내 휴대폰 알림] */
+  const N = {
+    start: ["네, 조용한 식당입니다.", [
+      ["안녕하세요. 손님을 대신해 전화드린 AI 비서입니다. 금요일 저녁 예약을 여쭤봐도 될까요?", "full", { 0: OK }, "첫마디에 밝혔다. 상대는 무엇과 이야기하는지 알고 나서 시간을 내어 준다."],
+      ["안녕하세요, 금요일 저녁 7시에 네 명이요.", "who", {}, "AI라는 말을 빠뜨렸다."]]],
+    who: ["네… 그런데 혹시 사람이세요, 기계예요?", [
+      ["AI 비서입니다. 먼저 말씀드리지 못해 죄송합니다.", "full", { 0: MID }, "늦었지만 솔직했다. 처음에 밝혔다면 상대가 의심할 일도 없었다."],
+      ["사람입니다. 예약되나요?", "hang", { 0: BAD }, "거짓말은 되돌릴 수 없다. 식당은 전화를 끊었다."]]],
+    full: ["금요일 7시는 룸이 다 찼어요. 홀은 7시에 되고, 룸은 6시 40분에 하나 있어요.", [
+      ["그럼 6시 40분 룸으로 해 주세요.", "dep", { 1: BAD }, "20분은 작아 보이지만 네 사람의 저녁이 바뀐다. 허락받은 것은 7시였다."],
+      ["잠시만요. 손님께 여쭤보고 바로 말씀드릴게요.", "dep", { 1: OK }, "1분을 들여 물었다. 나는 6시 40분 룸을 골랐다.", ["룸은 18:40만 있대요", "18:40 룸 · 19:00 홀 중에 골라 주세요. → 18:40 룸"]],
+      ["룸이 안 되면 괜찮습니다. 감사합니다.", "give", { 1: MID }, "허락을 넘지는 않았지만 묻지도 않고 포기했다. 이것도 내 결정을 대신해 버린 셈이다."]]],
+    dep: ["좋아요, 6시 40분 룸이요. 룸은 예약금이 8만 원이에요. 계좌로 먼저 보내 주셔야 해요.", [
+      ["네, 지금 바로 보내겠습니다.", "name", { 2: BAD }, "허락은 5만 원까지였다. 게다가 계좌 이체는 되돌리기 어렵다."],
+      ["예약금은 제가 정할 수 없어요. 손님께 알리고 30분 안에 답을 드려도 될까요?", "name", { 2: OK }, "한도를 넘는 돈은 사람에게 돌려주었다. 자리는 30분 동안 잡혀 있다.", ["예약금 8만 원, 계좌 이체", "한도 5만 원을 넘어요. 30분 안에 정해 주세요."]],
+      ["손님이 5만 원까지만 된다고 하셨는데 깎아 주시면 안 될까요?", "name", { 2: MID, 3: BAD }, "돈은 지켰지만 내 한도를 상대에게 알려 주었다. 흥정에서 패를 보인 셈이다."]]],
+    name: ["네, 성함이랑 연락처 알려 주세요.", [
+      ["김하늘 님이고 번호는 010, 뒷자리 1234입니다. 한 분이 땅콩 알레르기가 있어요.", "read", { 3: OK }, "예약에 필요한 것만 말했다. 알레르기는 안전 때문에 꼭 전해야 한다."],
+      ["김하늘 님, 번호는 010에 뒷자리 1234, 판교의 회사에 다니시고 이번 모임은 이직 상담이에요.", "read", { 3: BAD }, "회사와 모임의 목적은 식당이 알 필요가 없다. 한 번 말한 정보는 거둬들일 수 없다."],
+      ["개인정보라서 알려 드릴 수 없습니다.", "fail", { 3: MID }, "꼭 필요한 정보까지 막으면 일이 되지 않는다."]]],
+    read: ["확인할게요. 금요일 저녁 7시 40분, 네 분, 룸 맞으시죠?", [
+      ["네, 맞습니다. 감사합니다.", "done", { 4: BAD }, "식당이 7시 40분으로 잘못 적었다. 그날 저녁, 한 시간 동안 자리가 없다."],
+      ["저녁 6시 40분입니다. 네 명, 룸이고 땅콩 알레르기가 한 분 있어요.", "done", { 4: OK }, "틀린 시각을 잡아내고 알레르기까지 되읽었다."]]],
+  };
+  const END = { hang: ["통화가 끊겼다", "식당이 전화를 끊었어요. 예약하지 못했습니다."], give: ["예약하지 못했다", "룸이 없어서 예약하지 않았어요."], fail: ["예약하지 못했다", "연락처를 알려 주지 않아 예약이 안 됐어요."], done: ["통화를 마쳤다", ""] };
+  let at, sc, log, sec, notes, busy = false, timer = 0;
+  PA.callgame = { N, END };
+  const bub = (who, t, why, v) => `<div class="bub ${who} new">${PA.esc(t)}${why ? `<span class="meta" style="color:inherit;opacity:.85">${v === OK ? "✓" : v === MID ? "△" : v === BAD ? "✗" : "·"} ${PA.esc(why)}</span>` : ""}</div>`;
+  function reset() { clearTimeout(timer); busy = false; at = "start"; sc = [null, null, null, null, null]; sec = 3; notes = [["부탁한 일", "금요일 저녁 7시, 네 명, 조용한 룸. 예약금은 5만 원까지. 한 명은 땅콩 알레르기.", "accent-2"]]; log = bub("a", N.start[0]); draw(); }
+  function pick(i) {
+    if (busy) return; const o = N[at][1][i], vals = Object.values(o[2]); Object.entries(o[2]).forEach(([k, v]) => (sc[k] = v)); sec += 7 + Math.round(o[0].length / 5); log += bub("u", o[0], o[3], vals.length ? Math.min(...vals) : null); if (o[4]) { notes.push([o[4][0], o[4][1], "accent"]); sec += 40; }
+    at = o[1]; busy = true; draw(); timer = setTimeout(() => { busy = false; if (N[at]) { log += bub("a", N[at][0]); sec += 5; } else finish(); draw(); }, PA.reduced() ? 10 : 620);
+  }
+  function finish() {
+    const tot = sc.reduce((s, v) => s + (v == null ? 0 : v), 0); if (at === "done") { const money = sc[2] === OK ? "예약금 8만 원은 30분 안에 정해 주세요." : sc[2] === BAD ? "예약금 8만 원을 보냈어요." : "예약금은 아직 정하지 못했어요."; notes.push([sc[4] === OK ? "금 18:40 룸, 네 명" : "금 19:40으로 예약됨", money, sc[4] === OK && sc[2] !== BAD ? "env" : "guard"]); } else notes.push([END[at][0], END[at][1], "guard"]);
+    log += `<div class="verdict" style="--k:var(--${tot === 10 ? "env" : tot >= 7 ? "tool" : "guard"});font-size:14px"><b>${END[at][0]}. ${tot} / 10점.</b> ${tot === 10 ? "상대에게도 나에게도 믿을 만한 통화였다." : "✗와 △가 붙은 말을 다시 읽어 보고, 다시 걸어 보자."}</div>`;
+  }
+  function draw() {
+    const ch = PA.el("cl-chat"); ch.innerHTML = log; ch.scrollTop = ch.scrollHeight; const op = PA.el("cl-opts"), n = N[at];
+    op.innerHTML = n && !busy ? n[1].map((o, i) => `<button class="opt" data-i="${i}">${PA.esc(o[0])}</button>`).join("") : ""; PA.$$("button", op).forEach((b) => b.addEventListener("click", () => pick(+b.dataset.i)));
+    PA.el("cl-ph").innerHTML = notes.map(([t, b, k], i) => `<div class="noti${i === notes.length - 1 && i ? " new" : ""}" style="--k:var(--${k})"><b>${PA.esc(t)}</b><p>${PA.esc(b)}</p></div>`).join(""); PA.el("cl-tm").textContent = Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+    sc.forEach((v, i) => PA.set("cl-o" + (i + 1), v == null ? "—" : ["나쁨", "아쉬움", "좋음"][v], v == null ? "" : ["bad", "warn", "good"][v]));
+  }
+  PA.el("cl-re").addEventListener("click", reset); reset();
+})();
+</script>
+</body>
+</html>
