@@ -668,9 +668,49 @@
     });
   }
 
+  /* 좁은 화면에서 넓은 그림은 옆으로 민다. 더 볼 것이 남은 쪽 가장자리를 흐리고, 지금 어디쯤인지 막대로 알린다 */
+  function initPan() {
+    const follow = (box) => {
+      const bar = document.createElement("div");
+      bar.className = "pan-bar";
+      bar.setAttribute("aria-hidden", "true");
+      bar.innerHTML = "<i><b></b></i>옆으로 밀어 보기";
+      box.after(bar);
+      const pos = bar.querySelector("b");
+      const up = () => {
+        const all = box.scrollWidth, w = box.clientWidth, x = box.scrollLeft, over = all - w > 4;
+        bar.hidden = !over;
+        if (over) box.tabIndex = 0; else box.removeAttribute("tabindex");
+        box.classList.toggle("less", over && x > 4);
+        box.classList.toggle("more", over && all - w - x > 4);
+        pos.style.width = (w / all) * 100 + "%";
+        pos.style.marginLeft = (x / all) * 100 + "%";
+      };
+      box.addEventListener("scroll", up, { passive: true });
+      if (window.ResizeObserver) {
+        const ro = new ResizeObserver(up);
+        ro.observe(box);
+        [...box.children].forEach((c) => ro.observe(c));
+      }
+      up();
+    };
+    PA.$$("figure.diagram").forEach((f) => {
+      const g = f.querySelector(":scope > svg");
+      if (!g) return;
+      const box = document.createElement("div");
+      box.className = "pan";
+      g.before(box);
+      box.append(g);
+      f.classList.add("panned");
+      follow(box);
+    });
+    PA.$$(".scroll-x").forEach((b) => { b.classList.add("pan"); follow(b); });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     buildShell();
     initQuiz();
+    initPan();
   });
   // 상단 바·목차·캔버스가 붙으며 레이아웃이 바뀌므로, 다 그려진 뒤 해시 위치로 다시 이동한다
   window.addEventListener("load", () => {

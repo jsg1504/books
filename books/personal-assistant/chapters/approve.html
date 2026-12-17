@@ -256,12 +256,27 @@
     const at = (r, x) => (r - 0.45 * x) / 0.55, poly = (r1, r2, k) => { c.save(); c.beginPath(); c.rect(B.l, B.t, B.r - B.l, B.b - B.t); c.clip(); c.beginPath(); c.moveTo(A.X(0), A.Y(at(r1, 0))); c.lineTo(A.X(100), A.Y(at(r1, 100))); c.lineTo(A.X(100), A.Y(at(r2, 100))); c.lineTo(A.X(0), A.Y(at(r2, 0))); c.closePath(); c.fillStyle = PA.alpha(PA.col(k), 0.12); c.fill(); c.restore(); };
     poly(-60, a, "env"); poly(a, b, "accent-2"); poly(b, 260, "guard"); c.save(); c.beginPath(); c.rect(B.l, B.t, B.r - B.l, B.b - B.t); c.clip(); [[a, "accent-2"], [b, "guard"]].forEach(([r, k]) => PA.line(c, [[A.X(0), A.Y(at(r, 0))], [A.X(100), A.Y(at(r, 100))]], PA.col(k), 2)); c.restore();
     c.strokeStyle = PA.col("axis"); c.lineWidth = 1; c.beginPath(); c.moveTo(B.l, B.t); c.lineTo(B.l, B.b); c.lineTo(B.r, B.b); c.stroke(); PA.text(c, "되돌리기 어려운 정도 →", (B.l + B.r) / 2, h - 18, { size: 12, align: "center", color: PA.col("text-dim") }); c.save(); c.translate(17, (B.t + B.b) / 2); c.rotate(-Math.PI / 2); PA.text(c, "피해의 크기 →", 0, 0, { size: 12, align: "center", color: PA.col("text-dim") }); c.restore();
-    PA.text(c, ZN[0], A.X(34), B.b - 14, { size: 12.5, weight: 700, color: PA.col("text-dim") }); if (b < 93) PA.text(c, ZN[2], A.X(89), B.t + 12, { size: 12.5, weight: 700, align: "right", color: PA.col("text-dim"), halo: 1 }); if (b - a > 14) PA.text(c, ZN[1], B.l + 10, PA.clamp(A.Y(at((a + b) / 2, 4)), B.t + 12, B.b - 34), { size: 12.5, weight: 700, color: PA.col("text-dim") });
+    /* 글자 자리 찾기: 먼저 바라는 자리(first)를 보고, 점이나 다른 글자에 막히면 그 둘레에서 cost가 가장 작은 빈자리를 고른다 */
+    const R = (q) => 6 + 2.1 * Math.sqrt(Math.min(40, q[3])), T = [], gap = (x, y, hw, q) => Math.hypot(Math.max(0, Math.abs(A.X(q[1]) - x) - hw), Math.max(0, Math.abs(A.Y(q[2]) - y) - 7)) - R(q);
+    const place = (hw, first, cost, ok) => {
+      const fit = ([x, y]) => x - hw >= B.l && x + hw <= B.r && y > B.t + 8 && y < B.b - 8 && ok(x, y) && P.every((q, i) => gap(x, y, hw, q) > (i === sel ? 5.9 : 2)) && T.every((t) => Math.abs(t[0] - x) > t[2] + hw + 3 || Math.abs(t[1] - y) > 15);
+      let s = first.find(fit), best = 1e9;
+      if (!s) for (let y = B.t + 10; y < B.b - 8; y += 5) for (let x = B.l + hw; x <= B.r - hw; x += 6) { const d = cost(x, y); if (d < best && fit([x, y])) { best = d; s = [x, y]; } }
+      if (s) T.push([s[0], s[1], hw]);
+      return s;
+    };
+    /* 구역 이름은 네 귀퉁이가 모두 제 구역 안에 들 때만 적는다 */
+    [[0, A.X(34), B.b - 14, 1], [1, B.l + 10, PA.clamp(A.Y(at((a + b) / 2, 4)), B.t + 12, B.b - 34), 1], [2, A.X(89), B.t + 12, -1]].forEach(([k, x, y, side]) => {
+      const o = { size: 12.5, weight: 700 }, hw = PA.textW(c, ZN[k], o) / 2, ax = x + side * hw, lo = [-1, a, b][k], hi = [a, b, 101][k];
+      const own = (u, v) => [-1, 1].every((i) => [-1, 1].every((j) => { const r = risk([0, ((u + i * hw - B.l) / (B.r - B.l)) * 100, ((B.b - v + j * 7) / (B.b - B.t)) * 100]); return r >= lo && r <= hi; }));
+      const s = place(hw, [[ax, y]], (u, v) => Math.hypot(u - ax, v - y), own);
+      if (s) PA.text(c, ZN[k], s[0], s[1], { ...o, align: "center", color: PA.col("text-dim") });
+    });
     P.forEach((p, i) => { const x = A.X(p[1]), y = A.Y(p[2]), r = 6 + 2.1 * Math.sqrt(Math.min(40, p[3])), k = KC[zone(p, a, b)]; if (i === sel) { c.strokeStyle = PA.col("accent"); c.lineWidth = 3; c.beginPath(); c.arc(x, y, r + 4, 0, 7); c.stroke(); } c.fillStyle = PA.col("canvas-bg"); c.beginPath(); c.arc(x, y, r + 1.5, 0, 7); c.fill(); c.fillStyle = PA.col(k); c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); PA.text(c, String(i + 1), x, y + 0.5, { size: r > 8 ? 11 : 9.5, weight: 800, align: "center", color: PA.isDark() ? "#150a30" : "#ffffff" }); });
-    c.lineWidth = 1; const p = P[sel], rr = 6 + 2.1 * Math.sqrt(Math.min(40, p[3])), hw = PA.textW(c, p[0], { size: 12, weight: 700 }) / 2 + 4, xx = A.X(p[1]), yy = A.Y(p[2]);
-    /* 이름은 다른 점과 겹치지 않는 자리에 적는다: 위, 아래, 왼쪽, 오른쪽, 더 위, 더 아래 순서로 찾는다 */
-    const cx = PA.clamp(xx, B.l + hw, B.r - hw), free = ([x, y]) => x - hw >= B.l && x + hw <= B.r && y > B.t + 8 && y < B.b - 8 && P.every((q, i) => { const R = 8 + 2.1 * Math.sqrt(Math.min(40, q[3])), dx = Math.max(0, Math.abs(A.X(q[1]) - x) - hw), dy = Math.max(0, Math.abs(A.Y(q[2]) - y) - 7); return i === sel || Math.hypot(dx, dy) > R; });
-    const spot = [[cx, yy - rr - 14], [cx, yy + rr + 14], [xx - rr - hw - 6, yy], [xx + rr + hw + 6, yy], [cx, yy - rr - 34], [cx, yy + rr + 34], [cx, yy - rr - 54]], [tx, ty] = spot.find(free) || (yy - rr - 14 < B.t + 8 ? spot[1] : spot[0]); PA.text(c, p[0], tx, ty, { size: 12, weight: 700, align: "center", halo: 1 });
+    /* 고른 행동의 이름: 위, 아래, 왼쪽, 오른쪽이 모두 막히면 점에서 가장 가까운 빈자리 */
+    c.lineWidth = 1; const p = P[sel], o = { size: 12, weight: 700 }, rr = R(p), hw = PA.textW(c, p[0], o) / 2 + 4, xx = A.X(p[1]), yy = A.Y(p[2]), cx = PA.clamp(xx, B.l + hw, B.r - hw);
+    const s = place(hw, [[cx, yy - rr - 14], [cx, yy + rr + 14], [xx - rr - hw - 6, yy], [xx + rr + hw + 6, yy]], (x, y) => gap(x, y, hw, p) + Math.abs(x - xx) * 0.05, () => true);
+    if (s) PA.text(c, p[0], s[0], s[1], { ...o, align: "center", halo: 1 });
   }
   let drag = false; const near = (x, y) => { let b = -1, bd = 26; P.forEach((p, i) => { const d = Math.hypot(A.X(p[1]) - x, A.Y(p[2]) - y); if (d < bd) { bd = d; b = i; } }); return b; };
   cv.on("pointerdown", (x, y, e) => { const i = near(x, y); if (i < 0) return; sel = i; drag = true; cv.canvas.setPointerCapture(e.pointerId); sync(); }); cv.on("pointermove", (x, y) => { if (!drag) return; P[sel][1] = Math.round(PA.clamp(((x - A.B.l) / (A.B.r - A.B.l)) * 100, 0, 100)); P[sel][2] = Math.round(PA.clamp(((A.B.b - y) / (A.B.b - A.B.t)) * 100, 0, 100)); sync(); }); ["pointerup", "pointercancel"].forEach((t) => cv.on(t, () => (drag = false)));

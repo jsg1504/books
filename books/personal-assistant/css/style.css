@@ -144,6 +144,16 @@ table.tbl tr:last-child td { border-bottom: 0; }
 figure.diagram { margin: 26px 0; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; overflow-x: auto; }
 figure.diagram svg { display: block; width: 100%; height: auto; margin: 0 auto; }
 figure.diagram.wide svg { min-width: 640px; }
+/* 좁은 화면에서 옆으로 미는 그림 (js/common.js의 initPan) */
+figure.diagram.panned { overflow-x: visible; }
+.pan { --l: 0px; --r: 0px; overflow-x: auto; }
+.pan.less, .pan.more { -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); }
+.pan.less { --l: 30px; }
+.pan.more { --r: 30px; }
+.pan-bar { display: flex; align-items: center; gap: 9px; margin-top: 12px; font-size: 12.5px; color: var(--text-dim); }
+.pan-bar[hidden] { display: none; }
+.pan-bar i { width: 76px; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.pan-bar b { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
 figcaption { font-size: 14px; color: var(--text-dim); margin-top: 12px; line-height: 1.6; }
 figcaption b { color: var(--text); }
 svg .t { fill: var(--text); font-size: 13px; font-family: var(--font); }
