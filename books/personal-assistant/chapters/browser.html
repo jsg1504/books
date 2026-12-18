@@ -170,7 +170,7 @@
           <label class="ctrl"><span>가게의 정책</span><select id="ba-p"><option value="known">등록된 비서만 받음</option><option value="all">누구인지 알면 받음</option><option value="deny">모든 자동 접속 거절</option></select></label>
           <div class="btns"><button class="btn primary" id="ba-go">서명해서 보내기</button><button class="btn" id="ba-new">새 열쇠</button></div>
         </div>
-        <div class="anat"><div><p class="sim-sub">비서가 보낸 요청</p><pre class="raw" id="ba-req" style="max-height:330px"></pre></div><div><p class="sim-sub">서명한 내용과 가게의 확인</p><pre class="raw" id="ba-base" style="max-height:190px"></pre><div id="ba-chk" class="five" style="display:grid;gap:6px;margin-top:10px;font-size:14px;line-height:1.5"></div></div></div>
+        <div class="anat"><div><p class="sim-sub">비서가 보낸 요청</p><pre class="raw" id="ba-req" style="max-height:none"></pre></div><div><p class="sim-sub">서명한 내용과 가게의 확인</p><pre class="raw" id="ba-base" style="max-height:none"></pre><div id="ba-chk" class="five" style="display:grid;gap:6px;margin-top:10px;font-size:14px;line-height:1.5"></div></div></div>
         <div class="verdict" id="ba-v"></div>
       </div>
       <div class="sim-note">이 실험의 열쇠, 서명, 검증은 모두 브라우저가 실제로 계산한다(<span id="ba-alg">—</span>). 서명할 글의 모양은 HTTP 메시지 서명 표준(RFC 9421)을 따랐다. ① 먼저 “그대로 도착”으로 보내 보자. ② “중간에 주소가 바뀜”을 고르면 글자 몇 개만 달라져도 검증이 실패한다. ③ “10분 뒤에 다시 보냄”은 서명 자체는 맞지만 기한이 지나 거절된다. ④ 정책을 “모든 자동 접속 거절”로 바꿔 보자. 신원을 완벽하게 밝혀도 거절될 수 있다. 서명은 초대장이 아니라 신분증이다.</div>
@@ -228,7 +228,7 @@
     <ol>
       <li>Meta, <a href="https://muse.ai/blog/security-and-safety-for-ai-agents-our-approach-with-muse">Security and safety for AI agents</a>. 브라우저 하위 에이전트와 접근성 트리</li>
       <li>Anthropic, <a href="https://claude.com/resources/articles/claude-duet-safety-privacy-and-security">Claude Duet의 안전, 프라이버시, 보안</a></li>
-      <li>IETF, <a href="https://datatracker.ietf.org/doc/draft-ietf-webbotauth-httpsig-protocol/">HTTP Message Signatures for automated traffic</a>(초안 -01, 2026-10-29) · <a href="https://www.rfc-editor.org/rfc/rfc9421">RFC 9421</a> · Cloudflare, <a href="https://blog.cloudflare.com/web-bot-auth">Web Bot Auth 소개</a></li>
+      <li>IETF, <a href="https://datatracker.ietf.org/doc/draft-ietf-webbotauth-httpsig-protocol/">HTTP Message Signatures for automated traffic</a>(초안 -01, 2026-10-29) · <a href="https://www.rfc-editor.org/info/rfc9421/">RFC 9421</a> · Cloudflare, <a href="https://blog.cloudflare.com/web-bot-auth">Web Bot Auth 소개</a></li>
       <li>뉴스인스페이스, <a href="https://www.newsinspace.kr/news/articleView.html?idxno=2312">피클 코레일 접근 제한</a>(2026-11-13)</li>
       <li>ShiftOne, <a href="https://shiftone.kr/blog/pickle-blocked-modu-ai-ktx-api-agent-access">플랫폼별 에이전트 접근 정리</a>(2026-12-09)</li>
       <li>한국IT산업뉴스, <a href="https://www.koreaiin.com/news/999724">뮤즈 KTX 예매 시험</a>(2026-12-13)</li>

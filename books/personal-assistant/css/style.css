@@ -123,6 +123,8 @@ main.chapter li { margin: 4px 0; }
 .formula { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 18px 20px; margin: 20px 0; text-align: center; overflow-x: auto; }
 .formula .eq { font-family: "Times New Roman", "Noto Serif KR", serif; font-size: 22px; white-space: nowrap; }
 .formula .eq var { font-style: italic; }
+/* 태블릿 폭에서도 긴 식은 옆으로 넘치지 않고 줄을 바꾼다 */
+@media (max-width: 860px) { .formula .eq { white-space: normal; line-height: 1.6; } }
 @media (max-width: 560px) { .formula { padding: 16px 14px; } .formula .eq { font-size: 18.5px; white-space: normal; line-height: 1.75; } }
 .formula .where { font-size: 14px; color: var(--text-dim); margin-top: 10px; text-align: left; }
 .frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 3px; }

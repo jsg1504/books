@@ -227,7 +227,7 @@
       <li>PRISM, <a href="https://arxiv.org/abs/2602.01532">arXiv:2602.01532</a>(ICLR 2026). 받아들일 확률이 C_FA ∕ (C_FA + p_need·C_FN) 이상일 때만 개입한다.</li>
       <li>Ask Less, Ask Better, <a href="https://arxiv.org/abs/2610.24411">arXiv:2610.24411</a>. 고객 상담 네 분야에서 여덟 모델로 질문 예산을 시험했다.</li>
       <li>Meta, <a href="https://muse.ai/blog/how-we-designed-muse">How we designed Muse</a>. 먼저 말을 거는 기준</li>
-      <li>Anthropic, <a href="https://claude.com/blog/claude-duet">Claude Duet</a>. 아침 브리핑, 알려진 한계</li>
+      <li>Anthropic, <a href="https://claude.com/resources/articles/claude-duet">Claude Duet</a>. 아침 브리핑, 알려진 한계</li>
       <li>디지털데일리, <a href="https://www.ddaily.co.kr/page/view/2026110303331226363">Pickle 전화 체험기</a>(2026-11-03)</li>
     </ol>
   </section>
@@ -255,10 +255,16 @@
     const hill = (m, k, share, col, lab) => {
       const pts = []; for (let i = 0; i <= 140; i++) { const x = PA.lerp(x0, x1, i / 140); pts.push([A.X(x), A.Y(PA.npdf(x, m, 1) * share)]); }
       const tx = A.X(xOf(t, d)); c.save(); c.beginPath(); c.rect(k === "fa" ? tx : b.l, 0, k === "fa" ? b.r - tx : tx - b.l, h); c.clip(); c.beginPath(); c.moveTo(pts[0][0], b.b); pts.forEach((q) => c.lineTo(...q)); c.lineTo(pts[140][0], b.b); c.closePath(); c.fillStyle = PA.alpha(PA.col("guard"), k === "fa" ? 0.3 : 0.22); c.fill(); c.restore();
-      PA.line(c, pts, PA.col(col), 2.4); const px = A.X(m), py = A.Y(PA.npdf(m, m, 1) * share); PA.text(c, lab, PA.clamp(px, b.l + 50, b.r - 50), py - 10, { size: 12, weight: 700, align: "center", halo: 1 });
+      PA.line(c, pts, PA.col(col), 2.4);
+      return () => {
+        const f = { size: 12, weight: 700 }, half = PA.textW(c, lab, f) / 2 + 4, px = A.X(m), py = A.Y(PA.npdf(m, m, 1) * share), fit = (v) => PA.clamp(v, b.l + half, b.r - half);
+        let lx = fit(px); if (Math.abs(lx - x) < half + 4) lx = fit(px < x ? x - half - 6 : x + half + 6);
+        PA.text(c, lab, lx, py - 10, { ...f, align: "center", halo: 1 });
+      };
     };
-    hill(0, "fa", 0.98, "user", "필요 없는 소식 34건"); hill(d, "ms", 0.62, "env", "필요한 소식 6건");
-    const x = A.X(xOf(t, d)); c.strokeStyle = PA.col("accent-2"); c.lineWidth = 2.4; c.beginPath(); c.moveTo(x, 16); c.lineTo(x, b.b); c.stroke(); c.lineWidth = 1;
+    const x = A.X(xOf(t, d)), L = [hill(0, "fa", 0.98, "user", "필요 없는 소식 34건"), hill(d, "ms", 0.62, "env", "필요한 소식 6건")];
+    c.strokeStyle = PA.col("accent-2"); c.lineWidth = 2.4; c.beginPath(); c.moveTo(x, 16); c.lineTo(x, b.b); c.stroke(); c.lineWidth = 1;
+    L.forEach((f) => f());
     if (x > 48) PA.text(c, "← 침묵", x - 6, 12, { size: 11.5, weight: 700, align: "right", color: PA.col("text-dim") }); if (w - x > 60) PA.text(c, "말한다 →", x + 6, 12, { size: 11.5, weight: 700, color: PA.col("text-dim") });
     ptick(c, A.X, b, d);
   }

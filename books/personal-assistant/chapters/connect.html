@@ -232,7 +232,7 @@
     <ol>
       <li>Meta, <a href="https://muse.ai/blog/security-and-safety-for-ai-agents-our-approach-with-muse">Security and safety for AI agents: our approach with Muse</a>. 대리 토큰과 경계에서의 교체</li>
       <li>Anthropic, <a href="https://claude.com/resources/articles/claude-duet-safety-privacy-and-security">Claude Duet의 안전, 프라이버시, 보안</a>. 자리표시자와 바깥의 중계 서버</li>
-      <li>IETF, <a href="https://www.rfc-editor.org/rfc/rfc7636">RFC 7636: PKCE</a> · <a href="https://www.rfc-editor.org/rfc/rfc6749">RFC 6749: OAuth 2.0</a></li>
+      <li>IETF, <a href="https://www.rfc-editor.org/info/rfc7636/">RFC 7636: PKCE</a> · <a href="https://www.rfc-editor.org/info/rfc6749/">RFC 6749: OAuth 2.0</a></li>
       <li><a href="https://modelcontextprotocol.io/">Model Context Protocol</a></li>
       <li>서울신문, <a href="https://go.seoul.co.kr/news/newsView.php?id=20261112500344">피클 카카오톡 연동 중단</a>(2026-11-12) · 뉴스인스페이스, <a href="https://www.newsinspace.kr/news/articleView.html?idxno=2312">코레일 접근 제한과 카카오톡 연동 중단</a></li>
     </ol>
@@ -410,7 +410,7 @@
   function render() {
     const rich = PA.el("fd-s").checked, R = search(PA.el("fd-q").value, rich), top = R[0].s, n = NV[PA.val("fd-n")];
     PA.el("fd-out").innerHTML = R.slice(0, 6).map((r, j) => { const d = D[r.i]; let t = PA.esc(d[1]) + (rich ? ` <span style="color:var(--text-faint)">+ ${PA.esc(d[2])}</span>` : ""); r.hit.sort((a, b) => b.length - a.length).forEach((h) => { t = t.replace(new RegExp(h + "(?![^<]*>)", "g"), "\u0001" + h + "\u0002"); }); t = t.replace(/\u0002\u0001/g, "").replace(/\u0001/g, "<mark>").replace(/\u0002/g, "</mark>"); return `<div class="${r.s > 0 && j < K ? "in" : ""}"><span><b>${d[0]}</b>${t}</span><span><span class="b" style="display:block"><i style="width:${top ? (r.s / Math.max(top, 4)) * 100 : 0}%"></i></span><span style="font-family:var(--mono);font-size:12px">${r.s ? r.s.toFixed(2) : "0"}</span></span></div>`; }).join("");
-    PA.set("fd-o1", top > 0 ? D[R[0].i][0] : "찾지 못함", top > 0 ? "" : "bad"); PA.set("fd-o2", PA.si(n * PER) + " 토큰", n * PER > 200000 ? "bad" : ""); PA.set("fd-o3", PA.si(200 + K * PER) + " 토큰", "good"); cv.redraw();
+    PA.set("fd-o1", top > 0 ? D[R[0].i][0] : "찾지 못함", top > 0 ? "" : "bad"); if (top > 0) PA.el("fd-o1").innerHTML = PA.esc(D[R[0].i][0]).replace(/[._]/g, "$&<wbr>"); PA.set("fd-o2", PA.si(n * PER) + " 토큰", n * PER > 200000 ? "bad" : ""); PA.set("fd-o3", PA.si(200 + K * PER) + " 토큰", "good"); cv.redraw();
   }
   PA.el("fd-q").addEventListener("input", render); PA.el("fd-s").addEventListener("change", render);
   PA.wire(["fd-n"], render, { "fd-n": (v) => PA.fmt(NV[v]) + "개" });

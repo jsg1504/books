@@ -6,7 +6,7 @@
   "use strict";
   const box = document.getElementById("hero");
   if (!box) return;
-  const logEl = box.querySelector(".term-log"), rnd = PA.rng(7), TAU = Math.PI * 2;
+  const logEl = box.querySelector(".term-log"), hintEl = box.querySelector(".hint"), rnd = PA.rng(7), TAU = Math.PI * 2;
   const A0 = 0.55, HOUR = 1.9, FLOOR = -0.5, RING = 1.38, UP = [0, 1, 0];
   const at = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
   const HOME = [0, 0.1, 0], BRAIN = [0, 0.46, 0], MEM = [0, -0.2, 0], GATE = at(A0, 0.76, 0.1), PHONE = at(A0, 1.4, 0.12);
@@ -106,7 +106,6 @@
     loopPath(c, w, h, floor(RING), ang(23), ang(31), 24); c.strokeStyle = C("accent"); c.lineWidth = 4; c.stroke();
     loopPath(c, w, h, floor(RING), ang(7), ang(23), 40); c.strokeStyle = PA.alpha(C("tool"), 0.75); c.lineWidth = 2; c.stroke();
     for (let i = 0; i < 24; i++) { const a = P(at(ang(i), RING, FLOOR)), b = P(at(ang(i), RING - (i % 6 ? 0.05 : 0.12), FLOOR)); c.strokeStyle = C("axis"); c.lineWidth = i % 6 ? 1 : 2; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); }
-    [0, 6, 12, 18].forEach((i) => { const p = P(at(ang(i), RING + 0.17, FLOOR)); PA.text(c, i + "시", p.x, p.y, { size: fs - 1, align: "center", color: C("text-dim"), halo: true }); });
     if (pulse > 0) { loopPath(c, w, h, floor(RING * (1 - pulse)), 0, TAU, 48); c.strokeStyle = PA.alpha(C("tool"), pulse); c.lineWidth = 2.5; c.stroke(); }
     const o = P([0, FLOOR, 0]), now = P(at(ang(hour), RING, FLOOR)); c.strokeStyle = PA.alpha(C("tool"), 0.7); c.lineWidth = 1.6; c.beginPath(); c.moveTo(o.x, o.y); c.lineTo(now.x, now.y); c.stroke(); orb(c, now, C("tool"), 5.5, 0.5);
 
@@ -114,25 +113,57 @@
     SRC.forEach((s) => { const a = P(s.p), b = P(HOME); c.strokeStyle = PA.alpha(C("ctx"), 0.25 + 0.5 * s.flash); c.lineWidth = 1.2; c.setLineDash([3, 5]); c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); c.setLineDash([]); });
     { const a = P(HOME), b = P(PHONE); c.strokeStyle = PA.alpha(C("user"), 0.5); c.lineWidth = 1.2; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); }
 
-    /* 물체: 먼 것부터 */
+    /* 물체: 먼 것부터. 이름표는 모아 두었다가 물체를 다 그린 뒤 맨 위 층에 놓는다(물체 뒤로 숨지 않게) */
+    const T = [], lab = (s, p, own, o = {}) => T.push({ s, x: p.x, y: p.y, own, o: { size: fs, weight: 700, align: "center", halo: true, ...o } });
+    const rectOf = (ps) => { const xs = ps.map((q) => q.x), ys = ps.map((q) => q.y), x = Math.min(...xs), y = Math.min(...ys); return [x, y, Math.max(...xs) - x, Math.max(...ys) - y]; };
+    const corners = (o, ax, hf) => [-1, 1].flatMap((i) => [-1, 1].flatMap((j) => [-1, 1].map((k) => P(add(add(add(o, ax[0], i * hf[0]), ax[1], j * hf[1]), ax[2], k * hf[2])))));
+    const OB = { mem: rectOf(corners([0, -0.33, 0], [X1, UP, Z1], [0.24, 0.118, 0.24])), home: rectOf(corners(HOME, [X1, UP, Z1], [0.27, 0.16, 0.27])), phone: rectOf(corners(PHONE, [N, UP, D], [0.15, 0.27, 0.02])),
+      gate: rectOf(Array.from({ length: 12 }, (_, i) => P(add(add(GATE, GN, Math.cos((i / 12) * TAU) * 0.22), UP, Math.sin((i / 12) * TAU) * 0.26)))) };
+    { const b = P(BRAIN), r = OB.home, x0 = Math.min(r[0], b.x - 12), y0 = Math.min(r[1], b.y - 12); OB.home = [x0, y0, Math.max(r[0] + r[2], b.x + 12) - x0, Math.max(r[1] + r[3], b.y + 12) - y0]; }
+    SRC.forEach((s, i) => (OB["src" + i] = rectOf(corners(s.p, [X1, UP, Z1], [0.085, 0.085, 0.085]))));
     [0, 1, 2].forEach((i) => put([0, -0.42 + i * 0.09, 0], () => solid(c, w, h, [0, -0.42 + i * 0.09, 0], [X1, UP, Z1], [0.24, 0.028, 0.24], C("state"), 0.5 + 0.5 * memHit)));
     put(HOME, () => { solid(c, w, h, HOME, [X1, UP, Z1], [0.27, 0.16, 0.27], C("accent"), 0.3 + 0.55 * awake); });
     put(BRAIN, () => { const p = P(BRAIN); orb(c, p, C("accent"), 8, 0.25 + 0.5 * awake); if (awake > 0.05) { c.strokeStyle = PA.alpha(C("accent"), awake); c.lineWidth = 2; c.beginPath(); c.arc(p.x, p.y, 14 * p.f, hour * 14, hour * 14 + 4); c.stroke(); } });
-    SRC.forEach((s) => put(s.p, () => { const p = P(s.p); solid(c, w, h, s.p, [X1, UP, Z1], [0.085, 0.085, 0.085], C("ctx"), 0.5 + 0.5 * s.flash); PA.text(c, s.n, p.x, p.y - 23 * p.f, { size: fs, weight: 700, align: "center", halo: true }); }));
-    put(GATE, () => { const col = gateHit > 0 ? C("guard") : C("env"); loopPath(c, w, h, (a) => add(add(GATE, GN, Math.cos(a) * 0.22), UP, Math.sin(a) * 0.26), 0, TAU, 30); c.fillStyle = PA.alpha(col, 0.1 + 0.4 * gateHit); c.fill(); c.strokeStyle = col; c.lineWidth = 3 + 3 * gateHit; c.stroke(); const p = P(add(GATE, UP, -0.36)); PA.text(c, "문지기", p.x, p.y, { size: fs, weight: 700, align: "center", halo: true }); });
-    put(PHONE, () => { solid(c, w, h, PHONE, [N, UP, D], [0.15, 0.27, 0.02], C("accent-2"), 0.35 + (bub ? 0.4 : 0)); const p = P(add(PHONE, UP, -0.39)); PA.text(c, "내 휴대폰", p.x, p.y, { size: fs, weight: 700, align: "center", halo: true }); });
+    SRC.forEach((s, i) => put(s.p, () => { const p = P(s.p); solid(c, w, h, s.p, [X1, UP, Z1], [0.085, 0.085, 0.085], C("ctx"), 0.5 + 0.5 * s.flash); lab(s.n, { x: p.x, y: p.y - 23 * p.f }, "src" + i); }));
+    put(GATE, () => { const col = gateHit > 0 ? C("guard") : C("env"); loopPath(c, w, h, (a) => add(add(GATE, GN, Math.cos(a) * 0.22), UP, Math.sin(a) * 0.26), 0, TAU, 30); c.fillStyle = PA.alpha(col, 0.1 + 0.4 * gateHit); c.fill(); c.strokeStyle = col; c.lineWidth = 3 + 3 * gateHit; c.stroke(); lab("문지기", P(add(GATE, UP, -0.36)), "gate"); });
+    put(PHONE, () => { solid(c, w, h, PHONE, [N, UP, D], [0.15, 0.27, 0.02], C("accent-2"), 0.35 + (bub ? 0.4 : 0)); lab("내 휴대폰", P(add(PHONE, UP, -0.39)), "phone"); });
     parts.forEach((q) => { const pos = along(q.path, PA.ease(q.t / q.dur)); Q.push([P(pos).z - 0.3, () => orb(c, P(pos), C(q.col), q.size, 0.45)]); });
     Q.sort((a, b) => b[0] - a[0]).forEach((q) => q[1]());
-    { const b = P([0, 0.68, 0]), m = P(MEM); PA.text(c, "비서의 컴퓨터", b.x, b.y, { size: fs, weight: 700, align: "center", halo: true }); PA.text(c, "기억", m.x - m.s * 0.42, m.y + 10, { size: fs, weight: 700, align: "right", halo: true }); }
+    { const m = P(MEM); lab("비서의 컴퓨터", P([0, 0.68, 0]), "home"); lab("기억", { x: m.x - m.s * 0.42, y: m.y + 10 }, "mem", { align: "right" }); }
+    [0, 6, 12, 18].forEach((i) => lab(i + "시", P(at(ang(i), RING + 0.17, FLOOR)), "", { size: fs - 1, weight: 400, color: C("text-dim") }));
+
+    /* 이름표 층: 오늘 상자, 아래 기록 줄과 안내(HTML), 휴대폰 말풍선, 다른 물체, 먼저 놓인 이름표를 피해 가까운 빈자리에 쓴다 */
+    const pw = small ? 78 : 136, px = w - pw - 16, py = 12, rh = small ? 0 : 18, LEG = [px - 8, py - 4, pw + 16, 26 + rh * 5];
+    const html = (e) => (e && e.offsetParent ? [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight] : null);
+    let BB = null;
+    if (bub) { const p = P(add(PHONE, UP, 0.34)), bw = PA.textW(c, bub.say, { size: fs + 0.5, weight: 600 }) + 24, bh = bub.ask ? 52 : 30; BB = [PA.clamp(p.x - bw / 2, 8, w - bw - 8), Math.max(py + 34 + rh * 5, p.y - bh - 6), bw, bh]; }
+    {
+      const over = (r, U) => U.reduce((s, u) => s + (u ? Math.max(0, Math.min(r[0] + r[2], u[0] + u[2]) - Math.max(r[0], u[0])) * Math.max(0, Math.min(r[1] + r[3], u[1] + u[3]) - Math.max(r[1], u[1])) : 0), 0);
+      const used = [LEG, html(logEl), html(hintEl), BB];
+      T.sort((a, b) => (a.own ? 0 : 1) - (b.own ? 0 : 1)).forEach((t) => {
+        const tw = PA.textW(c, t.s, t.o) + 6, th = t.o.size + 6, bx = (x) => (t.o.align === "right" ? x - tw + 3 : x - tw / 2), mine = OB[t.own];
+        const others = Object.keys(OB).filter((k) => k !== t.own).map((k) => OB[k]), up = mine ? t.y < mine[1] + mine[3] / 2 : true;
+        /* 후보 자리마다 점수를 매긴다: 제자리에서 먼 만큼 + 글자·상자와 겹친 넓이(무겁게) + 물체와 겹친 넓이(가볍게). 자리를 옮기면 자기 물체도 피한다 */
+        let best = null;
+        for (const dx of [0, -tw / 2 - 8, tw / 2 + 8, -tw - 14, tw + 14]) for (const dy of [0, -8, 8, -14, 14, -21, 21, -27, 27, -40, 40]) {
+          const x = t.x + dx, y = t.y + dy, r = [bx(x), y - th / 2, tw, th], g = [r[0] + 3, y - t.o.size / 2, tw - 6, t.o.size];
+          if (g[0] < 1 || g[0] + g[2] > w - 1 || g[1] < 1 || g[1] + g[3] > h - 1) continue;
+          const sc = Math.abs(dx) * 0.8 + Math.abs(dy) + (dy && (dy < 0) !== up ? 6 : 0) + 4 * over(r, used) + 0.6 * (over(g, others) + (dx || dy ? over(g, [mine]) : 0));
+          if (!best || sc < best[3]) best = [x, y, r, sc];
+        }
+        if (!best) best = [t.x, t.y, [bx(t.x), t.y - th / 2, tw, th]];
+        used.push(best[2]); PA.text(c, t.s, best[0], best[1], t.o);
+      });
+    }
 
     /* 오늘 하루 */
-    const pw = small ? 78 : 136, px = w - pw - 16, py = 12, rh = small ? 0 : 18; c.fillStyle = PA.alpha(C("bg-elev"), 0.88); PA.rrect(c, px - 8, py - 4, pw + 16, 26 + rh * 5, 9); c.fill(); c.strokeStyle = C("border"); c.lineWidth = 1; c.stroke();
+    c.fillStyle = PA.alpha(C("bg-elev"), 0.88); PA.rrect(c, px - 8, py - 4, pw + 16, 26 + rh * 5, 9); c.fill(); c.strokeStyle = C("border"); c.lineWidth = 1; c.stroke();
     PA.text(c, "오늘", px, py + 9, { size: fs, weight: 700 }); PA.text(c, PA.hm(hour), px + pw, py + 9, { size: fs + 1, weight: 700, mono: true, align: "right" });
     if (!small) [["깨어남", "tool", "wake"], ["조용히 기록", "state", "quiet"], ["알림", "accent", "tell"], ["승인 요청", "accent-2", "ask"], ["막음", "guard", "stop"]].forEach(([t, k, v], i) => { const y = py + 28 + i * rh; c.fillStyle = C(k); c.beginPath(); c.arc(px + 4, y, 3.5, 0, TAU); c.fill(); PA.text(c, t, px + 13, y, { size: 11, color: C("text-dim") }); PA.text(c, String(cnt[v]), px + pw, y, { size: fs - 0.5, mono: true, align: "right" }); });
 
     /* 휴대폰에 뜬 글 */
     if (bub) {
-      const p = P(add(PHONE, UP, 0.34)), tw = PA.textW(c, bub.say, { size: fs + 0.5, weight: 600 }), bw = tw + 24, bh = bub.ask ? 52 : 30, x = PA.clamp(p.x - bw / 2, 8, w - bw - 8), y = Math.max(py + 34 + rh * 5, p.y - bh - 6), k = bub.ask ? C("accent-2") : C("accent");
+      const [x, y, bw, bh] = BB, k = bub.ask ? C("accent-2") : C("accent");
       c.globalAlpha = Math.min(1, bub.t * 5, (bub.end - bub.t) * 4); c.fillStyle = C("bg-elev"); PA.rrect(c, x, y, bw, bh, 10); c.fill(); c.strokeStyle = k; c.lineWidth = 2; c.stroke(); PA.text(c, bub.say, x + 12, y + 16, { size: fs + 0.5, weight: 600 });
       if (bub.ask) { c.fillStyle = bub.ok ? C("env") : PA.alpha(C("accent-2"), 0.18); PA.rrect(c, x + 12, y + 27, 62, 18, 6); c.fill(); PA.text(c, bub.ok ? "승인했다" : "승인", x + 43, y + 36.5, { size: fs - 0.5, weight: 700, align: "center", color: bub.ok ? C("canvas-bg") : C("text") }); } c.globalAlpha = 1;
     }
