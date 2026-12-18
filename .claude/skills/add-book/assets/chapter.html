@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}} · {{BRAND}}</title>
+<meta name="description" content="【이 장에서 무엇을 실험으로 보는지 한두 문장】">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<style>
+  /* 이 장에서만 쓰는 스타일. 여러 장이 쓰면 css/style.css로 옮긴다 */
+</style>
+</head>
+<body data-root="../" data-chapter="{{SLUG}}">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter {{NUM}}</div>
+    <h1>{{TITLE}}</h1>
+    <p class="lead">【독자가 아는 장면에서 시작해, 이 장이 풀 질문을 세 문장 안팎으로 던진다.】</p>
+    <ul class="objectives">
+      <li>【이 장을 읽고 나면 할 수 있는 일 1】</li>
+      <li>【… 2】</li>
+      <li>【… 3】</li>
+    </ul>
+  </header>
+
+  <!-- 장의 구성: 절 네댓 개, 그림(figure.diagram) 셋 이상, 실험(.sim) 넷, 핵심 정리, 퀴즈 넷 이상, 출처.
+       절 하나 = 짧은 글 → 그림 또는 공식 → 실험. 아래 절을 본보기로 복제해 쓴다. -->
+  <section id="【절-id】">
+    <h2>【절 제목】</h2>
+    <p>【본문. 처음 나오는 용어는 <span class="term">용어</span><span class="en">English term</span>처럼 쓴다. 주장마다 출처를 단다.<sup class="ref"><a href="#sources">1</a></sup>】</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 260" role="img" aria-label="【그림 전체를 글로 설명한다】">
+        <defs><marker id="a{{N}}1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g transform="translate(20,70)"><rect width="220" height="110" rx="12" class="soft-tool"/><text x="110" y="50" text-anchor="middle" class="t-b">【왼쪽】</text><text x="110" y="74" text-anchor="middle" class="t-dim">【설명】</text></g>
+        <path d="M244 125H612" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a{{N}}1)"/>
+        <g transform="translate(620,70)"><rect width="220" height="110" rx="12" class="f-acc-soft"/><text x="110" y="50" text-anchor="middle" class="t-b">【오른쪽】</text><text x="110" y="74" text-anchor="middle" class="t-dim">【설명】</text></g>
+        <text x="430" y="240" text-anchor="middle" class="t-dim">【그림이 말하는 한 문장】</text>
+      </svg>
+      <figcaption><b>그림 {{N}}-1.</b> 【그림 설명】</figcaption>
+    </figure>
+    <div class="formula"><div class="eq">【y】 = 【식】</div>
+      <div class="where">【기호의 뜻과 숫자 예. 실험의 모형 함수와 같은 식이어야 한다.】</div></div>
+    <div class="sim" id="sim-sample">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>【실험 제목】</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="sp-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>【모드】</span><div class="seg" id="sp-m"><button data-v="lin" class="on">【직선】</button><button data-v="sq">【제곱】</button></div></div>
+          <label class="ctrl"><span>【입력 a】 <output id="sp-a-out"></output></span><input type="range" id="sp-a" min="0" max="10" step="0.5" value="4"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">【결과 y】</span><span class="v" id="sp-o1">—</span></div>
+        <div class="stat"><span class="k">【판정】</span><span class="v" id="sp-o2">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 【기본값에서 무엇이 보이는지, 숫자와 함께】 ② 【무엇을 옮기면 무엇이 바뀌는지】 ③ 【양 끝에서 무너지는 지점】 (숫자는 {{NS}}.sample로 검산한다)</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>【핵심 1】</li>
+      <li>【핵심 2】</li>
+      <li>【핵심 3】</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <!-- 문항마다 보기 셋, 정답 하나(data-correct). 정답 위치를 문항마다 바꾼다. 해설은 왜 그런지 한두 문장. -->
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 【질문】</p><div class="opts">
+        <button class="opt" data-correct>【정답】</button>
+        <button class="opt">【그럴듯한 오답】</button>
+        <button class="opt">【그럴듯한 오답】</button>
+      </div><div class="quiz-exp">【해설】</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>【기관 또는 저자】, <a href="https://example.org/">【문서 제목】</a>【(날짜). 무엇의 근거인지】</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 【실험 제목】 ---------------- */
+(function () {
+  /* 모형. 본문, 공식, "해볼 것"의 숫자는 이 함수로 검산한다. 실측이 아니면 본문에 단순화한 모형이라고 밝힌다. */
+  const mode = {{NS}}.seg("sp-m", () => up());
+  function model(a = {{NS}}.val("sp-a"), m = mode()) {
+    const y = m === "sq" ? a * a : 2 * a;
+    return { a, y, big: y >= 50 };
+  }
+  {{NS}}.sample = model;
+  const cv = {{NS}}.canvas("sp-cv", { height: 230, draw });
+  function draw(c, w, h) {
+    const r = model(), ax = {{NS}}.axes(c, { box: { l: 48, t: 14, r: w - 16, b: h - 40 }, x: [0, 10], y: [0, 100], xt: [0, 2, 4, 6, 8, 10], yt: [0, 50, 100], xl: "a", yl: "y" });
+    const pts = [];
+    for (let a = 0; a <= 10.001; a += 0.25) pts.push([ax.X(a), ax.Y(model(a).y)]);
+    {{NS}}.line(c, pts, {{NS}}.col("accent"), 2);
+    c.fillStyle = {{NS}}.col(r.big ? "guard" : "env");
+    c.beginPath(); c.arc(ax.X(r.a), ax.Y(r.y), 6, 0, Math.PI * 2); c.fill();
+  }
+  const up = {{NS}}.wire(["sp-a"], () => {
+    const r = model();
+    {{NS}}.set("sp-o1", {{NS}}.fmt(r.y, 1));
+    {{NS}}.set("sp-o2", r.big ? "큼" : "작음", r.big ? "bad" : "good");
+    cv.redraw();
+  });
+})();
+</script>
+</body>
+</html>

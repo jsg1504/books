@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: scaffolds-approved-book
+context:
+  scaffold_script: clone-repo.sh
+expected_outcome: |
+  A new book skeleton at books/robot-learning/ cloned from the latest custom book: book.json
+  (custom format, not yet published), index.html, css/style.css, js/common.js and one page per
+  chapter for intro, data, policy and sim2real. common.js uses a new namespace, the RobotBook
+  name, the robotbook-theme key and the four chapters in order, with no leftovers of the source
+  book's namespace, theme key or name. The shelf build with drafts includes the book, its pages
+  load in a browser without console errors, and nothing is committed, pushed or changed outside
+  the new folder.

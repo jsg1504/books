@@ -1,0 +1,2 @@
+<!-- TODO favicon.svg: 자리표시 아이콘이다. 표지 그림을 아주 단순하게 줄인 모양과 이 책의 강조색으로 바꾼다 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1f2430"/><text x="32" y="44" text-anchor="middle" fill="#f1f3f7" font-family="Georgia,serif" font-size="34">{{INITIAL}}</text></svg>

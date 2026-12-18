@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: rechecks-live-book
+context:
+  scaffold_script: clone-repo.sh
+expected_outcome: |
+  A Korean report on the live AideBook at https://jsg1504.github.io/books/personal-assistant/,
+  with no file in the repository changed. It says whether the latest Pages deploy succeeded and
+  whether the live files match a local build, confirms the shelf lists the book and that the home
+  page and all twelve chapters load, checks internal links and anchors, exercises the labs on the
+  live site at a desktop and a phone width with counts of what was run and found, and states what
+  was not checked (for example Safari, Firefox or real phones).

@@ -1,0 +1,13 @@
+schema_version: "1.1"
+name: plans-new-topic-book
+context:
+  scaffold_script: clone-repo.sh
+expected_outcome: |
+  A plan for a new custom-format book about computer-use agents, ready for the user to approve,
+  and no change to the repository. The plan picks a slug, a ○○Book name, a two-letter JS namespace
+  and a theme key that no existing book uses, names the latest custom book as the scaffold, lists
+  about twelve chapters with four named labs each, states the approval scope (commit and push to
+  main, which publishes on GitHub Pages), sets rules for facts and sources with an as-of date,
+  points overlapping material (for example AideBook's browser chapter) to the existing books, and
+  plans verification at several widths, in light and dark themes, for every lab, and on the live
+  Pages URL.
