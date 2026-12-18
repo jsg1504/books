@@ -340,10 +340,14 @@
     buildShell();
     initQuiz();
   });
-  // 상단 바·목차·캔버스가 붙으며 레이아웃이 바뀌므로, 다 그려진 뒤 해시 위치로 다시 이동한다
+  // 상단 바·목차·캔버스가 붙으며 레이아웃이 바뀌므로, 다 그려진 뒤 해시 위치로 다시 이동한다.
+  // 처음 온 방문자는 글꼴이 load 뒤에 도착해 위쪽 글 높이가 또 바뀐다. 글꼴이 준비되면 한 번 더 맞춘다.
   window.addEventListener("load", () => {
     if (location.hash.length < 2) return;
     const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    if (target) target.scrollIntoView({ block: "start", behavior: "instant" });
+    if (!target) return;
+    const go = () => target.scrollIntoView({ block: "start", behavior: "instant" });
+    go();
+    if (document.fonts) document.fonts.ready.then(() => requestAnimationFrame(go));
   });
 })();
