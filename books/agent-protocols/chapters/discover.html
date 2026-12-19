@@ -10,6 +10,8 @@
 <script src="../js/common.js"></script>
 <script src="../js/proto.js"></script>
 <style>
+/* 휴대폰에서는 긴 JSON보다 판정이 먼저 오게 한다 */
+@media (max-width: 700px) { #sim-sign .stage > div:last-child { order: -1; } }
 .sgsrc { font-family: var(--mono); font-size: 12.5px; line-height: 1.5; resize: vertical; }
 .cap-s { margin: 0 0 6px; font-size: 13.5px; color: var(--text-dim); }
 #sg-c { min-height: 110px; overflow-wrap: anywhere; white-space: pre-wrap; }

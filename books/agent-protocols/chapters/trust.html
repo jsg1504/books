@@ -10,6 +10,8 @@
 <script src="../js/common.js"></script>
 <script src="../js/proto.js"></script>
 <style>
+/* 휴대폰에서는 판정과 표가 먼저, 긴 정의 두 벌은 그 아래로 */
+@media (max-width: 700px) { #sim-rug .sim-body { display: flex; flex-direction: column; } #sim-rug .mdj { order: 9; } #sim-rug .twrap { width: 100%; } }
 .mdj b { font-size: 13.5px; color: var(--text-dim); } .mdj .jsonbox, .mdj .ckl { margin-top: 6px; } .mdj .ckl b { color: inherit; }
 .fp { display: block; margin-top: 6px; font-size: 12px; overflow-wrap: anywhere; } .rgt { display: table !important; } .rgt td, .rgt th { text-align: center; } .rgt td:first-child, .rgt th:first-child { text-align: left; } .rgt tr.on td { background: color-mix(in srgb, var(--accent) 9%, var(--bg-elev)); } .rgt .g { color: var(--env); font-weight: 700; } .rgt .b { color: var(--guard); font-weight: 700; } .rgt .w { color: var(--accent-2); font-weight: 700; }
 .srv { margin: 0 0 12px; font-size: 15px; } .hkl { display: block; margin: 14px 0 6px; font-size: 14px; color: var(--text-dim); }

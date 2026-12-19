@@ -10,6 +10,8 @@
 <script src="../js/common.js"></script>
 <script src="../js/proto.js"></script>
 <style>
+/* 좁은 화면에서는 조작과 판정이 붙어 있게, 긴 위임장은 그 아래로 */
+@media (max-width: 900px) { #sim-mandate .sim-controls { order: -1; } }
 .mdj b { font-size: 13.5px; color: var(--text-dim); } .mdj .jsonbox, .mdj .ckl { margin-top: 6px; }
 .sdl { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px; margin-top: 14px; } .sdl button { text-align: left; border: 1px solid var(--border); border-left: 4px solid var(--user); background: var(--bg); color: var(--text); border-radius: 10px; padding: 9px 12px; cursor: pointer; font: inherit; min-width: 0; } .sdl button[aria-pressed="true"] { border-left-color: var(--env); background: color-mix(in srgb, var(--env) 8%, var(--bg-elev)); }
 .sdl b { font-size: 14.5px; } .sdl small { display: block; font-size: 12px; color: var(--text-dim); } .sdl code { display: block; font-size: 11px; color: var(--text-faint); background: none; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
