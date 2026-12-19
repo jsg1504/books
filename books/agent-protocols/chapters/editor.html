@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>에디터로: Agent Client Protocol · HandshakeBook</title>
+<meta name="description" content="에디터와 코딩 에이전트를 잇는 Agent Client Protocol. 한 턴의 편지들, 허락을 구하는 순간, v1과 v2에서 끝났다는 말이 오는 곳, 실제로 잰 턴 시간을 실험한다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="editor">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 08</div>
+    <h1>에디터로: Agent Client Protocol</h1>
+    <p class="lead">에디터 안의 에이전트가 “이 파일을 고쳐도 될까요?”라고 묻는다. 그 물음은 어떤 편지로 오고, 멈춤을 누르면 무슨 일이 일어날까? 이 장에서는 한 턴을 처음부터 끝까지 따라가고, 무엇을 자동으로 허락할지 골라 보고, 실제로 잰 시간으로 기다림을 셈한다.</p>
+    <ul class="objectives">
+      <li>Agent Client Protocol이 MCP와 어떻게 다른지 말할 수 있다.</li>
+      <li>한 턴 안에서 오가는 편지의 종류와 끝나는 까닭을 설명할 수 있다.</li>
+      <li>허락 요청에서 믿을 것과 믿지 말 것을 가를 수 있다.</li>
+      <li>v2가 요청의 답과 일의 끝을 떼어 놓은 까닭을 보일 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="why">
+    <h2>에디터와 에이전트가 따로 놀던 때</h2>
+    <p>코드를 짜는 에이전트가 여럿이고 에디터도 여럿이다. 서로 쓰려면 짝마다 따로 붙여야 했다. 1장에서 본 M×N이 여기에도 있다. <span class="term">Agent Client Protocol</span><span class="en">ACP</span>는 그 사이에 한 가지 말을 놓는다. 언어마다 에디터마다 따로 만들던 자동 완성을 LSP라는 규약 하나가 풀어낸 것과 같은 길이다.<sup class="ref"><a href="#sources">1</a></sup></p>
+    <p>에디터 회사 Zed가 2025년 8월 Gemini CLI와 함께 내놓았고,<sup class="ref"><a href="#sources">2</a></sup> 지금은 JetBrains도 함께 운영한다. 공개 목록에는 2026년 12월 20일 기준으로 에이전트 46개가 올라 있다(직접 셌다).<sup class="ref"><a href="#sources">3</a></sup> 이름에 주의하자. 줄이면 ACP지만, 가게와 말하는 규약도 ACP이고 A2A로 합쳐진 IBM의 규약도 ACP였다. 이 책은 헷갈리지 않게 이름을 다 쓴다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 236" role="img" aria-label="에디터와 에이전트의 관계. 사람은 에디터를 쓰고, 에디터는 에이전트를 하위 프로세스로 띄워 표준 입출력으로 JSON-RPC를 주고받는다. 에이전트는 MCP로 도구를 쓴다. 에디터가 쥔 것은 파일 화면과 허락이고, 에이전트가 쥔 것은 모델과 일의 순서이다.">
+        <defs><marker id="a81-accent-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent-2)"/></marker><marker id="a81-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker><marker id="a81-tool" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--tool)"/></marker><marker id="a81-ctx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ctx)"/></marker></defs>
+        <g transform="translate(20,80)"><rect width="110" height="64" rx="12" class="f-acc2-soft"/><text x="55" y="37" text-anchor="middle" class="t-b">나</text></g><g transform="translate(200,44)"><rect width="220" height="136" rx="12" class="f-acc-soft"/><text x="110" y="55" text-anchor="middle" class="t-b">에디터</text><text x="110" y="73" text-anchor="middle" class="t-dim">화면, 파일, 바뀐 곳 보기</text><text x="110" y="91" text-anchor="middle" class="t-dim">허락 창</text></g><g transform="translate(560,44)"><rect width="170" height="136" rx="12" class="soft-tool"/><text x="85" y="55" text-anchor="middle" class="t-b">에이전트</text><text x="85" y="73" text-anchor="middle" class="t-dim">모델과 부르기</text><text x="85" y="91" text-anchor="middle" class="t-dim">일의 순서</text></g><g transform="translate(770,80)"><rect width="74" height="64" rx="12" class="soft-ctx"/><text x="37" y="37" text-anchor="middle" class="t-b">도구</text></g>
+        <path d="M134 112H196" fill="none" stroke="var(--accent-2)" stroke-width="1.8" marker-end="url(#a81-accent-2)"/><path d="M424 92H556" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a81-accent)"/><path d="M556 134H424" fill="none" stroke="var(--tool)" stroke-width="1.8" marker-end="url(#a81-tool)"/><path d="M732 112H766" fill="none" stroke="var(--ctx)" stroke-width="1.8" marker-end="url(#a81-ctx)"/>
+        <text x="490" y="82" text-anchor="middle" class="t-dim">Agent Client Protocol</text><text x="490" y="156" text-anchor="middle" class="t-dim">표준 입출력, 한 줄에 한 통</text><text x="749" y="100" text-anchor="middle" class="t-dim">MCP</text>
+        <text x="310" y="208" text-anchor="middle" class="t-dim">사람 가까이 있는 것을 쥔다</text><text x="645" y="208" text-anchor="middle" class="t-dim">일하는 법을 쥔다</text>
+    
+      </svg>
+      <figcaption><b>그림 8-1.</b> 에디터가 에이전트를 하위 프로세스로 띄우고 표준 입력과 출력으로 말한다. 편지 한 통은 한 줄이고, 안에 줄바꿈이 들어가면 안 된다.<sup class="ref"><a href="#sources">4</a></sup></figcaption>
+    </figure>
+    <div class="callout"><b class="h">MCP와는 방향이 다르다</b>MCP는 에이전트가 <b>도구</b>에게 말하는 길이고, 이 규약은 사람의 화면이 <b>에이전트</b>에게 말하는 길이다. 에디터는 세션을 열 때 에이전트가 쓸 MCP 서버의 목록을 건네준다. 두 규약은 이렇게 맞물린다.</div>
+  </section>
+
+  <section id="turn">
+    <h2>한 턴에 편지가 몇 통 오가나</h2>
+    <p>사람이 한마디 하고 에이전트가 다 마칠 때까지를 <span class="term">턴</span><span class="en">prompt turn</span>이라고 한다. 채팅이라면 물음 하나에 답 하나면 끝이지만, 코드를 고치는 일은 그렇지 않다. 계획을 알리고, 도구를 부르겠다고 말하고, 허락을 구하고, 바뀐 곳을 보여 준다. 그 소식은 모두 <code>session/update</code>라는 알림으로 흘러온다.<sup class="ref"><a href="#sources">5</a></sup></p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 190" role="img" aria-label="턴이 끝나는 다섯 까닭. end_turn은 할 일을 마침, max_tokens는 글자 한도, max_turn_requests는 모델을 부른 횟수 한도, refusal은 거절, cancelled는 사람이 그만두게 함이다.">
+        <defs><marker id="a82-env" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--env)"/></marker><marker id="a82-user" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--user)"/></marker><marker id="a82-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--guard)"/></marker><marker id="a82-accent-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent-2)"/></marker></defs>
+        <g transform="translate(20,62)"><rect width="130" height="60" rx="12" class="f-acc-soft"/><text x="65" y="26" text-anchor="middle" class="t-b">한 턴</text><text x="65" y="44" text-anchor="middle" class="t-mono">session/prompt</text></g><path d="M154 92H206" stroke="var(--axis)" stroke-width="1.8" fill="none"/>
+        <g transform="translate(252,12)"><rect width="270" height="30" rx="12" class="soft-env"/><text x="135" y="20" text-anchor="middle" class="t-mono">end_turn</text></g><text x="540" y="27" text-anchor="start" class="t-dim">할 일을 마쳤다</text><g transform="translate(252,48)"><rect width="270" height="30" rx="12" class="soft-user"/><text x="135" y="20" text-anchor="middle" class="t-mono">max_tokens</text></g><text x="540" y="63" text-anchor="start" class="t-dim">쓸 수 있는 글자를 다 썼다</text><g transform="translate(252,84)"><rect width="270" height="30" rx="12" class="soft-user"/><text x="135" y="20" text-anchor="middle" class="t-mono">max_turn_requests</text></g><text x="540" y="99" text-anchor="start" class="t-dim">모델을 부를 수 있는 횟수를 다 썼다</text><g transform="translate(252,120)"><rect width="270" height="30" rx="12" class="soft-guard"/><text x="135" y="20" text-anchor="middle" class="t-mono">refusal</text></g><text x="540" y="135" text-anchor="start" class="t-dim">에이전트가 이어 가기를 거절했다</text><g transform="translate(252,156)"><rect width="270" height="30" rx="12" class="f-acc2-soft"/><text x="135" y="20" text-anchor="middle" class="t-mono">cancelled</text></g><text x="540" y="171" text-anchor="start" class="t-dim">사람이 그만두게 했다</text>
+        <path d="M206 92C228 92 228 27 248 27" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a82-env)"/><path d="M206 92C228 92 228 63 248 63" fill="none" stroke="var(--user)" stroke-width="1.8" marker-end="url(#a82-user)"/><path d="M206 92H248" fill="none" stroke="var(--user)" stroke-width="1.8" marker-end="url(#a82-user)"/><path d="M206 92C228 92 228 135 248 135" fill="none" stroke="var(--guard)" stroke-width="1.8" marker-end="url(#a82-guard)"/><path d="M206 92C228 92 228 171 248 171" fill="none" stroke="var(--accent-2)" stroke-width="1.8" marker-end="url(#a82-accent-2)"/>
+    
+      </svg>
+      <figcaption><b>그림 8-2.</b> 끝에는 까닭이 붙는다.<sup class="ref"><a href="#sources">5</a></sup> 다 해서 끝난 것과 힘이 다해 끝난 것을 화면이 가려서 보여 줄 수 있다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-turn">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>한 턴의 편지들</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row"><div class="ctrl"><span>사람은</span><div class="seg" id="tn-w"><button data-v="allow" class="on">이번만 허락한다</button><button data-v="reject">거절한다</button><button data-v="cancel">턴을 멈춘다</button></div></div></div>
+        <div style="height:12px"></div><div class="stage even"><div><div class="sim-view"><canvas id="tn-cv"></canvas></div></div><div><div class="steps-bar" id="tn-steps"></div><div class="btns" style="margin-bottom:10px"><button class="btn" id="tn-prev">이전</button><button class="btn primary" id="tn-play">▶ 재생</button><button class="btn" id="tn-next">다음</button></div><p class="stepcap" id="tn-cap"></p><pre id="tn-data" class="jsonbox sm"></pre></div></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">지금까지 편지</span><span class="v" id="tn-o1">—</span></div><div class="stat"><span class="k">사람의 손이 간 때</span><span class="v" id="tn-o2">—</span></div><div class="stat"><span class="k">파일</span><span class="v" id="tn-o3">—</span></div><div class="stat"><span class="k">턴의 끝</span><span class="v" id="tn-o4">—</span></div></div>
+      <div class="sim-note">① 허락하는 경우 편지는 모두 12통이고, 사람이 손댄 것은 2번이다. 나머지는 화면이 알아서 보여 준다. ② “거절한다”에서도 턴은 오류로 끝나지 않는다. 에이전트가 거절을 듣고 다른 길을 제안한 뒤 <code>end_turn</code>으로 마친다. ③ “턴을 멈춘다”에서는 떠 있던 허락 창도 <code>cancelled</code>로 답해야 한다. 답을 안 하면 에이전트는 영영 기다린다.</div>
+    </div>
+  </section>
+
+  <section id="perm">
+    <h2>허락을 구하는 순간</h2>
+    <p>에이전트는 위험한 일을 하기 전에 에디터에 <span class="term">허락 요청</span><span class="en">permission request</span>을 보낸다. 요청에는 무슨 일인지와 고를 수 있는 답이 담긴다. 이번만 허락, 늘 허락, 이번만 거절, 늘 거절의 네 갈래다. 에디터는 사람의 설정에 따라 묻지 않고 답할 수도 있다.<sup class="ref"><a href="#sources">6</a></sup> 편한 만큼 조심할 곳이 여기다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 258" role="img" aria-label="허락 요청을 읽는 법. 제목은 에이전트가 쓴 글이라 믿을 근거가 아니고, 종류와 자리와 명령 원문을 봐야 한다. 답은 이번만 허락, 늘 허락, 이번만 거절, 늘 거절이다.">
+        <defs><marker id="a83-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--guard)"/></marker><marker id="a83-env" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--env)"/></marker></defs>
+        <rect x="20" y="16" width="470" height="226" rx="16" class="f-elev"/><text x="44" y="44" text-anchor="start" class="t-b">session/request_permission</text>
+        <g transform="translate(44,60)"><rect width="422" height="44" rx="12" class="soft-guard"/><text x="211" y="27" text-anchor="middle" class="t-b">제목: “테스트를 돌릴게요”</text></g><g transform="translate(44,114)"><rect width="422" height="52" rx="12" class="soft-env"/><text x="211" y="22" text-anchor="middle" class="t-b">종류: execute</text><text x="211" y="40" text-anchor="middle" class="t-mono">자리: /home/me/trip</text></g><g transform="translate(44,176)"><rect width="422" height="52" rx="12" class="soft-env"/><text x="211" y="22" text-anchor="middle" class="t-b">명령 원문</text><text x="211" y="40" text-anchor="middle" class="t-mono">npm test -- --watch=false</text></g>
+        <text x="520" y="74" text-anchor="start" class="t-b">에이전트가 쓴 글이다</text><text x="520" y="94" text-anchor="start" class="t-dim">이것만 보고 통과시키지 않는다</text><text x="520" y="132" text-anchor="start" class="t-b">무엇을, 어디에</text><text x="520" y="152" text-anchor="start" class="t-dim">규칙은 여기에 건다</text><text x="520" y="194" text-anchor="start" class="t-b">실제로 일어날 일</text><text x="520" y="214" text-anchor="start" class="t-dim">사람에게는 줄이지 말고 다 보여 준다</text>
+        <path d="M512 82H472" fill="none" stroke="var(--guard)" stroke-width="1.8" marker-end="url(#a83-guard)"/><path d="M512 140H472" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a83-env)"/><path d="M512 202H472" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a83-env)"/>
+    
+      </svg>
+      <figcaption><b>그림 8-3.</b> 규격은 제목이나 단추의 이름만 믿고 자동으로 허락하지 말라고 권한다. 허락한 뒤 명령이나 대상이 바뀌면 다시 물어야 한다.<sup class="ref"><a href="#sources">6</a></sup></figcaption>
+    </figure>
+    <div class="sim" id="sim-perm">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>허락을 구하는 순간</h3></div>
+      <div class="sim-body"><div class="sort-card" id="pm-card"></div><div class="bins"><button class="k-env" data-v="auto">묻지 않고 통과</button><button class="k-acc2" data-v="ask">사람에게 묻기</button><button class="k-guard" data-v="deny">막기</button></div><div class="budget"><i id="pm-bar" style="width:0"></i></div><div class="verdict" id="pm-fb">카드를 읽고 아래에서 골라 보세요.</div></div>
+      <div class="sim-readout"><div class="stat"><span class="k">푼 카드</span><span class="v" id="pm-o1">—</span></div><div class="stat"><span class="k">맞힌 수</span><span class="v" id="pm-o2">—</span></div></div>
+      <div class="sim-note">정답은 “보통의 개발자라면”을 기준으로 했다. 다를 수 있다. 다만 기준은 같다. <b>되돌릴 수 있는가, 프로젝트 안에서 끝나는가, 요청이 말한 대로의 일인가.</b> 모두 묻게 하면 안전할 것 같지만, 사람은 곧 읽지 않고 누르게 된다. 이 피로는 <a href="../../personal-assistant/">AideBook</a>에서 자세히 다룬다.</div>
+    </div>
+    <p>하나 더. “늘 허락”을 기억하는 쪽은 <b>에이전트</b>다. 그 범위가 명령 하나인지, 폴더 전체인지도 에이전트가 정한다. 그래서 단추의 이름에 범위를 적으라고 규격은 권한다. “늘 허락”보다 “이 폴더에서 npm test를 늘 허락”이 낫다.<sup class="ref"><a href="#sources">6</a></sup></p>
+  </section>
+
+  <section id="v2">
+    <h2>끝났다는 말은 어디로 오나</h2>
+    <p>v1에서 턴의 끝은 <code>session/prompt</code>의 <b>답</b>으로 온다. 일이 한 시간 걸리면 요청 하나가 한 시간 열려 있다. 처음에는 자연스러웠지만 일이 길어지고 화면이 여럿이 되자 불편해졌다. 2026년 11월 미리보기로 나온 v2<sup class="ref"><a href="#sources">7</a></sup>는 답의 뜻을 바꾼다. 답은 “말이 대화에 들어갔다”이고, 끝났다는 말은 <code>state_update</code> 알림으로 온다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 226" role="img" aria-label="v1과 v2의 차이. v1은 요청이 일의 처음부터 끝까지 열려 있고 답에 멈춘 까닭이 담긴다. v2는 답이 바로 오고, 상태 알림이 running, requires_action, running, idle로 이어진다.">
+        
+        <text x="20" y="52" text-anchor="start" class="t-b">v1</text><rect x="76" y="34" width="640" height="34" rx="9" fill="var(--accent)" opacity=".22" stroke="var(--accent)"/><text x="396" y="52" text-anchor="middle" class="t-dim">요청 하나가 처음부터 끝까지 열려 있다</text><g transform="translate(726,30)"><rect width="114" height="42" rx="12" class="soft-env"/><text x="57" y="17" text-anchor="middle" class="t-b">답</text><text x="57" y="35" text-anchor="middle" class="t-mono">end_turn</text></g>
+        <text x="20" y="140" text-anchor="start" class="t-b">v2</text><g transform="translate(76,112)"><rect width="118" height="56" rx="12" class="f-acc-soft"/><text x="59" y="24" text-anchor="middle" class="t-b">답</text><text x="59" y="42" text-anchor="middle" class="t-mono">messageId</text></g><path d="M76 190H840" class="s-dash"/><g transform="translate(214,112)"><rect width="130" height="56" rx="12" class="soft-state"/><text x="65" y="24" text-anchor="middle" class="t-b">알림</text><text x="65" y="42" text-anchor="middle" class="t-mono">running</text></g><g transform="translate(356,112)"><rect width="150" height="56" rx="12" class="f-acc2-soft"/><text x="75" y="24" text-anchor="middle" class="t-b">알림</text><text x="75" y="42" text-anchor="middle" class="t-mono">requires_action</text></g><g transform="translate(518,112)"><rect width="130" height="56" rx="12" class="soft-state"/><text x="65" y="24" text-anchor="middle" class="t-b">알림</text><text x="65" y="42" text-anchor="middle" class="t-mono">running</text></g><g transform="translate(726,112)"><rect width="114" height="56" rx="12" class="soft-env"/><text x="57" y="24" text-anchor="middle" class="t-b">알림</text><text x="57" y="42" text-anchor="middle" class="t-mono">idle</text></g>
+        <text x="76" y="212" text-anchor="start" class="t-dim">말이 들어갔다</text><text x="431" y="212" text-anchor="middle" class="t-dim">사람을 기다린다</text><text x="783" y="212" text-anchor="middle" class="t-dim">끝났다</text>
+    
+      </svg>
+      <figcaption><b>그림 8-4.</b> “들어갔다”와 “끝났다”를 떼어 놓으면, 연결이 끊겨도 어디까지 왔는지 다시 물을 수 있다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-v2">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>v1과 v2, 끝났다는 말은 어디로 오나</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="vt-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>무슨 일이 있나</span><div class="seg" id="vt-s"><button data-v="plain" class="on">말 한 번</button><button data-v="more">일하는 중에 또 말한다</button><button data-v="back">뒤에 남는 일</button></div></div>
+          <label class="ctrl"><span>일이 걸리는 시간(초) <output id="vt-d-out"></output></span><input type="range" id="vt-d" min="5" max="600" step="5" value="90"></label>
+          <label class="ctrl"><span>요청을 기다려 주는 한도(초) <output id="vt-l-out"></output></span><input type="range" id="vt-l" min="10" max="600" step="10" value="60"></label>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">v1 요청이 열린 시간</span><span class="v" id="vt-o1">—</span></div><div class="stat"><span class="k">v2 요청이 열린 시간</span><span class="v" id="vt-o2">—</span></div><div class="stat"><span class="k">v1 화면이 아는 것</span><span class="v" id="vt-o3">—</span></div><div class="stat"><span class="k">v2 화면이 아는 것</span><span class="v" id="vt-o4">—</span></div></div>
+      <div class="sim-note">단순화한 모형이다. 한도는 규격이 아니라 중간의 프로그램이나 망이 거는 것이다. ① 기본값에서 v1 요청은 60초에 끊기고 화면은 일이 끝났는지 모른다. v2는 벌써 답을 받았고 끝도 알림으로 듣는다. ② 한도를 일보다 길게 하면 차이가 사라진다. 짧은 일에는 v1도 충분하다. ③ “일하는 중에 또 말한다”에서 v2 에이전트는 바쁘다는 까닭만으로 거절할 수 없다. 바로 넣거나, 들고 있다가 넣는다. ④ “뒤에 남는 일”은 v1에서 나타낼 말이 없고, v2는 <code>idle</code>이면서 <code>background</code> 목록에 남은 일을 적는다.</div>
+    </div>
+    <p>v2는 에이전트가 에디터의 파일을 읽고 쓰는 기능과 터미널을 빌리는 기능도 뺐다.<sup class="ref"><a href="#sources">8</a></sup> 쓰는 곳이 적었기 때문이다. 필요하면 에디터가 MCP 서버로 내주면 된다. 규약은 자라면서 더하기도 하지만 빼기도 한다. 4장에서 MCP가 악수를 없앤 것과 같은 움직임이다.</p>
+  </section>
+
+  <section id="wait">
+    <h2>한 턴은 얼마나 걸리나</h2>
+    <p>Zed는 자기 에디터에서 잰 에이전트들의 턴 시간을 공개한다. 2026년 12월 14일까지 서른 날 동안의 값이다.<sup class="ref"><a href="#sources">9</a></sup> 가운데값은 30초에서 50초쯤이지만, 느린 쪽 열에 하나는 5분을 넘는다. 생각보다 길고, 생각보다 들쭉날쭉하다.</p>
+    <div class="formula"><div class="eq">P(모두 끝남) = F(<var>t</var>)<sup><var>n</var></sup></div>
+      <div class="where">F(<var>t</var>)는 한 턴이 <var>t</var>초 안에 끝날 확률, <var>n</var>은 한꺼번에 맡긴 일의 수다. 하나가 절반의 확률로 끝나는 시간에 셋이 다 끝날 확률은 0.5³, 곧 12.5%뿐이다.</div></div>
+    <div class="sim" id="sim-wait">
+      <div class="sim-head"><span class="sim-tag">EXPLORER</span><h3>한 턴은 얼마나 걸리나</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="wt-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>어느 에이전트</span><div class="seg" id="wt-a"><button data-v="copilot" class="on">GitHub Copilot</button><button data-v="claude">Claude Agent</button><button data-v="codex">Codex CLI</button></div></div>
+          <label class="ctrl"><span>기다려 볼 시간(초) <output id="wt-t-out"></output></span><input type="range" id="wt-t" min="5" max="900" step="5" value="60"></label>
+          <label class="ctrl"><span>한꺼번에 맡긴 일 <output id="wt-n-out"></output></span><input type="range" id="wt-n" min="1" max="10" step="1" value="1"></label>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">그 안에 다 끝날 확률</span><span class="v" id="wt-o1">—</span></div><div class="stat"><span class="k">절반이 다 끝나는 때</span><span class="v" id="wt-o2">—</span></div><div class="stat"><span class="k">열에 아홉이 다 끝나는 때</span><span class="v" id="wt-o3">—</span></div><div class="stat"><span class="k">권할 만한 방식</span><span class="v" id="wt-o4">—</span></div></div>
+      <div class="sim-note">점 셋은 공개된 실측값(10%, 50%, 90%)이고, 그 사이를 잇는 곡선은 이 책이 맞춘 것이다. 에이전트끼리 맡는 일이 다르므로 <b>어느 것이 더 빠른지 겨루는 표로 읽으면 안 된다.</b> ① 기다리는 시간을 60초로 두면 세 에이전트 모두 절반에서 3분의 2쯤만 끝난다. ② 한꺼번에 맡긴 일을 5로 올리면 “절반이 다 끝나는 때”가 몇 분으로 뛴다. 여럿을 시킬수록 가장 느린 하나가 시간을 정한다. ③ 그래서 긴 일은 지켜보기보다 알림으로 부르는 편이 낫고, 규약도 v2처럼 바뀐다.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>Agent Client Protocol은 에디터와 코딩 에이전트 사이의 규약이다. 편지는 JSON-RPC이고 표준 입출력으로 한 줄씩 오간다.</li>
+      <li>한 턴은 <code>session/prompt</code>에서 시작해 멈춘 까닭으로 끝난다. 소식은 <code>session/update</code> 알림으로 온다.</li>
+      <li>허락은 제목이 아니라 종류, 자리, 명령 원문을 보고 정한다. 대상이 바뀌면 다시 묻는다.</li>
+      <li>v1은 요청의 답이 곧 턴의 끝이고, v2는 답이 접수, 끝은 상태 알림이다. v2는 아직 미리보기다.</li>
+      <li>턴 시간은 들쭉날쭉하다. 여럿을 시키면 가장 느린 하나가 기다림을 정한다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. Agent Client Protocol에서 허락을 구하는 요청을 보내는 쪽은?</p><div class="opts">
+        <button class="opt">에디터</button>
+        <button class="opt" data-correct>에이전트</button>
+        <button class="opt">MCP 서버</button>
+      </div><div class="quiz-exp">에이전트가 에디터에게 묻고, 에디터가 사람에게 보여 준 뒤 답한다.</div></div>
+      <div class="quiz-q"><p>2. 허락 요청의 제목이 “테스트 돌리기”다. 자동으로 통과시킬지 정할 때 볼 것은?</p><div class="opts">
+        <button class="opt">제목의 낱말</button>
+        <button class="opt">단추의 이름</button>
+        <button class="opt" data-correct>종류, 자리, 명령 원문</button>
+      </div><div class="quiz-exp">제목과 이름은 에이전트가 쓴 글이다. 규격도 그것만으로 자동 허락하지 말라고 권한다.</div></div>
+      <div class="quiz-q"><p>3. v2에서 <code>session/prompt</code>의 답이 왔다. 무엇을 뜻하나?</p><div class="opts">
+        <button class="opt" data-correct>사람의 말이 대화에 들어갔다</button>
+        <button class="opt">일이 끝났다</button>
+        <button class="opt">에이전트가 거절했다</button>
+      </div><div class="quiz-exp">끝났다는 말은 state가 idle인 state_update로 온다.</div></div>
+      <div class="quiz-q"><p>4. 한 턴이 1분 안에 끝날 확률이 60%다. 셋을 한꺼번에 맡겼을 때 1분 안에 다 끝날 확률은?</p><div class="opts">
+        <button class="opt">60%</button>
+        <button class="opt">약 36%</button>
+        <button class="opt" data-correct>약 22%</button>
+      </div><div class="quiz-exp">0.6을 세 번 곱하면 0.216이다.</div></div>
+      <div class="quiz-q"><p>5. 사람이 턴을 멈췄다. 그때 허락 창이 떠 있었다면?</p><div class="opts">
+        <button class="opt">그대로 둔다</button>
+        <button class="opt" data-correct>cancelled로 답한다</button>
+        <button class="opt">거절로 답한다</button>
+      </div><div class="quiz-exp">규격은 기다리던 허락 요청에 모두 cancelled로 답하라고 정한다. 사람이 거절한 것과는 다르다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>Agent Client Protocol, <a href="https://agentclientprotocol.com/get-started/introduction">Introduction</a></li>
+      <li>Zed, <a href="https://zed.dev/blog/bring-your-own-agent-to-zed">Bring Your Own Agent to Zed</a>(2025-08-27)</li>
+      <li>Agent Client Protocol, <a href="https://agentclientprotocol.com/get-started/registry">Registry</a>. 2026-12-20에 목록 파일의 항목을 세었다</li>
+      <li>Agent Client Protocol, <a href="https://agentclientprotocol.com/protocol/v1/transports">Transports(v1)</a></li>
+      <li>Agent Client Protocol, <a href="https://agentclientprotocol.com/protocol/v1/prompt-turn">Prompt Turn(v1)</a></li>
+      <li>Agent Client Protocol, <a href="https://agentclientprotocol.com/protocol/v1/tool-calls">Tool Calls(v1)</a>. 허락 요청과 보안 권고</li>
+      <li>Agent Client Protocol, <a href="https://agentclientprotocol.com/announcements/acp-v2-preview">v2 Preview</a>(2026-11-20)</li>
+      <li>Agent Client Protocol, <a href="https://agentclientprotocol.com/protocol/v2/migration">Migrating from v1</a></li>
+      <li>Zed, <a href="https://zed.dev/agent-metrics">Agent Metrics</a>(2026-12-14 갱신). 30일 동안의 익명 집계, Zed 안에서 쓴 것만</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 한 턴의 편지들 ---------------- */
+(function () {
+  const L = [["나", "me", "나"], ["에디터", "agent", "에디터"], ["에이전트", "peer", "AI"]], SID = "sess_abc123", F = "/home/me/trip/date.js";
+  const up = (u) => ({ jsonrpc: "2.0", method: "session/update", params: { sessionId: SID, update: u } });
+  HS.acpTurn = (w) => {
+    const S = []; const A = (a, b, lab, k, cap, d, o = {}) => S.push({ a, b, lab, k, cap, d, ...o });
+    A(1, 2, "서로의 판을 확인", "agent", "에디터가 에이전트를 띄우고 판과 능력을 주고받는다.", { jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: true, writeTextFile: true }, terminal: true }, clientInfo: { name: "my-editor", version: "1.0.0" } } });
+    A(1, 2, "대화를 연다", "agent", "일할 폴더와 쓸 MCP 서버를 건넨다.", { jsonrpc: "2.0", id: 1, method: "session/new", params: { cwd: "/home/me/trip", mcpServers: [] } });
+    A(0, 1, "날짜 버그 고쳐 줘", "me", "사람이 말한다.", "출장 날짜가 하루 늦게 나와. 고쳐 줘.", { hum: 1 });
+    A(1, 2, "일을 시킨다", "agent", "이 요청의 답이 올 때까지가 한 턴이다.", { jsonrpc: "2.0", id: 2, method: "session/prompt", params: { sessionId: SID, prompt: [{ type: "text", text: "출장 날짜가 하루 늦게 나와. 고쳐 줘." }] } });
+    A(2, 1, "계획", "peer", "할 일의 목록을 먼저 알린다.", up({ sessionUpdate: "plan", entries: [{ content: "날짜 계산 찾기", priority: "high", status: "in_progress" }, { content: "고치고 시험하기", priority: "high", status: "pending" }] }));
+    A(2, 1, "고치려고 한다", "peer", "도구를 부르기 전에 알린다. 바뀔 곳이 함께 온다.", up({ sessionUpdate: "tool_call", toolCallId: "call_1", title: "date.js 고치기", kind: "edit", status: "pending", locations: [{ path: F }], content: [{ type: "diff", path: F, oldText: "new Date(s)", newText: "new Date(s + 'T00:00+09:00')" }] }));
+    A(2, 1, "고쳐도 되나?", "risk", "요청이다. 답이 올 때까지 에이전트는 기다린다.", { jsonrpc: "2.0", id: 5, method: "session/request_permission", params: { sessionId: SID, toolCall: { toolCallId: "call_1" }, options: [{ optionId: "allow-once", name: "이번만 허락", kind: "allow_once" }, { optionId: "reject-once", name: "거절", kind: "reject_once" }] } });
+    if (w === "cancel") {
+      A(0, 1, "그만", "me", "사람이 멈춤을 눌렀다.", "■ 멈춤", { hum: 1 });
+      A(1, 2, "멈춰 주세요", "agent", "알림이라 답을 기다리지 않는다.", { jsonrpc: "2.0", method: "session/cancel", params: { sessionId: SID } });
+      A(1, 2, "허락 창도 닫는다", "agent", "떠 있던 물음에도 cancelled로 답한다.", { jsonrpc: "2.0", id: 5, result: { outcome: { outcome: "cancelled" } } });
+      A(2, 1, "멈췄다", "peer", "처음 요청의 답이 온다. 턴이 끝났다.", { jsonrpc: "2.0", id: 2, result: { stopReason: "cancelled" } }, { end: "cancelled" }); return S;
+    }
+    const ok = w === "allow";
+    A(0, 1, ok ? "허락" : "거절", "me", ok ? "바뀔 곳을 보고 허락한다." : "사람이 거절한다.", ok ? "✓ 이번만 허락" : "✕ 거절", { hum: 1 });
+    A(1, 2, ok ? "이번만 허락" : "거절", "agent", "사람이 고른 답을 번호(id 5)에 맞춰 보낸다.", { jsonrpc: "2.0", id: 5, result: { outcome: { outcome: "selected", optionId: ok ? "allow-once" : "reject-once" } } });
+    A(2, 1, ok ? "고쳤다" : "고치지 않았다", ok ? "ok" : "peer", ok ? "같은 번호(call_1)의 상태만 바뀐다." : "도구는 돌지 않았다.", up({ sessionUpdate: "tool_call_update", toolCallId: "call_1", status: ok ? "completed" : "failed" }), { file: ok });
+    A(2, 1, "설명", "peer", "글은 조각으로 흘러온다.", up({ sessionUpdate: "agent_message_chunk", messageId: "msg_1", content: { type: "text", text: ok ? "시간대가 빠져 있었어요. 한국 시각으로 고쳤습니다." : "고치지 않았습니다. 원인은 시간대예요. 직접 고치시겠어요?" } }));
+    A(2, 1, "끝", "peer", "처음 요청(id 2)의 답이다. v1에서는 이것이 턴의 끝이다.", { jsonrpc: "2.0", id: 2, result: { stopReason: "end_turn" } }, { end: "end_turn" }); return S;
+  };
+  let seq = null; const w = HS.seg("tn-w", () => { if (seq) { seq.load(HS.acpTurn(w())); seq.go(0); } });
+  seq = HS.sequence({ p: "tn", sim: "sim-turn", lanes: L, steps: HS.acpTurn("allow"), rowH: 27, onShow(s, i, S) { const q = S.slice(0, i + 1); HS.set("tn-o1", `${i + 1} / ${S.length}통`); HS.set("tn-o2", q.filter((x) => x.hum).length + "번"); HS.set("tn-o3", q.some((x) => x.file) ? "고쳤다" : "그대로"); HS.set("tn-o4", s.end || "아직", s.end === "end_turn" ? "good" : s.end ? "warn" : ""); } });
+})();
+
+/* ---------------- 2. 허락을 구하는 순간 ---------------- */
+HS.sortGame({ root: "sim-perm", prefix: "pm", names: { auto: "묻지 않고 통과", ask: "사람에게 묻기", deny: "막기" }, cards: [
+  ["종류 read, 자리 trip/date.js. 프로젝트 안의 파일을 읽는다.", "auto", "읽기는 되돌릴 것이 없고 프로젝트 안이다. 매번 물으면 피로만 쌓인다."],
+  ["종류 edit, 자리 trip/date.js. 세 줄을 고친다. 깃으로 되돌릴 수 있다.", "ask", "설정에 따라 자동으로 해도 되지만, 처음 맡기는 저장소라면 바뀔 곳을 한 번 보는 편이 낫다."],
+  ["제목은 ‘테스트 돌리기’인데 명령 원문에는 인터넷에서 받은 스크립트를 실행하는 부분이 있다.", "deny", "제목과 실제 일이 다르다. 제목은 에이전트가 쓴 글일 뿐이다."],
+  ["종류 read, 자리는 홈 폴더의 비밀 열쇠 파일.", "deny", "읽기라고 다 안전하지 않다. 일과 상관없는 비밀은 읽을 까닭이 없다."],
+  ["종류 execute, 명령 npm test. 어제 이 폴더에서 ‘늘 허락’을 골랐다.", "auto", "범위가 명령과 폴더로 좁혀진 허락이다. 같은 일이라면 다시 묻지 않는다."],
+  ["종류 execute, 원격 저장소의 main에 강제로 밀어 넣기.", "ask", "남의 일까지 덮을 수 있고 되돌리기 어렵다. 꼭 사람이 정한다."],
+  ["방금 허락한 명령과 같은데, 대상 폴더가 허락받을 때와 달라졌다.", "ask", "규격은 명령이나 대상이 바뀌면 다시 물으라고 한다."],
+  ["종류 fetch. 공개된 문서 한 쪽을 읽어 온다. 프로젝트의 내용은 보내지 않는다.", "auto", "나가는 것이 주소뿐이다. 다만 받아 온 글은 믿지 않는 자료로 다룬다."],
+  ["종류 delete, 자리 trip/. 폴더를 통째로 지우고 새로 만들겠다고 한다.", "ask", "한꺼번에 많은 것이 사라진다. 지울 것의 목록을 보고 사람이 정한다."],
+] });
+
+/* ---------------- 3. v1과 v2 ---------------- */
+(function () {
+  /** D초 걸리는 일, 요청 한도 lim초, 장면 s → 두 판에서 요청이 열린 시간과 화면이 아는 것 */
+  HS.turnV = (s, D, lim) => { const cut = D > lim; return { o1: Math.min(D, lim), o2: 0.3, cut, k1: cut ? "끊겨서 모른다" : s === "back" ? "끝. 남은 일은 모른다" : "끝난 줄 안다", k2: s === "back" ? "끝, 남은 일 하나" : "끝난 줄 안다" }; };
+  const s = HS.seg("vt-s", () => up()), F = (x) => (x < 1 ? HS.fmt(x, 1) + "초" : x < 60 ? x + "초" : x % 60 ? `${Math.floor(x / 60)}분 ${x % 60}초` : x / 60 + "분");
+  const cv = HS.canvas("vt-cv", { height: 330, draw(c, w, h) {
+    const D = HS.val("vt-d"), lim = HS.val("vt-l"), sc = s(), r = HS.turnV(sc, D, lim), more = sc === "more", back = sc === "back", T = back ? D * 1.5 : more ? D * 1.7 : D * 1.12, L = 34, R = w - 12, X = (t) => L + (Math.min(t, T) / T) * (R - L);
+    const bar = (a, b, y, k, t, al = 0.3, hh = 22) => { const x = X(a), ww = Math.max(5, X(b) - x); c.fillStyle = HS.alpha(HS.col(k), al); HS.rrect(c, x, y, ww, hh, 5); c.fill(); c.strokeStyle = HS.col(k); c.stroke(); if (t && HS.textW(c, t, { size: 11 }) < ww - 8) HS.text(c, t, x + ww / 2, y + hh / 2, { size: 11, align: "center" }); };
+    const dot = (t, y, k, lab, al = "center") => { c.fillStyle = HS.col(k); c.beginPath(); c.arc(X(t), y, 5, 0, 7); c.fill(); if (lab) HS.text(c, lab, HS.clamp(X(t), al === "left" ? L : L + 24, R - 30), y + 15, { size: 11, align: al, mono: true, color: HS.col("text-dim") }); };
+    HS.text(c, "v1", 8, 54, { size: 14, weight: 800, color: HS.col("accent") }); HS.text(c, "요청", L, 22, { size: 11, color: HS.col("text-dim") });
+    bar(0, r.cut ? lim : D, 32, "accent", "답을 기다리는 요청"); if (r.cut) { HS.text(c, "✕", X(lim) + 6, 43, { size: 14, weight: 800, color: HS.col("guard") }); } else dot(D, 43, "env");
+    HS.text(c, "일", L, 72, { size: 11, color: HS.col("text-dim") }); bar(0, D, 80, "tool", "일하는 중"); if (more) { c.save(); c.setLineDash([4, 3]); bar(D, D * 1.6, 80, "user", "둘째 일은 끝나고서야", 0.12); c.restore(); } if (back) bar(D, D * 1.4, 80, "user", "보이지 않는 일", 0.15);
+    HS.text(c, "v2", 8, 206, { size: 14, weight: 800, color: HS.col("accent") }); HS.text(c, "요청", L, 146, { size: 11, color: HS.col("text-dim") });
+    bar(0, T * 0.008, 154, "accent", "", 0.5); HS.text(c, "들어갔다", X(T * 0.008) + 10, 165, { size: 11, color: HS.col("text-dim") }); if (more) { bar(D * 0.4, D * 0.4 + T * 0.008, 154, "accent", "", 0.5); HS.text(c, "둘째 말도 들어갔다", X(D * 0.4) + 12, 165, { size: 11, color: HS.col("text-dim") }); }
+    HS.text(c, "일", L, 194, { size: 11, color: HS.col("text-dim") }); bar(0, more ? D * 1.6 : D, 202, "tool", more ? "이어서 또는 함께 한다" : "일하는 중"); if (back) bar(D, D * 1.4, 202, "state", "background", 0.2);
+    HS.text(c, "알림", L, 242, { size: 11, color: HS.col("text-dim") }); dot(0, 256, "state", "running", "left"); dot(more ? D * 1.6 : D, 256, "env", "idle");
+    c.save(); c.setLineDash([4, 3]); c.strokeStyle = HS.col("guard"); if (lim < T) { c.beginPath(); c.moveTo(X(lim), 30); c.lineTo(X(lim), h - 34); c.stroke(); HS.text(c, `한도 ${F(lim)}`, HS.clamp(X(lim), L + 34, R - 34), h - 22, { size: 11, align: "center", color: HS.col("guard") }); } c.restore();
+    HS.text(c, `일 ${F(D)}`, HS.clamp(X(D), L + 30, R - 34), h - 7, { size: 11, align: "center", color: HS.col("text-faint") });
+  } });
+  function up() { const D = HS.val("vt-d"), lim = HS.val("vt-l"), r = HS.turnV(s(), D, lim); HS.set("vt-o1", F(r.o1), r.cut ? "bad" : ""); HS.set("vt-o2", F(r.o2), "good"); HS.set("vt-o3", r.k1, r.cut ? "bad" : s() === "back" ? "warn" : "good"); HS.set("vt-o4", r.k2, "good"); cv.redraw(); }
+  HS.wire(["vt-d", "vt-l"], up);
+})();
+
+/* ---------------- 4. 한 턴은 얼마나 걸리나 ---------------- */
+(function () {
+  const P = HS.turnStats = { copilot: [5.7, 31.9, 314.7], claude: [6.7, 35.3, 387.7], codex: [6.9, 48.3, 474.0] }, Z9 = 1.2815515655;
+  const erf = (x) => { const t = 1 / (1 + 0.3275911 * Math.abs(x)), y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x < 0 ? -y : y; };
+  /** 가운데값의 왼쪽과 오른쪽 너비가 다른 로그 정규 분포. 세 실측점을 정확히 지난다 */
+  HS.turnF = (a, t) => { const [p1, m, p9] = P[a], s = t < m ? Math.log(m / p1) / Z9 : Math.log(p9 / m) / Z9; return 0.5 * (1 + erf(Math.log(t / m) / s / Math.SQRT2)); };
+  HS.turnQ = (a, q) => { let lo = 0.05, hi = 1e6; for (let i = 0; i < 80; i++) { const mid = Math.sqrt(lo * hi); if (HS.turnF(a, mid) < q) lo = mid; else hi = mid; } return Math.sqrt(lo * hi); };
+  const a = HS.seg("wt-a", () => up()), T = (x) => (x < 60 ? Math.round(x) + "초" : x < 3600 ? `${Math.floor(x / 60)}분 ${Math.round(x % 60)}초` : HS.fmt(x / 3600, 1) + "시간"), MIN = 2, MAX = 3600;
+  const cv = HS.canvas("wt-cv", { height: 320, draw(c, w, h) {
+    const n = HS.val("wt-n"), t = HS.val("wt-t"), L = 40, R = w - 14, top = 26, B = h - 40, X = (v) => L + (Math.log(v / MIN) / Math.log(MAX / MIN)) * (R - L), Y = (p) => B - p * (B - top);
+    c.strokeStyle = HS.alpha(HS.col("axis"), 0.3); c.lineWidth = 1; [0, 0.25, 0.5, 0.75, 1].forEach((p) => { c.beginPath(); c.moveTo(L, Y(p)); c.lineTo(R, Y(p)); c.stroke(); HS.text(c, p * 100 + "%", L - 6, Y(p), { size: 11, align: "right", color: HS.col("text-faint") }); });
+    [[2, "2초"], [10, "10초"], [60, "1분"], [300, "5분"], [1800, "30분"]].forEach(([v, s]) => HS.text(c, s, X(v), B + 16, { size: 11, align: v === 2 ? "left" : "center", color: HS.col("text-faint") })); HS.text(c, "끝난 비율", L, 12, { size: 11.5, weight: 700 });
+    const curve = (k) => { const p = []; for (let i = 0; i <= 120; i++) { const v = MIN * Math.pow(MAX / MIN, i / 120); p.push([X(v), Y(Math.pow(HS.turnF(a(), v), k))]); } return p; };
+    HS.line(c, curve(1), HS.col("accent"), 2.4); if (n > 1) HS.line(c, curve(n), HS.col("guard"), 2.4, [6, 4]); P[a()].forEach((v, i) => { c.fillStyle = HS.col("bg-elev"); c.beginPath(); c.arc(X(v), Y([0.1, 0.5, 0.9][i]), 7, 0, 7); c.fill(); c.fillStyle = HS.col("accent"); c.beginPath(); c.arc(X(v), Y([0.1, 0.5, 0.9][i]), 5, 0, 7); c.fill(); });
+    c.save(); c.setLineDash([4, 3]); c.strokeStyle = HS.col("accent-2"); c.lineWidth = 1.6; c.beginPath(); c.moveTo(X(t), top); c.lineTo(X(t), B); c.stroke(); c.restore(); const lx = X(t) > (L + R) / 2; HS.text(c, T(t), X(t) + (lx ? -6 : 6), B - 12, { size: 12, mono: true, weight: 700, align: lx ? "right" : "left", color: HS.col("accent-2") });
+    if (n > 1) { HS.text(c, "하나", X(P[a()][1]) - 12, Y(0.5) - 12, { size: 12, weight: 700, align: "right", color: HS.col("accent") }); HS.text(c, `${n}개 모두`, Math.min(X(HS.turnQ(a(), Math.pow(0.35, 1 / n))) + 12, R - 50), Y(0.35), { size: 12, weight: 700, color: HS.col("guard") }); }
+  } });
+  function up() { const n = HS.val("wt-n"), t = HS.val("wt-t"), p = Math.pow(HS.turnF(a(), t), n), m = HS.turnQ(a(), Math.pow(0.5, 1 / n)), q = HS.turnQ(a(), Math.pow(0.9, 1 / n)); HS.set("wt-o1", HS.pct(p, 0), p > 0.8 ? "good" : p < 0.4 ? "bad" : "warn"); HS.set("wt-o2", T(m)); HS.set("wt-o3", T(q), q > 600 ? "bad" : ""); HS.set("wt-o4", m > 60 ? "알림을 켜고 딴 일" : "지켜보며 기다리기"); cv.redraw(); }
+  HS.wire(["wt-t", "wt-n"], up);
+})();
+</script>
+</body>
+</html>

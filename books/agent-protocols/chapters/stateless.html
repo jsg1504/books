@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>악수를 없앤 MCP: 무상태와 손잡이 · HandshakeBook</title>
+<meta name="description" content="2026-07-28 판 MCP가 세션과 악수를 없앤 까닭, 손잡이로 기억을 건네는 법, 되묻고 다시 부르는 방식, 캐시 수명과 낡은 목록의 관계를 서버 여러 대로 직접 굴려 본다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/proto.js"></script>
+<style>
+.mh { margin: 0 0 8px; font-size: 13.5px; color: var(--text-dim); }
+.hdst { display: grid; gap: 7px; min-height: 60px; }
+.hdst > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 9px 12px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--state) 40%, var(--border)); background: color-mix(in srgb, var(--state) 9%, var(--bg)); font-size: 13.5px; }
+.hdst b { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; } .hdst small { color: var(--text-dim); grid-column: 1 / -1; }
+.hdst .old { opacity: .5; text-decoration: line-through; }
+</style>
+</head>
+<body data-root="../" data-chapter="stateless">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 04</div>
+    <h1>악수를 없앤 MCP: 무상태와 손잡이</h1>
+    <p class="lead">이 책의 이름은 악수인데, 요즘 MCP는 악수를 하지 않는다. 처음 만나 인사하고 서로를 기억하는 대신, 편지마다 자기소개를 적는다. 왜 그랬을까? 서버가 여러 대일 때 무슨 일이 벌어지는지 굴려 보고, 사라진 기억이 어디로 갔는지 따라가 본다.</p>
+    <ul class="objectives">
+      <li>세션이 서버 여러 대와 잘 맞지 않는 까닭을 확률로 설명할 수 있다.</li>
+      <li>손잡이를 만들 때 지킬 네 가지를 말할 수 있다.</li>
+      <li>되묻기가 연결을 붙들지 않고 이루어지는 순서를 그릴 수 있다.</li>
+      <li>캐시 수명을 늘리고 줄일 때 얻고 잃는 것을 셈할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="why">
+    <h2>왜 악수를 없앴나</h2>
+    <p>예전의 MCP는 만나면 악수부터 했다. 클라이언트가 <code>initialize</code>를 보내고, 서버가 능력을 알려 주고, 그 뒤의 모든 말은 <span class="term">세션</span><span class="en">session</span> 안에서 오갔다. 서버가 나를 기억한다는 뜻이다. 사람 사이라면 정겹지만 서버가 여러 대면 골칫거리가 된다. 첫 악수는 1번 서버와 했는데 다음 말이 2번 서버로 가면, 2번은 나를 모른다.</p>
+    <p>2026년 7월 판은 세션과 악수를 모두 없앴다.<sup class="ref"><a href="#sources">1</a></sup> 요청마다 판과 능력을 적어 보내므로 어느 서버가 받아도 답할 수 있다. 이런 성질이 <span class="term">무상태</span><span class="en">stateless</span>다. 기억이 필요 없어진 것은 아니다. 기억을 <b>연결</b>에 두지 않고 <b>이름표</b>에 두었을 뿐이다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 280" role="img" aria-label="세션이 있는 구조와 무상태 구조. 왼쪽은 클라이언트가 1번 서버와 악수해 세션이 1번 서버의 기억에 있고, 다음 요청이 2번 서버로 가자 모르는 세션이라며 거절당한다. 오른쪽은 요청마다 판과 능력을 적어 어느 서버로 가도 답을 받고, 기억은 서버들이 함께 쓰는 저장소에 손잡이 이름으로 놓여 있다.">
+        <defs><marker id="a41-env" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--env)"/></marker><marker id="a41-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--guard)"/></marker></defs>
+        <text x="210" y="26" text-anchor="middle" class="t-b">예전: 서버가 나를 기억한다</text><text x="650" y="26" text-anchor="middle" class="t-b">지금: 편지가 스스로를 설명한다</text><path d="M430 20V256" class="s-dash"/>
+        <g transform="translate(20,110)"><rect width="96" height="50" rx="12" class="f-acc-soft"/><text x="48" y="30" text-anchor="middle" class="t-b">클라이언트</text></g><g transform="translate(266,44)"><rect width="140" height="54" rx="12" class="soft-ctx"/><text x="70" y="23" text-anchor="middle" class="t-b">1번 서버</text><text x="70" y="41" text-anchor="middle" class="t-dim">세션: 나를 안다</text></g><g transform="translate(266,118)"><rect width="140" height="54" rx="12" class="f-elev"/><text x="70" y="23" text-anchor="middle" class="t-b">2번 서버</text><text x="70" y="41" text-anchor="middle" class="t-dim">누구세요?</text></g><g transform="translate(266,192)"><rect width="140" height="54" rx="12" class="f-elev"/><text x="70" y="23" text-anchor="middle" class="t-b">3번 서버</text><text x="70" y="41" text-anchor="middle" class="t-dim">누구세요?</text></g>
+        <path d="M120 122L262 74" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a41-env)"/><path d="M120 138H262" fill="none" stroke="var(--guard)" stroke-width="1.8" marker-end="url(#a41-guard)"/><text x="178" y="84" text-anchor="middle" class="t-dim">① 악수</text><text x="190" y="132" text-anchor="middle" class="t-dim">② 다음 말</text><text x="190" y="158" text-anchor="middle" class="t-b">✕ 404</text>
+        <g transform="translate(450,110)"><rect width="96" height="50" rx="12" class="f-acc-soft"/><text x="48" y="30" text-anchor="middle" class="t-b">클라이언트</text></g><g transform="translate(628,44)"><rect width="96" height="54" rx="12" class="soft-ctx"/><text x="48" y="32" text-anchor="middle" class="t-b">1번 서버</text></g><g transform="translate(628,118)"><rect width="96" height="54" rx="12" class="soft-ctx"/><text x="48" y="32" text-anchor="middle" class="t-b">2번 서버</text></g><g transform="translate(628,192)"><rect width="96" height="54" rx="12" class="soft-ctx"/><text x="48" y="32" text-anchor="middle" class="t-b">3번 서버</text></g>
+        <path d="M550 122L624 74" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a41-env)"/><path d="M550 135H624" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a41-env)"/><path d="M550 148L624 216" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a41-env)"/>
+        <g transform="translate(770,84)"><rect width="76" height="122" rx="14" class="soft-state"/><text x="38" y="48" text-anchor="middle" class="t-b">저장소</text><text x="38" y="66" text-anchor="middle" class="t-mono">bsk_a1</text><text x="38" y="84" text-anchor="middle" class="t-mono">bsk_7c</text></g><path d="M726 71L768 112M726 145H768M726 219L768 178" stroke="var(--state)" stroke-width="1.8" fill="none"/>
+    
+      </svg>
+      <figcaption><b>그림 4-1.</b> 오른쪽에서는 어느 서버가 받아도 같다. 이어 가야 할 기억은 이름표(손잡이)를 달아 함께 쓰는 저장소에 둔다.</figcaption>
+    </figure>
+    <div class="formula"><div class="eq">세션이 서버 기억에 있고 길을 아무 데나 정할 때, 다음 요청이 통할 확률 = <span class="frac"><span>1</span><span><var>S</var></span></span></div>
+      <div class="where"><var>S</var>는 서버 수. 서버를 늘릴수록 오히려 실패가 는다. 늘 같은 서버로 보내면(붙박이) 통하지만, 그 서버가 꺼지면 기억도 함께 사라진다.</div></div>
+    <div class="sim" id="sim-lb">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>세션과 여러 대의 서버</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="lb-cv"></canvas></div><div class="legend"><span><i style="background:var(--ctx)"></i>서버마다 다른 짙기</span><span><i style="background:var(--guard)"></i>✕ “모르는 세션”</span><span>한 줄이 클라이언트 하나, 한 칸이 요청 하나</span></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>세션을 쓰며 / 세션 없이</span><div class="seg" id="lb-m"><button data-v="rand">아무 데나</button><button data-v="sticky">붙박이</button><button data-v="free" class="on">무상태</button></div></div>
+          <label class="ctrl"><span>서버 수 S <output id="lb-s-out"></output></span><input type="range" id="lb-s" min="1" max="8" step="1" value="4"></label>
+          <label class="ctrl"><span>중간에 꺼지는 서버 <output id="lb-k-out"></output></span><input type="range" id="lb-k" min="0" max="3" step="1" value="1"></label>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">실패한 요청</span><span class="v" id="lb-o1">—</span></div><div class="stat"><span class="k">다시 한 악수</span><span class="v" id="lb-o2">—</span></div><div class="stat"><span class="k">가장 바쁜 서버의 짐</span><span class="v" id="lb-o3">—</span></div></div>
+      <div class="sim-note">실패하면 클라이언트가 그 서버와 악수를 다시 한다고 본 모형이다. ① 무상태는 서버가 하나 꺼져도 실패가 없다. ② “아무 데나”로 바꾸면 102번 가운데 67번이 실패한다. 첫인사 14번을 빼고 세면 76%로, 공식의 3/4와 들어맞는다. ③ “붙박이”는 실패가 1번뿐이지만 짐이 쏠린다. 수다스러운 손님이 몰린 서버는 평균의 1.5배를 진다. ④ 서버를 1대로 줄이면 세 방식이 같아진다. 내 컴퓨터 안의 서버에서 이 문제가 안 보였던 까닭이다.</div>
+    </div>
+  </section>
+
+  <section id="handle">
+    <h2>기억은 손잡이로 건넨다</h2>
+    <p>그럼 장바구니처럼 이어 가야 하는 것은 어떻게 할까? 만드는 도구가 이름표를 돌려주고, 다음 부름에서 그 이름표를 인자로 넘긴다. 이것이 <span class="term">손잡이</span><span class="en">handle</span>다. 규약에 새 칸이 생긴 것은 아니다. 규격도 손잡이는 평범한 글자라고 못 박는다.<sup class="ref"><a href="#sources">2</a></sup> 들고 다니는 것은 모델의 몫이다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 246" role="img" aria-label="손잡이가 오가는 흐름. 모델이 create_basket을 부르면 1번 서버가 bsk_a1b2c3을 돌려준다. 모델은 그 이름을 add_item의 인자로 넣어 부르고, 이번에는 3번 서버가 받아 저장소에서 장바구니를 찾는다.">
+        <defs><marker id="a42-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker><marker id="a42-ctx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ctx)"/></marker><marker id="a42-state" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--state)"/></marker></defs>
+        <g transform="translate(20,84)"><rect width="130" height="78" rx="12" class="f-acc-soft"/><text x="65" y="35" text-anchor="middle" class="t-b">모델</text><text x="65" y="53" text-anchor="middle" class="t-dim">이름표를 들고 있다</text></g><g transform="translate(330,24)"><rect width="150" height="58" rx="12" class="soft-ctx"/><text x="75" y="25" text-anchor="middle" class="t-b">1번 서버</text><text x="75" y="43" text-anchor="middle" class="t-mono">create_basket</text></g><g transform="translate(330,166)"><rect width="150" height="58" rx="12" class="soft-ctx"/><text x="75" y="25" text-anchor="middle" class="t-b">3번 서버</text><text x="75" y="43" text-anchor="middle" class="t-mono">add_item</text></g><g transform="translate(660,84)"><rect width="180" height="78" rx="12" class="soft-state"/><text x="90" y="35" text-anchor="middle" class="t-b">함께 쓰는 저장소</text><text x="90" y="53" text-anchor="middle" class="t-mono">bsk_a1b2c3 → 열차표</text></g>
+        <path d="M130 80C180 44 240 38 326 42" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a42-accent)"/><path d="M326 66C260 70 200 78 154 104" fill="none" stroke="var(--ctx)" stroke-width="1.8" marker-end="url(#a42-ctx)"/><text x="222" y="32" text-anchor="middle" class="t-dim">① 만들어 줘</text><text x="258" y="92" text-anchor="middle" class="t-mono">② bsk_a1b2c3</text>
+        <path d="M130 166C180 204 240 214 326 206" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a42-accent)"/><text x="216" y="222" text-anchor="middle" class="t-dim">③ bsk_a1b2c3에 담아 줘</text><path d="M484 53C560 53 620 70 660 98" fill="none" stroke="var(--state)" stroke-width="1.8" marker-end="url(#a42-state)"/><path d="M484 195C560 195 620 176 660 148" fill="none" stroke="var(--state)" stroke-width="1.8" marker-end="url(#a42-state)"/>
+        <text x="580" y="44" text-anchor="middle" class="t-dim">적어 둔다</text><text x="580" y="212" text-anchor="middle" class="t-dim">이름으로 찾는다</text>
+    
+      </svg>
+      <figcaption><b>그림 4-2.</b> 처음과 다음 요청을 다른 서버가 받아도 이어진다. 이름표가 편지 안에 있기 때문이다.</figcaption>
+    </figure>
+    <p>손잡이를 만들 때 지킬 것이 넷 있다. <b>이름이지 열쇠가 아니다.</b> 번호를 안다고 문을 열어 주면 안 되고, 부를 때마다 주인인지 확인한다. 속이 비치지 않게 무작위로 짓는다. 얼마나 살아 있는지 도구 설명에 적는다. 수명이 다했으면 그렇다고 말해 모델이 새로 만들게 한다.<sup class="ref"><a href="#sources">2</a></sup></p>
+    <div class="sim" id="sim-handle">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>장바구니 손잡이 넘기기</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row"><div class="ctrl"><span>지금 부르는 사람</span><div class="seg" id="hd-u"><button data-v="minji" class="on">민지</button><button data-v="doyun">도윤</button></div></div><div class="ctrl"><span>손잡이 짓는 법</span><div class="seg" id="hd-n"><button data-v="rand" class="on">무작위</button><button data-v="seq">순번</button></div></div><label class="check" style="align-self:end"><input type="checkbox" id="hd-own" checked>부를 때마다 주인 확인</label></div>
+        <div class="btns" style="margin:12px 0"><button class="btn primary" data-do="new">장바구니 만들기</button><button class="btn" data-do="add">열차표 담기</button><button class="btn" data-do="view">내 것 보기</button><button class="btn" data-do="peek">상대의 번호로 보기</button><button class="btn" data-do="time">25시간 보내기</button></div>
+        <div class="stage even"><div><h4 class="mh">오간 편지</h4><div id="hd-req"></div><div style="height:8px"></div><div id="hd-res"></div></div><div><h4 class="mh">세 서버가 함께 쓰는 저장소</h4><div id="hd-st"></div><div class="verdict" id="hd-say" style="margin-top:10px"></div></div></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">살아 있는 장바구니</span><span class="v" id="hd-o1">—</span></div><div class="stat"><span class="k">이번에 답한 서버</span><span class="v" id="hd-o2">—</span></div><div class="stat"><span class="k">막은 부름</span><span class="v" id="hd-o3">—</span></div><div class="stat"><span class="k">새어 나간 장바구니</span><span class="v" id="hd-o4">—</span></div></div>
+      <div class="sim-note">서버 세 대가 진짜로 따로 돌고, 저장소만 함께 쓴다. ① 만들고, 담고, 보는 동안 답하는 서버가 계속 바뀌지만 장바구니는 이어진다. ② 두 사람 모두 장바구니를 만든 뒤 “상대의 번호로 보기”를 눌러 보자. 주인 확인이 켜져 있으면 막힌다. 끄면 그대로 새어 나간다. ③ “순번”으로 지으면 다음 번호를 누구나 맞힌다. 주인 확인이 빠진 서버에서 가장 먼저 털린다. ④ 25시간을 보내고 “내 것 보기”를 누르면 끝났다는 말이 <code>isError</code>로 온다. 모델은 이 말을 읽고 새로 만든다.</div>
+    </div>
+  </section>
+
+  <section id="ask">
+    <h2>되묻고, 다시 부른다</h2>
+    <p>서버가 일을 하다 사람에게 물을 것이 생기면? 예전에는 서버가 열어 둔 연결을 타고 거꾸로 물었다. 연결이 끊기거나 다른 서버로 가면 질문이 길을 잃었다. 지금은 <b>일단 답하고 끝낸다</b>. “입력이 더 필요하다”(<code>input_required</code>)는 답에 질문을 담아 보내면, 클라이언트가 사람에게 물어 답을 채운 뒤 <b>처음 요청을 통째로 다시 보낸다</b>. 규격은 이 방식을 여러 번 왕복하는 요청, <span class="term">MRTR</span><span class="en">Multi Round-Trip Requests</span>이라 부른다.<sup class="ref"><a href="#sources">3</a></sup></p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 252" role="img" aria-label="되묻기의 흐름. 첫 요청 id 1에 서버 1이 input_required와 질문, 쪽지 requestState를 돌려주고 끝난다. 사람이 답한다. 같은 요청을 새 번호 id 2로, 답과 쪽지를 붙여 다시 보내면 서버 3이 받아 일을 마친다.">
+        <defs><marker id="a43-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker><marker id="a43-state" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--state)"/></marker><marker id="a43-env" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--env)"/></marker></defs>
+        <text x="60" y="62" text-anchor="middle" class="t-b">클라이언트</text><text x="60" y="206" text-anchor="middle" class="t-b">서버들</text><path d="M118 58H844M118 202H844" stroke="var(--border)" stroke-width="2"/>
+        <path d="M150 62L200 196" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a43-accent)"/><text x="168" y="44" text-anchor="middle" class="t-mono">id 1</text><text x="206" y="224" text-anchor="middle" class="t-dim">1번 서버</text><path d="M250 198L300 64" fill="none" stroke="var(--state)" stroke-width="1.8" marker-end="url(#a43-state)"/><text x="330" y="124" text-anchor="start" class="t-mono">input_required</text><text x="330" y="144" text-anchor="start" class="t-dim">질문 + 쪽지(requestState)</text>
+        <g transform="translate(470,28)"><rect width="130" height="58" rx="12" class="f-acc2-soft"/><text x="65" y="25" text-anchor="middle" class="t-b">사람이 답한다</text><text x="65" y="43" text-anchor="middle" class="t-dim">몇 분이든 괜찮다</text></g>
+        <path d="M630 62L680 196" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a43-accent)"/><text x="648" y="44" text-anchor="middle" class="t-mono">id 2</text><text x="586" y="130" text-anchor="start" class="t-dim">처음 요청</text><text x="586" y="148" text-anchor="start" class="t-dim">+ 답 + 쪽지</text><text x="686" y="224" text-anchor="middle" class="t-dim">3번 서버</text><path d="M740 198L790 64" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a43-env)"/><text x="800" y="130" text-anchor="middle" class="t-mono">complete</text>
+        <text x="430" y="244" text-anchor="middle" class="t-dim">기다리는 동안 서버는 아무것도 붙들고 있지 않다</text>
+    
+      </svg>
+      <figcaption><b>그림 4-3.</b> 쪽지에는 서버가 어디까지 했는지 적혀 있다. 클라이언트는 열어 보거나 고치지 않고 그대로 돌려준다.</figcaption>
+    </figure>
+    <p>쪽지(<code>requestState</code>)는 남의 손을 거쳐 돌아온다. 그래서 규격은 서버에게 이 쪽지를 <b>공격자가 쓴 글</b>로 여기라고 한다. 권한이나 값에 영향을 주면 서명 같은 것으로 손대지 않았음을 확인하고, 누구의 어느 요청에 준 쪽지인지, 언제까지 쓸 수 있는지도 안에 적어 확인한다.<sup class="ref"><a href="#sources">3</a></sup></p>
+    <div class="sim" id="sim-ask">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>되묻고 다시 부르기</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row"><div class="ctrl"><span>장면</span><div class="seg" id="ak-s"><button data-v="ok" class="on">사람이 답한다</button><button data-v="no">사람이 거절한다</button><button data-v="bad">쪽지에 손을 댔다</button><button data-v="old">예전 방식, 연결이 끊긴다</button></div></div></div>
+        <div style="height:12px"></div><div class="stage even"><div><div class="sim-view"><canvas id="ak-cv"></canvas></div></div><div><div class="steps-bar" id="ak-steps"></div><div class="btns" style="margin-bottom:10px"><button class="btn" id="ak-prev">이전</button><button class="btn primary" id="ak-play">▶ 재생</button><button class="btn" id="ak-next">다음</button></div><p class="stepcap" id="ak-cap"></p><pre id="ak-data" class="jsonbox sm"></pre></div></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">이번 장면의 끝</span><span class="v" id="ak-o1">—</span></div><div class="stat"><span class="k">오간 편지</span><span class="v" id="ak-o2">—</span></div><div class="stat"><span class="k">서버가 기다리며 붙든 연결</span><span class="v" id="ak-o3">—</span></div></div>
+      <div class="sim-note">① 네 장면을 차례로 보자. 새 방식에서는 사람이 커피를 마시고 와도 서버가 붙든 연결이 없다. ② 거절도 하나의 답이다. 서버는 거절을 받고 일을 접는다. 같은 질문을 되풀이해 사람을 지치게 하지 않는다. ③ 쪽지의 금액을 고쳐 보내면 서버가 서명을 확인하고 거절한다. ④ 예전 방식은 연결이 끊기는 순간 질문도 답도 사라진다.</div>
+    </div>
+  </section>
+
+  <section id="fresh">
+    <h2>언제까지 믿어도 되나</h2>
+    <p>세션이 없으니 도구 목록을 매번 다시 물어야 할까? 그러면 낭비다. 서버는 목록과 함께 “이만큼은 믿어도 좋다”는 시간, <code>ttlMs</code>를 보낸다. 이 시간이 <span class="term">TTL</span><span class="en">time to live</span>이다. 누구와 나눠 써도 되는지는 <code>cacheScope</code>로 알린다. <code>public</code>이면 누구에게나, <code>private</code>이면 그 사람에게만 다시 쓸 수 있다.<sup class="ref"><a href="#sources">4</a></sup></p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 214" role="img" aria-label="도구 목록의 수명. 받은 때부터 5분 동안은 묻지 않고 쓴다. 시간이 다 된 뒤 다시 필요해지면 새로 묻는다. 그 사이 서버의 도구가 바뀌면 남은 시간 동안 낡은 목록을 쓰게 된다. 바뀌었다는 알림이 오면 남은 시간과 상관없이 바로 버린다.">
+        <defs><marker id="a44-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker><marker id="a44-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--guard)"/></marker></defs>
+        <path d="M60 110H820" stroke="var(--border)" stroke-width="2"/>
+        <rect x="90" y="88" width="250" height="44" rx="8" class="soft-env"/><text x="215" y="115" text-anchor="middle" class="t-b">믿고 쓴다 (5분)</text><rect x="430" y="88" width="130" height="44" rx="8" class="soft-env"/><rect x="560" y="88" width="120" height="44" rx="8" class="soft-guard"/><text x="620" y="115" text-anchor="middle" class="t-b">낡은 목록</text>
+        <path d="M90 44V84" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a44-accent)"/><text x="90" y="34" text-anchor="middle" class="t-dim">목록을 받음</text><path d="M430 44V84" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a44-accent)"/><text x="430" y="34" text-anchor="middle" class="t-dim">필요해져서 새로 받음</text><path d="M560 176V136" fill="none" stroke="var(--guard)" stroke-width="1.8" marker-end="url(#a44-guard)"/><text x="560" y="194" text-anchor="middle" class="t-dim">서버의 도구가 바뀜</text>
+        <path d="M680 80V140" stroke="var(--user)" stroke-width="2" stroke-dasharray="4 3"/><text x="700" y="74" text-anchor="middle" class="t-dim">시간이 다 됨</text>
+        <text x="385" y="154" text-anchor="middle" class="t-dim">필요 없으면 묻지도 않는다</text>
+    
+      </svg>
+      <figcaption><b>그림 4-4.</b> 수명은 보증이 아니라 귀띔이다. 서버는 그 전에도 도구를 바꿀 수 있다.<sup class="ref"><a href="#sources">4</a></sup> 바뀌자마자 알리는 길(<code>subscriptions/listen</code>)을 열어 두면 붉은 구간이 사라진다.</figcaption>
+    </figure>
+    <div class="formula"><div class="eq">낡은 목록을 볼 확률 ≈ 1 − <span class="frac"><span>1 − e<sup>−λτ</sup></span><span>λτ</span></span></div>
+      <div class="where">τ는 수명, λ는 도구가 바뀌는 빠르기(1 ÷ 평균 간격)다. 목록을 아주 자주 보고, 바뀌는 때가 고르게 흩어져 있다고 본 어림이다. 수명이 바뀌는 간격의 십분의 일이면 약 5%다.</div></div>
+    <div class="sim" id="sim-ttl">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>캐시 수명과 낡은 목록</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="tt-cv"></canvas></div><div class="legend"><span><i style="background:var(--env)"></i>믿고 쓰는 중</span><span><i style="background:var(--guard)"></i>낡은 목록을 쓰는 중</span><span>▲ 서버에 물음</span><span>│ 도구가 바뀜</span></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>수명 ttlMs(분) <output id="tt-t-out"></output></span><input type="range" id="tt-t" min="0" max="120" step="1" value="5"></label>
+          <label class="ctrl"><span>도구가 바뀌는 평균 간격(시간) <output id="tt-c-out"></output></span><input type="range" id="tt-c" min="1" max="48" step="1" value="8"></label>
+          <label class="ctrl"><span>목록이 필요한 평균 간격(분) <output id="tt-u-out"></output></span><input type="range" id="tt-u" min="1" max="30" step="1" value="2"></label>
+          <label class="check"><input type="checkbox" id="tt-n">바뀌면 알림을 받는다</label>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">서버에 물은 비율</span><span class="v" id="tt-o1">—</span></div><div class="stat"><span class="k">낡은 목록을 쓴 비율</span><span class="v" id="tt-o2">—</span></div><div class="stat"><span class="k">공식의 어림</span><span class="v" id="tt-o3">—</span></div><div class="stat"><span class="k">하루에 묻는 횟수</span><span class="v" id="tt-o4">—</span></div></div>
+      <div class="sim-note">그림은 여섯 시간의 한 장면, 숫자는 200일을 굴린 평균이다. ① 기본값에서 서버에 묻는 일은 29%로 줄고 낡은 목록을 쓸 확률은 0.4%에 그친다. ② 수명을 120분으로 늘리면 묻는 일은 거의 없지만 낡은 목록이 11%까지 는다. ③ 알림을 켜면 낡은 목록이 0이 된다. 대신 연결 하나를 계속 열어 두어야 한다. ④ 수명이 0이면 늘 새롭고 늘 묻는다. 정답은 없다. 도구가 얼마나 자주 바뀌는지가 정한다.</div>
+    </div>
+    <p>무엇이 어디로 갔는지 표로 모았다.<sup class="ref"><a href="#sources">1</a></sup> 다음 판은 2027년 3월 30일로 예정돼 있다.<sup class="ref"><a href="#sources">5</a></sup> 낡은 기능은 한꺼번에 사라지지 않는다. “없어질 예정”으로 적힌 뒤에도 적어도 1년은 남는 것이 원칙이다.<sup class="ref"><a href="#sources">6</a></sup></p>
+    <table class="tbl"><thead><tr><th>예전</th><th>2026-07-28 판</th><th>까닭</th></tr></thead><tbody>
+      <tr><td><code>initialize</code> 악수와 세션 번호</td><td>요청마다 <code>_meta</code>에 판과 능력</td><td>어느 서버가 받아도 답하게</td></tr>
+      <tr><td>서버가 거꾸로 묻기</td><td><code>input_required</code>로 답하고, 다시 부르기</td><td>연결을 붙들지 않게</td></tr>
+      <tr><td>열어 둔 GET 연결로 소식 받기</td><td><code>subscriptions/listen</code></td><td>받을 소식을 골라 신청하게</td></tr>
+      <tr><td>끊긴 스트림 이어 받기(<code>Last-Event-ID</code>)</td><td>새 번호로 다시 부르기</td><td>서버가 지난 소식을 쌓아 두지 않게</td></tr>
+      <tr><td>오래 걸리는 일(시험 기능 tasks)</td><td>공식 확장 <code>io.modelcontextprotocol/tasks</code></td><td>핵심을 작게 두려고</td></tr>
+    </tbody></table>
+    <div class="callout warn"><b class="h">얻은 것과 치른 것</b>편지가 길어졌다. 요청마다 판과 능력을 적으니 작은 부름에서는 머리말이 본론보다 길다. 다시 부르기는 일을 처음부터 되풀이할 수 있다. 그래서 되풀이해도 탈이 없는 도구를 만드는 일이 더 중요해졌다. 같은 일을 두 번 하지 않게 하는 멱등키는 <a href="../../personal-assistant/">AideBook</a>에서 다룬다.</div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>무상태란 편지 한 통만 보고 답할 수 있다는 뜻이다. 어느 서버가 받아도 되고, 하나가 꺼져도 이어진다.</li>
+      <li>이어 갈 기억은 손잡이로 건넨다. 손잡이는 이름이지 열쇠가 아니다. 부를 때마다 주인을 확인한다.</li>
+      <li>되물을 것이 있으면 일단 <code>input_required</code>로 답하고 끝낸다. 클라이언트가 답을 채워 처음 요청을 새 번호로 다시 보낸다.</li>
+      <li>돌아온 쪽지(<code>requestState</code>)는 남이 손댔을 수 있다고 여기고 확인한다.</li>
+      <li><code>ttlMs</code>는 믿어도 좋은 시간의 귀띔이다. 길면 덜 묻고 더 낡는다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 서버 5대에 요청을 아무 데나 보낸다. 세션이 서버 기억에 있다면 다음 요청이 통할 확률은?</p><div class="opts">
+        <button class="opt" data-correct>20%</button>
+        <button class="opt">50%</button>
+        <button class="opt">80%</button>
+      </div><div class="quiz-exp">내 세션을 아는 서버는 다섯 가운데 하나다. 1/5 = 20%.</div></div>
+      <div class="quiz-q"><p>2. 장바구니 번호 <code>bsk_…</code>를 아는 사람이 조회를 요청했다. 서버는?</p><div class="opts">
+        <button class="opt">번호를 아니 보여 준다</button>
+        <button class="opt" data-correct>번호와 상관없이 주인인지 확인한다</button>
+        <button class="opt">번호가 길면 보여 준다</button>
+      </div><div class="quiz-exp">로그인이 있는 서버에서 손잡이는 이름일 뿐이다. 권한은 부를 때마다 따로 확인한다.</div></div>
+      <div class="quiz-q"><p>3. <code>input_required</code>를 받은 클라이언트가 다음에 할 일은?</p><div class="opts">
+        <button class="opt">연결을 열어 둔 채 기다린다</button>
+        <button class="opt">같은 번호로 답만 보낸다</button>
+        <button class="opt" data-correct>답을 붙여 처음 요청을 새 번호로 다시 보낸다</button>
+      </div><div class="quiz-exp">첫 요청은 이미 끝났다. 새 요청이므로 번호도 새것이고, 처음 인자와 답과 쪽지를 함께 보낸다.</div></div>
+      <div class="quiz-q"><p>4. 도구 목록의 <code>cacheScope</code>가 <code>private</code>이다. 사내 공용 프록시는?</p><div class="opts">
+        <button class="opt" data-correct>다른 사람에게 다시 쓰면 안 된다</button>
+        <button class="opt">모두에게 다시 써도 된다</button>
+        <button class="opt">저장만 하고 시간은 무시한다</button>
+      </div><div class="quiz-exp">private은 같은 권한 안에서만 다시 쓸 수 있다. 사람마다 보이는 도구가 다를 수 있기 때문이다.</div></div>
+      <div class="quiz-q"><p>5. 도구가 평균 8시간마다 바뀐다. 수명을 5분에서 2시간으로 늘리면?</p><div class="opts">
+        <button class="opt">둘 다 좋아진다</button>
+        <button class="opt" data-correct>묻는 횟수는 줄고 낡은 목록을 볼 확률은 는다</button>
+        <button class="opt">아무 차이가 없다</button>
+      </div><div class="quiz-exp">수명은 덜 묻기와 덜 낡기를 맞바꾸는 손잡이다. 둘 다 얻으려면 바뀔 때 알림을 받아야 한다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>Model Context Protocol, <a href="https://modelcontextprotocol.io/specification/2026-07-28/changelog">2026-07-28 판의 바뀐 점</a></li>
+      <li>Model Context Protocol, <a href="https://modelcontextprotocol.io/specification/2026-07-28/server/tools">Tools: Stateful Tools</a>. 손잡이 설계의 네 가지 고려(규범이 아닌 안내)</li>
+      <li>Model Context Protocol, <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/mrtr">Multi Round-Trip Requests</a></li>
+      <li>Model Context Protocol, <a href="https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/caching">Caching</a></li>
+      <li>Model Context Protocol Blog, <a href="https://blog.modelcontextprotocol.io/posts/mcp-release-cycle/">MCP release cycle</a>(2026-11-11)</li>
+      <li>Model Context Protocol, <a href="https://modelcontextprotocol.io/community/feature-lifecycle">Feature lifecycle</a>. 기능이 낡음으로 적힌 뒤 사라지기까지의 원칙</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 세션과 여러 대의 서버 ---------------- */
+(function () {
+  const C = 14, R = 16;
+  /** C명의 손님이 저마다 다른 횟수로 부른다. 중간(R/2)에 kill대의 서버가 꺼진다 */
+  HS.lbSim = (mode, S, kill, seed = 24) => {
+    const r = HS.rng(seed), n = Array.from({ length: C }, () => Math.round(2 + (R - 2) * Math.pow(r(), 1.3))), k = Math.min(kill, S - 1), home = Array(C).fill(-1), load = Array(S).fill(0), cells = []; let bad = 0, shakes = 0, total = 0;
+    for (let t = 0; t < R; t++) for (let c = 0; c < C; c++) {
+      if (t >= n[c]) continue;
+      const live = (i) => !(t >= R / 2 && i < k), L = Array.from({ length: S }, (_, i) => i).filter(live);
+      let s = mode === "sticky" ? c % S : L[Math.floor(r() * L.length)];
+      if (!live(s)) s = L[c % L.length];
+      let ok = true;
+      if (mode !== "free") { if (home[c] === -1) home[c] = s; else if (home[c] !== s) { ok = false; shakes++; home[c] = s; } }
+      total++; load[s]++; if (!ok) bad++; cells.push({ t, c, s, ok });
+    }
+    const alive = load.length; return { cells, total, bad, shakes, fail: bad / total, peak: Math.max(...load) / (total / alive), load, n };
+  };
+  const mode = HS.seg("lb-m", () => up()), cv = HS.canvas("lb-cv", { height: 330, draw });
+  function draw(c, w, h) {
+    const S = HS.val("lb-s"), q = HS.lbSim(mode(), S, HS.val("lb-k")), L = 34, T = 22, W = w - L - 10, z = W / R, gh = (h - T - 78) / C;
+    HS.text(c, "처음", L, 11, { size: 11, color: HS.col("text-faint") }); HS.text(c, HS.val("lb-k") && S > 1 ? "← 여기서 서버가 꺼진다" : "", L + W / 2 + 4, 11, { size: 11, color: HS.col("text-dim") });
+    for (let i = 0; i < C; i++) HS.text(c, String(i + 1), L - 8, T + (i + 0.5) * gh, { size: 10, mono: true, align: "right", color: HS.col("text-faint") });
+    q.cells.forEach((x) => { const X = L + x.t * z, Y = T + x.c * gh; c.fillStyle = x.ok ? HS.alpha(HS.col("ctx"), 0.2 + 0.75 * (x.s + 1) / S) : HS.col("guard"); HS.rrect(c, X + 1, Y + 1, z - 2, gh - 2, 3); c.fill(); if (!x.ok) HS.text(c, "✕", X + z / 2, Y + gh / 2, { size: 10, weight: 800, align: "center", color: HS.col("bg-elev") }); });
+    if (HS.val("lb-k") && S > 1) { c.strokeStyle = HS.col("axis"); c.setLineDash([4, 3]); c.beginPath(); c.moveTo(L + W / 2, 18); c.lineTo(L + W / 2, T + C * gh); c.stroke(); c.setLineDash([]); }
+    const y0 = h - 18, mx = Math.max(...q.load), bw = W / S; HS.text(c, "짐", L - 8, y0 - 18, { size: 10.5, align: "right", color: HS.col("text-faint") });
+    q.load.forEach((v, i) => { const bh = (v / mx) * 34; c.fillStyle = HS.alpha(HS.col("ctx"), 0.2 + 0.75 * (i + 1) / S); HS.rrect(c, L + i * bw + 3, y0 - bh, bw - 6, bh, 3); c.fill(); HS.text(c, `${i + 1}번`, L + (i + 0.5) * bw, h - 8, { size: 10.5, align: "center", color: HS.col("text-dim") }); });
+  }
+  const up = HS.wire(["lb-s", "lb-k"], () => { const q = HS.lbSim(mode(), HS.val("lb-s"), HS.val("lb-k")); HS.set("lb-o1", `${q.bad} / ${q.total}`, q.bad ? "bad" : "good"); HS.set("lb-o2", q.shakes + "번", q.shakes ? "warn" : "good"); HS.set("lb-o3", "평균의 " + HS.fmt(q.peak, 1) + "배", q.peak > 1.5 ? "warn" : ""); cv.redraw(); });
+})();
+
+/* ---------------- 2. 장바구니 손잡이 ---------------- */
+(function () {
+  const { server, request, fail } = HS.mcp, NM = { minji: "민지", doyun: "도윤" }, DAY = 24;
+  /** 저장소 하나를 함께 쓰는 서버 세 대. own = 부를 때마다 주인 확인, style = 손잡이 짓는 법 */
+  HS.basketFarm = (o) => {
+    const store = new Map(); let seq = 0, now = 0, leaks = 0, turn = 0; const r = o.rand || (() => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296);
+    const who = (ctx) => (/^Bearer tok_(\w+)$/.exec(ctx.headers.Authorization || "") || [])[1];
+    const name = () => (o.style() === "seq" ? "bsk_" + String(++seq).padStart(4, "0") : "bsk_" + Array.from({ length: 16 }, () => "0123456789abcdef"[Math.floor(r() * 16)]).join(""));
+    const get = (id, ctx) => { const b = store.get(id); if (!b) throw fail("그런 장바구니가 없다. create_basket으로 새로 만들라."); if (now - b.at >= DAY) throw fail(`${id}는 수명이 끝났다. create_basket으로 새로 만들라.`); if (b.owner !== who(ctx)) { if (o.own()) throw fail("그런 장바구니가 없다. create_basket으로 새로 만들라."); leaks++; } b.at = now; return b; };
+    const S = { type: "object", properties: { basket_id: { type: "string" }, sku: { type: "string" } }, required: ["basket_id"], additionalProperties: false };
+    const tools = [
+      { name: "create_basket", description: "빈 장바구니를 만든다. 24시간 동안 쓰지 않으면 사라진다.", inputSchema: { type: "object", additionalProperties: false }, run: (a, ctx) => { const id = name(); store.set(id, { owner: who(ctx), items: [], at: now }); return { basket_id: id }; } },
+      { name: "add_item", description: "장바구니에 담는다.", inputSchema: { ...S, required: ["basket_id", "sku"] }, run: (a, ctx) => { const b = get(a.basket_id, ctx); b.items.push(a.sku); return { basket_id: a.basket_id, count: b.items.length }; } },
+      { name: "view_basket", description: "장바구니를 본다.", inputSchema: S, run: (a, ctx) => ({ basket_id: a.basket_id, items: get(a.basket_id, ctx).items }) }];
+    const srv = [1, 2, 3].map((i) => server({ name: `가게 ${i}번 서버`, tools }));
+    return { store, get leaks() { return leaks; }, get now() { return now; }, pass(hh) { now += hh; }, live: (b) => now - b.at < DAY, call(user, tool, args, id = 1) { const q = request(id, "tools/call", { name: tool, arguments: args }); q.headers.Authorization = "Bearer tok_" + user; const i = turn++ % 3; return { q, a: srv[i](q), by: i + 1 }; } };
+  };
+  const user = HS.seg("hd-u", () => paint()), style = HS.seg("hd-n", () => {}), farm = HS.basketFarm({ own: () => HS.el("hd-own").checked, style }); let mine = {}, id = 0, blocked = 0, by = "—";
+  const say = (k, t) => { const e = HS.el("hd-say"); e.style.setProperty("--k", `var(--${k})`); e.innerHTML = t; };
+  const slim = (b) => { const x = JSON.parse(JSON.stringify(b)); if (x.params) delete x.params._meta; if (x.result) delete x.result._meta; return x; };
+  function call(tool, args) {
+    const { q, a, by: s } = farm.call(user(), tool, args, ++id); by = s + "번"; const bad = a.body.result && a.body.result.isError; if (bad) blocked++;
+    HS.el("hd-req").innerHTML = HS.http({ line: q.line, headers: { "Mcp-Name": q.headers["Mcp-Name"], Authorization: q.headers.Authorization }, body: slim(q.body), k: "agent", marks: ["basket_id"] }); HS.el("hd-res").innerHTML = HS.http({ line: a.line, body: slim(a.body), k: bad ? "accent-2" : "ok", marks: ["basket_id", "isError"] });
+    return a.body.result;
+  }
+  function act(k) {
+    const u = user(), o = u === "minji" ? "doyun" : "minji";
+    if (k === "new") { const r = call("create_basket", {}); mine[u] = r.structuredContent.basket_id; say("state", `<b>손잡이를 받았다.</b> ${NM[u]}의 모델이 <code>${mine[u]}</code>를 들고 있다.`); }
+    else if (k === "time") { farm.pass(25); say("user", "<b>25시간이 흘렀다.</b> 서버는 따로 알리지 않는다. 다음에 불러 봐야 안다."); }
+    else {
+      const t = k === "peek" ? mine[o] : mine[u];
+      if (!t) { say("accent-2", `<b>${k === "peek" ? NM[o] : NM[u]}의 장바구니가 아직 없다.</b> 먼저 ‘장바구니 만들기’를 누르자.`); paint(); return; }
+      const r = call(k === "add" ? "add_item" : "view_basket", k === "add" ? { basket_id: t, sku: "KTX-1월6일" } : { basket_id: t });
+      if (r.isError) say("guard", `<b>거절.</b> ${HS.esc(r.content[0].text)}`); else if (k === "peek") say("guard", `<b>새어 나갔다.</b> ${NM[u]}이 ${NM[o]}의 장바구니를 봤다. 번호를 아는 것과 주인인 것은 다르다.`); else say("env", k === "add" ? "<b>담았다.</b> 만든 서버와 담은 서버가 달라도 이어진다." : `<b>들어 있는 것 ${r.structuredContent.items.length}개.</b>`);
+    }
+    paint();
+  }
+  function paint() {
+    const L = [...farm.store.entries()].slice(-4);
+    HS.el("hd-st").innerHTML = `<div class="hdst">${L.length ? L.map(([k, b]) => `<div><b class="${farm.live(b) ? "" : "old"}">${k}</b><span>${NM[b.owner]}</span><small>${b.items.length ? `열차표 ${b.items.length}장` : "비어 있음"} · ${farm.live(b) ? `${24 - (farm.now - b.at)}시간 남음` : "수명이 끝남"}</small></div>`).join("") : "<small style='color:var(--text-faint)'>아직 비어 있다</small>"}</div>`;
+    HS.set("hd-o1", [...farm.store.values()].filter(farm.live).length + "개"); HS.set("hd-o2", by); HS.set("hd-o3", blocked + "번"); HS.set("hd-o4", farm.leaks + "번", farm.leaks ? "bad" : "good");
+  }
+  HS.$$("#sim-handle [data-do]").forEach((b) => b.addEventListener("click", () => act(b.dataset.do)));
+  act("new");
+})();
+
+/* ---------------- 3. 되묻고 다시 부르기 ---------------- */
+(function () {
+  const L = [["사람", "me", "사람"], ["클라이언트", "agent", "클라"], ["1번 서버", "svc", "1번"], ["3번 서버", "svc", "3번"]];
+  const P = { name: "book_train", arguments: { date: "2027-01-06", to: "부산" } }, ST = "eyJzdGVwIjoic2VhdCIsImZhcmUiOjUyMDAwfQ.c2lnbmVk";
+  const first = { a: 1, b: 2, lab: "열차 예약 (id 1)", k: "agent", cap: "도구를 부른다. 되물음을 받을 수 있다고 능력에 적었다.", d: { jsonrpc: "2.0", id: 1, method: "tools/call", params: P } };
+  const need = { a: 2, b: 1, lab: "입력이 더 필요하다", k: "state", cap: "질문과 쪽지를 담아 답한다. 서버의 일은 여기서 끝난다.", marks: ["resultType", "requestState"], d: { jsonrpc: "2.0", id: 1, result: { resultType: "input_required", inputRequests: { seat: { method: "elicitation/create", params: { mode: "form", message: "창가 자리로 할까요? 52,000원입니다.", requestedSchema: { type: "object", properties: { window: { type: "boolean" } }, required: ["window"] } } } }, requestState: ST } } };
+  const askU = { a: 1, b: 0, lab: "창가로 할까요?", k: "me", cap: "앱이 질문을 화면에 띄운다. 어느 서버가 묻는지도 함께 보여 준다.", d: "출장 도우미 서버가 묻습니다.\n\n창가 자리로 할까요? 52,000원입니다.\n\n[예]  [아니요]  [그만두기]" };
+  const again = (resp, st = ST) => ({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { ...P, inputResponses: { seat: resp }, requestState: st } });
+  const SC = {
+    ok: [first, need, askU, { a: 0, b: 1, lab: "예", k: "me", cap: "사람이 답한다. 몇 분이 걸려도 괜찮다.", d: "window: true" }, { a: 1, b: 3, lab: "처음 요청 + 답 (id 2)", k: "agent", cap: "같은 요청을 새 번호로 다시 보낸다. 이번에는 3번 서버가 받았다.", marks: ["id", "inputResponses", "requestState"], d: again({ action: "accept", content: { window: true } }) }, { a: 3, b: 1, lab: "예약 완료", k: "ok", cap: "쪽지를 확인하고 이어서 일을 마친다.", d: { jsonrpc: "2.0", id: 2, result: { resultType: "complete", content: [{ type: "text", text: "1월 6일 부산행 창가 자리를 잡았다." }], isError: false } } }],
+    no: [first, need, askU, { a: 0, b: 1, lab: "그만두기", k: "risk", cap: "거절도 답이다.", d: "그만두기" }, { a: 1, b: 3, lab: "거절했다 (id 2)", k: "agent", cap: "거절을 그대로 전한다. 클라이언트가 대신 ‘예’라고 하지 않는다.", marks: ["action"], d: again({ action: "decline" }) }, { a: 3, b: 1, lab: "예약하지 않았다", k: "ok", cap: "서버는 일을 접고 사정을 알린다.", d: { jsonrpc: "2.0", id: 2, result: { resultType: "complete", content: [{ type: "text", text: "사용자가 거절해 예약하지 않았다." }], isError: true } } }],
+    bad: [first, need, askU, { a: 0, b: 1, lab: "예", k: "me", cap: "사람은 52,000원에 동의했다.", d: "window: true" }, { a: 1, b: 3, lab: "쪽지를 고쳐 보낸다", k: "risk", cap: "중간의 누군가 쪽지에 적힌 값을 5,200원으로 바꿨다.", marks: ["requestState"], d: again({ action: "accept", content: { window: true } }, "eyJzdGVwIjoic2VhdCIsImZhcmUiOjUyMDB9.c2lnbmVk") }, { a: 3, b: 3, lab: "서명이 맞지 않는다", k: "risk", cap: "쪽지의 내용과 서명이 어긋난다. 누가 고쳤는지 몰라도 고쳤다는 것은 안다.", d: "내용: {\"step\":\"seat\",\"fare\":5200}\n서명: 내용과 맞지 않음" }, { a: 3, b: 1, lab: "거절", k: "risk", cap: "처음부터 다시 하라고 답한다.", d: { jsonrpc: "2.0", id: 2, error: { code: -32602, message: "Invalid requestState" } } }],
+    old: [first, { a: 2, b: 1, lab: "서버가 거꾸로 묻는다", k: "svc", cap: "예전에는 열어 둔 연결로 서버가 요청을 보냈다. 서버는 답이 올 때까지 기다린다.", d: { jsonrpc: "2.0", id: "s-1", method: "elicitation/create", params: { message: "창가 자리로 할까요?" } } }, askU, { a: 2, b: 2, lab: "연결이 끊겼다", k: "risk", cap: "사람이 생각하는 사이 지하철이 터널에 들어갔다.", d: "연결 끊김 (30초 동안 소식 없음)" }, { a: 0, b: 1, lab: "예", k: "me", cap: "사람은 답했지만 보낼 곳이 없다.", d: "window: true" }, { a: 1, b: 3, lab: "s-1의 답입니다", k: "risk", cap: "새 연결은 3번 서버로 갔다. 3번은 물은 적이 없다.", d: { jsonrpc: "2.0", id: "s-1", result: { action: "accept", content: { window: true } } } }, { a: 3, b: 1, lab: "모르는 답이다", k: "risk", cap: "질문도 답도 사라졌다. 처음부터 다시 해야 한다.", d: "HTTP/1.1 404 Not Found" }] };
+  const END = { ok: ["예약 완료", "good", 0], no: ["거절을 존중했다", "good", 0], bad: ["손댄 쪽지를 막았다", "good", 0], old: ["길을 잃었다", "bad", 1] };
+  let seq = null; const sc = HS.seg("ak-s", () => { seq.load(SC[sc()]); seq.go(0); });
+  seq = HS.sequence({ p: "ak", sim: "sim-ask", lanes: L, steps: SC.ok, rowH: 31, onShow(s, i, S) { const e = END[sc ? sc() : "ok"]; HS.set("ak-o1", i === S.length - 1 ? e[0] : "진행 중", i === S.length - 1 ? e[1] : ""); HS.set("ak-o2", `${S.slice(0, i + 1).filter((x) => x.a !== x.b && x.a && x.b).length}통`); HS.set("ak-o3", e[2] && i >= 1 && i < 3 ? "1개" : "0개", e[2] && i >= 1 && i < 3 ? "bad" : "good"); } });
+})();
+
+/* ---------------- 4. 캐시 수명 ---------------- */
+(function () {
+  /** 분 단위. ttl=수명, chg=도구가 바뀌는 평균 간격, use=목록이 필요한 평균 간격, note=알림. H분 동안 굴린다 */
+  HS.ttlSim = (ttl, chg, use, note, H, seed = 11, keep = false) => {
+    const a = HS.rng(seed), b = HS.rng(seed + 101), ex = (r, m) => -Math.log(1 - r()) * m, ev = { ask: [], chg: [], span: [] };
+    let t = 0, nc = ex(b, chg), got = -1e9, dirty = -1, uses = 0, asks = 0, stale = 0; const exp = () => got + ttl;
+    while ((t += ex(a, use)) < H) {
+      while (nc < t) { if (keep) ev.chg.push(nc); if (note) { if (keep && got > -1e8) end(Math.min(nc, exp())); got = -1e9; dirty = -1; } else if (dirty < 0) dirty = nc; nc += ex(b, chg); }
+      uses++;
+      if (t >= exp() || got < -1e8) { if (keep && got > -1e8) end(exp()); got = t; dirty = -1; asks++; if (keep) ev.ask.push(t); } else if (dirty >= 0) stale++;
+    }
+    if (keep && got > -1e8) end(Math.min(exp(), H));
+    function end(e) { if (e > got) ev.span.push([got, e, dirty >= 0 && dirty < e ? dirty : null]); }
+    return { uses, asks, stale, askP: asks / uses, staleP: stale / uses, perDay: asks / (H / 1440), ev };
+  };
+  HS.ttlF = (ttl, chg) => (ttl ? 1 - (1 - Math.exp(-ttl / chg)) / (ttl / chg) : 0);
+  const g = () => [HS.val("tt-t"), HS.val("tt-c") * 60, HS.val("tt-u"), HS.el("tt-n").checked], H = 360, cv = HS.canvas("tt-cv", { height: 250, draw });
+  function draw(c, w, h) {
+    const q = HS.ttlSim(...g(), H, 5, true), rows = 3, L = 12, W = w - 24, per = H / rows;
+    for (let r = 0; r < rows; r++) {
+      const y = 34 + r * 74, X = (t) => L + ((t - r * per) / per) * W, inR = (t) => t >= r * per && t < (r + 1) * per;
+      HS.text(c, `${r * 2}시간`, L, y - 20, { size: 10.5, mono: true, color: HS.col("text-faint") }); HS.text(c, `${r * 2 + 2}시간`, L + W, y - 20, { size: 10.5, mono: true, align: "right", color: HS.col("text-faint") });
+      c.fillStyle = HS.col("surface"); HS.rrect(c, L, y - 8, W, 22, 4); c.fill();
+      c.save(); HS.rrect(c, L, y - 8, W, 22, 4); c.clip();
+      q.ev.span.forEach(([a, b, d]) => { if (b < r * per || a > (r + 1) * per) return; c.fillStyle = HS.alpha(HS.col("env"), 0.75); c.fillRect(X(a), y - 8, Math.max(X(b) - X(a) - 1, 1), 22); if (d != null) { c.fillStyle = HS.col("guard"); c.fillRect(X(d), y - 8, Math.max(X(b) - X(d) - 1, 1), 22); } }); c.restore();
+      c.fillStyle = HS.col("accent"); q.ev.ask.filter(inR).forEach((t) => { const x = X(t); c.beginPath(); c.moveTo(x, y + 17); c.lineTo(x - 3.5, y + 25); c.lineTo(x + 3.5, y + 25); c.fill(); });
+      c.strokeStyle = HS.col("text"); c.lineWidth = 2; q.ev.chg.filter(inR).forEach((t) => { c.beginPath(); c.moveTo(X(t), y - 13); c.lineTo(X(t), y + 17); c.stroke(); });
+    }
+  }
+  function up() {
+    const p = g(), q = HS.ttlSim(...p, 200 * 1440); HS.el("tt-t-out").textContent = p[0] + "분"; HS.el("tt-c-out").textContent = p[1] / 60 + "시간"; HS.el("tt-u-out").textContent = p[2] + "분";
+    HS.set("tt-o1", HS.pct(q.askP)); HS.set("tt-o2", HS.pct(q.staleP, 1), q.staleP > 0.05 ? "bad" : "good"); HS.set("tt-o3", p[3] ? "0% (알림)" : HS.pct(HS.ttlF(p[0], p[1]), 1)); HS.set("tt-o4", HS.fmt(q.perDay) + "번"); cv.redraw();
+  }
+  ["tt-t", "tt-c", "tt-u"].forEach((i) => HS.el(i).addEventListener("input", up)); HS.el("tt-n").addEventListener("change", up); up();
+})();
+</script>
+</body>
+</html>

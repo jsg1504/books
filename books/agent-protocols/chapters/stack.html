@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>에이전트는 누구와 말하는가: 층 지도 · HandshakeBook</title>
+<meta name="description" content="에이전트 프로토콜은 왜 이렇게 많을까. 이음새를 세어 보고, 상대에 따라 층을 나누고, 출장 예약 한 건이 다섯 규약을 지나는 길을 따라가며 프로토콜 지도를 그린다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/specs.js"></script>
+</head>
+<body data-root="../" data-chapter="stack">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 01</div>
+    <h1>에이전트는 누구와 말하는가: 층 지도</h1>
+    <p class="lead">“다음 주 부산 출장 잡아 줘.” 이 한마디를 들은 에이전트는 일정표를 열고, 여행사의 에이전트에게 일을 맡기고, 나에게 되묻고, 가게에서 값을 치른다. 상대가 바뀔 때마다 말투도 바뀐다. 낯선 둘이 말을 트려면 악수하는 법부터 맞아야 한다. 이 장에서는 에이전트가 누구와, 왜, 어떤 약속으로 말하는지 지도 한 장을 그린다.</p>
+    <ul class="objectives">
+      <li>규약이 이음새를 얼마나 줄이는지, 언제 보람이 없는지 셈할 수 있다.</li>
+      <li>MCP, A2A, AG-UI, ACP, UCP, AP2, x402가 각각 누구와 누구 사이의 말인지 말할 수 있다.</li>
+      <li>세 가지 ACP를 구별할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="why">
+    <h2>이음새를 세어 보자</h2>
+    <p>규약이 없으면 무엇이 문제일까? 에이전트가 여섯 종류, 붙이고 싶은 서비스가 스무 개라고 하자. 에이전트마다 서비스마다 전용 이음새를 만들면 120개다. 서비스 하나가 바뀌면 이음새 여섯 개를 고쳐야 한다. 모두가 같은 규칙으로 말하기로 약속하면 에이전트는 그 규칙을 한 번, 서비스도 한 번만 배우면 된다. 이런 약속이 <span class="term">프로토콜</span><span class="en">protocol</span>, 우리말로 규약이다.</p>
+    <p>이 셈은 새롭지 않다. 코드 에디터 세계는 이미 같은 문제를 겪었다. 언어 M개를 에디터 N개에서 제대로 지원하려면 M×N만큼의 일이 필요했고, 언어 서버 규약(LSP)이 그 곱셈을 덧셈으로 바꿨다.<sup class="ref"><a href="#sources">1</a></sup> 에이전트 규약은 그 해법을 물려받았다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 270" role="img" aria-label="규약이 있을 때와 없을 때의 이음새 수. 왼쪽은 에이전트 셋과 서비스 넷을 하나씩 잇는 선 열두 개, 오른쪽은 가운데 공통 규약을 두고 일곱 개의 선으로 잇는 모습이다. 아래에는 규약이 둘로 갈라지면 선이 열네 개로 늘어 처음보다 많아진다고 적혀 있다.">
+        
+        <text x="205" y="24" text-anchor="middle" class="t-b">따로따로: 3 × 4 = 12개</text><text x="640" y="24" text-anchor="middle" class="t-b">공통 규약: 3 + 4 = 7개</text>
+        <g stroke="var(--user)" stroke-width="1.3" opacity=".75"><path d="M92 64L318 52M92 64L318 98M92 64L318 144M92 64L318 190M92 121L318 52M92 121L318 98M92 121L318 144M92 121L318 190M92 178L318 52M92 178L318 98M92 178L318 144M92 178L318 190"/></g>
+        <g transform="translate(20,44)"><rect width="78" height="40" rx="10" class="f-acc-soft"/><text x="39" y="25" text-anchor="middle" class="t-b">에이전트 A</text></g><g transform="translate(20,101)"><rect width="78" height="40" rx="10" class="f-acc-soft"/><text x="39" y="25" text-anchor="middle" class="t-b">에이전트 B</text></g><g transform="translate(20,158)"><rect width="78" height="40" rx="10" class="f-acc-soft"/><text x="39" y="25" text-anchor="middle" class="t-b">에이전트 C</text></g>
+        <g transform="translate(312,36)"><rect width="78" height="34" rx="9" class="soft-ctx"/><text x="39" y="22" text-anchor="middle" class="t-b">일정</text></g><g transform="translate(312,82)"><rect width="78" height="34" rx="9" class="soft-ctx"/><text x="39" y="22" text-anchor="middle" class="t-b">날씨</text></g><g transform="translate(312,128)"><rect width="78" height="34" rx="9" class="soft-ctx"/><text x="39" y="22" text-anchor="middle" class="t-b">문서</text></g><g transform="translate(312,174)"><rect width="78" height="34" rx="9" class="soft-ctx"/><text x="39" y="22" text-anchor="middle" class="t-b">주문</text></g>
+        <path d="M430 30V216" class="s-dash"/>
+        <g stroke="var(--accent)" stroke-width="2"><path d="M548 64L614 106M548 121H614M548 178L614 136"/></g><g stroke="var(--ctx)" stroke-width="2"><path d="M666 100L746 53M666 114L746 99M666 128L746 145M666 142L746 191"/></g>
+        <g transform="translate(470,44)"><rect width="78" height="40" rx="10" class="f-acc-soft"/><text x="39" y="25" text-anchor="middle" class="t-b">에이전트 A</text></g><g transform="translate(470,101)"><rect width="78" height="40" rx="10" class="f-acc-soft"/><text x="39" y="25" text-anchor="middle" class="t-b">에이전트 B</text></g><g transform="translate(470,158)"><rect width="78" height="40" rx="10" class="f-acc-soft"/><text x="39" y="25" text-anchor="middle" class="t-b">에이전트 C</text></g>
+        <g transform="translate(614,76)"><rect width="52" height="90" rx="10" class="f-elev"/><text x="26" y="50" text-anchor="middle" class="t-b">규약</text></g>
+        <g transform="translate(746,36)"><rect width="78" height="34" rx="9" class="soft-ctx"/><text x="39" y="22" text-anchor="middle" class="t-b">일정</text></g><g transform="translate(746,82)"><rect width="78" height="34" rx="9" class="soft-ctx"/><text x="39" y="22" text-anchor="middle" class="t-b">날씨</text></g><g transform="translate(746,128)"><rect width="78" height="34" rx="9" class="soft-ctx"/><text x="39" y="22" text-anchor="middle" class="t-b">문서</text></g><g transform="translate(746,174)"><rect width="78" height="34" rx="9" class="soft-ctx"/><text x="39" y="22" text-anchor="middle" class="t-b">주문</text></g>
+        <text x="430" y="246" text-anchor="middle" class="t-dim">규약이 둘로 갈라져 모두가 둘 다 배워야 한다면 2 × (3 + 4) = 14개. 없을 때보다 많아진다.</text>
+    
+      </svg>
+      <figcaption><b>그림 1-1.</b> 곱셈이 덧셈으로 바뀐다. 다만 규약이 하나로 모일 때의 이야기다.</figcaption>
+    </figure>
+    <div class="formula"><div class="eq">따로 잇기 = <var>M</var> × <var>N</var>, &nbsp; 규약으로 잇기 = <var>K</var> × (<var>M</var> + <var>N</var>)<br>본전이 되는 규약 수 <var>K</var>* = <span class="frac"><span><var>M</var> × <var>N</var></span><span><var>M</var> + <var>N</var></span></span></div>
+      <div class="where"><var>M</var>은 에이전트 종류, <var>N</var>은 서비스 수, <var>K</var>는 모두가 배워야 하는 규약의 수다. 규약이 <var>K</var>*개보다 많이 갈라지면 규약을 쓰는 보람이 사라진다.</div></div>
+    <div class="sim" id="sim-mn">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>M×N을 M+N으로</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="mn-cv"></canvas></div><div style="height:10px"></div><div class="sim-view"><canvas id="mn-cv2"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>잇는 방법</span><div class="seg" id="mn-m"><button data-v="pair">따로따로</button><button data-v="hub" class="on">규약으로</button></div></div>
+          <label class="ctrl"><span>에이전트 종류 M <output id="mn-a-out"></output></span><input type="range" id="mn-a" min="1" max="12" step="1" value="6"></label>
+          <label class="ctrl"><span>서비스 수 N <output id="mn-b-out"></output></span><input type="range" id="mn-b" min="1" max="60" step="1" value="20"></label>
+          <label class="ctrl"><span>갈라진 규약 수 K <output id="mn-k-out"></output></span><input type="range" id="mn-k" min="1" max="10" step="1" value="1"></label>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">따로 이을 때</span><span class="v" id="mn-o1">—</span></div><div class="stat"><span class="k">규약으로 이을 때</span><span class="v" id="mn-o2">—</span></div><div class="stat"><span class="k">줄어든 이음새</span><span class="v" id="mn-o3">—</span></div><div class="stat"><span class="k">본전이 되는 규약 수</span><span class="v" id="mn-o4">—</span></div></div>
+      <div class="sim-note">해볼 것: ① 기본값에서 이음새는 120개에서 26개로 준다. 78%를 아낀다. ② 규약 수를 4로 올려도 아직 이득(104개)이지만 5가 되면 130개로 손해다. 본전은 4.6이다. 그래서 규약을 만든 회사들이 서로 합치고 재단에 맡기려 애쓴다. ③ 에이전트를 1로 줄이면 어떻게 될까? 20개가 21개로 오히려 는다. 혼자 쓰는 작은 도구라면 규약이 꼭 필요하지 않다.</div>
+    </div>
+  </section>
+
+  <section id="layers">
+    <h2>누구와 말하느냐가 층을 가른다</h2>
+    <p>규약 이름은 많고 줄임말은 헷갈린다. 정리하는 가장 쉬운 방법은 <b>에이전트가 누구와 말하는가</b>를 묻는 것이다. 도구에게 부탁할 때, 다른 에이전트에게 일을 맡길 때, 사람의 화면에 보여 줄 때, 가게에서 물건을 살 때 필요한 말이 서로 다르다. 그래서 규약도 층이 나뉜다. 한 규약이 다른 규약을 대신하는 것이 아니라, 한 심부름 안에서 여러 규약이 함께 쓰인다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 392" role="img" aria-label="에이전트를 가운데 두고 여섯 상대를 둘러 세운 지도. 왼쪽 위는 사람의 화면으로 AG-UI, A2UI, MCP Apps. 왼쪽 아래는 에디터로 Agent Client Protocol. 위는 도구와 데이터로 MCP. 오른쪽 위는 다른 에이전트로 A2A. 오른쪽 아래는 가게로 ACP와 UCP. 아래는 지갑으로 AP2와 x402. 바닥에는 발견과 신원을 맡는 AI Catalog, DNS-AID, Web Bot Auth가 깔려 있다.">
+        
+        <g stroke="var(--axis)" stroke-width="2" fill="none"><path d="M260 96L364 148M260 236L364 196M430 108V124M496 148L600 96M496 196L600 236M430 220V250"/></g>
+        <g transform="translate(430,172)"><circle r="46" class="f-acc-soft"/><text y="-2" text-anchor="middle" class="t-b">내 에이전트</text><text y="16" text-anchor="middle" class="t-dim">클라이언트</text></g>
+        <g transform="translate(30,52)"><rect width="230" height="82" rx="12" class="f-acc2-soft"/><text x="115" y="28" text-anchor="middle" class="t-b">사람의 화면</text><text x="115" y="46" text-anchor="middle" class="t-dim">AG-UI · A2UI · MCP Apps</text><text x="115" y="64" text-anchor="middle" class="t-dim">7장</text></g>
+        <g transform="translate(30,198)"><rect width="230" height="78" rx="12" class="f-acc-soft"/><text x="115" y="26" text-anchor="middle" class="t-b">코드 에디터</text><text x="115" y="44" text-anchor="middle" class="t-dim">Agent Client Protocol</text><text x="115" y="62" text-anchor="middle" class="t-dim">8장</text></g>
+        <g transform="translate(320,18)"><rect width="220" height="88" rx="12" class="soft-ctx"/><text x="110" y="31" text-anchor="middle" class="t-b">도구와 데이터</text><text x="110" y="49" text-anchor="middle" class="t-dim">MCP</text><text x="110" y="67" text-anchor="middle" class="t-dim">3, 4장</text></g>
+        <g transform="translate(600,52)"><rect width="230" height="82" rx="12" class="soft-tool"/><text x="115" y="28" text-anchor="middle" class="t-b">다른 에이전트</text><text x="115" y="46" text-anchor="middle" class="t-dim">A2A</text><text x="115" y="64" text-anchor="middle" class="t-dim">5장</text></g>
+        <g transform="translate(600,198)"><rect width="230" height="78" rx="12" class="soft-env"/><text x="115" y="26" text-anchor="middle" class="t-b">가게</text><text x="115" y="44" text-anchor="middle" class="t-dim">ACP(상거래) · UCP</text><text x="115" y="62" text-anchor="middle" class="t-dim">9장</text></g>
+        <g transform="translate(320,252)"><rect width="220" height="66" rx="12" class="soft-guard"/><text x="110" y="29" text-anchor="middle" class="t-b">지갑</text><text x="110" y="47" text-anchor="middle" class="t-dim">AP2 · x402 · 카드망 (10장)</text></g>
+        <g transform="translate(30,338)"><rect width="800" height="40" rx="12" class="soft-state"/><text x="400" y="25" text-anchor="middle" class="t-b">발견과 신원: AI Catalog · DNS-AID · 서명된 명함 · Web Bot Auth (6장)</text></g>
+    
+      </svg>
+      <figcaption><b>그림 1-2.</b> 이 책의 지도. 가운데 에이전트는 하나지만 상대에 따라 다른 말을 쓴다. 바닥에 깔린 발견과 신원은 모든 층이 함께 쓴다.</figcaption>
+    </figure>
+    <p>한 걸음 더 들어가 보자. 어느 층의 규약이든 정하는 것은 비슷하다. 말의 모양, 말을 나르는 길, 판을 맞추는 법, 상대를 확인하는 법이다. 뒤의 장들은 이 네 칸을 층마다 채워 가는 일이다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 236" role="img" aria-label="규약 한 벌이 정하는 네 가지. 말의 모양은 JSON-RPC 같은 메시지 형식, 나르는 길은 HTTP와 표준 입출력, 판 맞추기는 날짜나 번호로 된 버전, 상대 확인은 OAuth와 서명이다. 그 밖의 것, 즉 에이전트의 생각과 프롬프트, 모델, 업무 규칙은 규약이 정하지 않는다.">
+        
+        <g transform="translate(20,24)"><rect width="196" height="92" rx="12" class="f-acc-soft"/><text x="98" y="33" text-anchor="middle" class="t-b">말의 모양</text><text x="98" y="51" text-anchor="middle" class="t-dim">어떤 칸을 채워 보내나</text><text x="98" y="69" text-anchor="middle" class="t-mono">JSON-RPC, 이벤트</text></g>
+        <g transform="translate(228,24)"><rect width="196" height="92" rx="12" class="soft-user"/><text x="98" y="33" text-anchor="middle" class="t-b">나르는 길</text><text x="98" y="51" text-anchor="middle" class="t-dim">어디로 어떻게 보내나</text><text x="98" y="69" text-anchor="middle" class="t-mono">HTTP, SSE, stdio</text></g>
+        <g transform="translate(436,24)"><rect width="196" height="92" rx="12" class="soft-ctx"/><text x="98" y="33" text-anchor="middle" class="t-b">판 맞추기</text><text x="98" y="51" text-anchor="middle" class="t-dim">서로 같은 판을 쓰나</text><text x="98" y="69" text-anchor="middle" class="t-mono">2026-07-28, 1.0</text></g>
+        <g transform="translate(644,24)"><rect width="196" height="92" rx="12" class="soft-env"/><text x="98" y="33" text-anchor="middle" class="t-b">상대 확인</text><text x="98" y="51" text-anchor="middle" class="t-dim">누구이고 해도 되나</text><text x="98" y="69" text-anchor="middle" class="t-mono">OAuth, 서명</text></g>
+        <path d="M20 140H840" class="s-dash"/>
+        <text x="430" y="166" text-anchor="middle" class="t-b">규약이 정하지 않는 것</text>
+        <g transform="translate(120,178)"><rect width="140" height="36" rx="18" class="f-surface"/><text x="70" y="23" text-anchor="middle" class="t-b">무엇을 할지</text></g><g transform="translate(275,178)"><rect width="140" height="36" rx="18" class="f-surface"/><text x="70" y="23" text-anchor="middle" class="t-b">어떤 모델인지</text></g><g transform="translate(430,178)"><rect width="140" height="36" rx="18" class="f-surface"/><text x="70" y="23" text-anchor="middle" class="t-b">어떻게 생각할지</text></g><g transform="translate(585,178)"><rect width="155" height="36" rx="18" class="f-surface"/><text x="77.5" y="23" text-anchor="middle" class="t-b">얼마나 잘할지</text></g>
+    
+      </svg>
+      <figcaption><b>그림 1-3.</b> 규약은 문법이지 내용이 아니다. 문법이 맞아도 엉뚱한 말을 할 수 있다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-map">
+      <div class="sim-head"><span class="sim-tag">EXPLORER</span><h3>프로토콜 지도</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row"><div class="ctrl"><span>보기</span><div class="seg" id="mp-s"><button data-v="all" class="on">모두</button><button data-v="stable">정식</button><button data-v="beta">베타</button><button data-v="rest">초안·시범·합류</button></div></div></div>
+        <div class="sim-view"><canvas id="mp-cv"></canvas></div>
+        <div class="legend"><span><i style="background:transparent;border:2px solid var(--user);border-radius:50%"></i>처음 공개</span><span><i style="background:var(--user);border-radius:50%"></i>지금 판</span><span>세로 점선은 이 책의 기준일(2026-12-20)</span></div>
+        <div class="verdict" id="mp-info"></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">보이는 규약</span><span class="v" id="mp-o1">—</span></div><div class="stat"><span class="k">그 가운데 정식</span><span class="v" id="mp-o2">—</span></div><div class="stat"><span class="k">2026년에 지금 판이 나온 것</span><span class="v" id="mp-o3">—</span></div></div>
+      <div class="sim-note">줄을 눌러 보자. ① 열일곱 개 가운데 열네 개의 지금 판이 2026년에 나왔다. 이 분야는 아직 굳지 않았다. ② “정식”만 보면 발견·신원 층이 통째로 사라지고, 지갑 층은 넷 가운데 x402 하나만 남는다. 돈과 신원이 걸린 곳일수록 늦게 굳는다. ③ 빈 동그라미가 없는 줄은 처음 공개한 날을 공식 자료로 확인하지 못했거나 지금 판만 적은 것이다.</div>
+    </div>
+  </section>
+
+  <section id="trip">
+    <h2>출장 한 건을 따라가 보기</h2>
+    <p>지도를 실제로 걸어 보자. “다음 주 부산 출장 잡아 줘.” 내 에이전트는 먼저 일정표를 뒤지고(MCP), 여행사의 에이전트에게 열차와 숙소를 맡긴다(A2A). 여행사가 되물은 것을 내 화면에 띄우고(AG-UI), 가게의 계산대를 열고(UCP), 내가 서명한 위임장으로 값을 치른다(AP2). 한 문장의 부탁에 다섯 가지 규약이 지나간다.</p>
+    <div class="sim" id="sim-trip">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>출장 한 건, 규약 다섯</h3></div>
+      <div class="sim-body"><div class="stage even"><div><div class="sim-view"><canvas id="tr-cv"></canvas></div></div><div><div class="steps-bar" id="tr-steps"></div><div class="btns" style="margin-bottom:10px"><button class="btn" id="tr-prev">이전</button><button class="btn primary" id="tr-play">▶ 재생</button><button class="btn" id="tr-next">다음</button></div><p class="stepcap" id="tr-cap"></p><pre id="tr-data" class="jsonbox sm"></pre></div></div></div>
+      <div class="sim-readout"><div class="stat"><span class="k">지금 쓰는 규약</span><span class="v" id="tr-o1">—</span></div><div class="stat"><span class="k">여기까지 오간 편지</span><span class="v" id="tr-o2">—</span></div><div class="stat"><span class="k">쓰인 규약</span><span class="v" id="tr-o3">—</span></div><div class="stat"><span class="k">사람이 나선 횟수</span><span class="v" id="tr-o4">—</span></div></div>
+      <div class="sim-note">메시지는 각 규격의 모양을 따르되 핵심 칸만 남겼다. 이름, 번호, 값은 지어낸 것이다. ① 재생하면서 왼쪽 세로줄을 보자. 한 편지는 언제나 두 세로줄 사이만 오간다. 여행사는 내 일정표를 볼 수 없고, 가게는 내가 처음에 한 말을 모른다. ② 열두 걸음 가운데 사람이 나서는 것은 세 번이다. 부탁할 때, 되물음에 답할 때, 값을 허락할 때. ③ 6번에서 여행사의 되물음(A2A의 <code>INPUT_REQUIRED</code>)이 화면 규약의 멈춤(AG-UI의 <code>interrupt</code>)으로 <b>번역</b>된다. 규약 사이를 잇는 일은 에이전트의 몫이고, 이 자리에서 사고가 잘 난다(11장).</div>
+    </div>
+  </section>
+
+  <section id="names">
+    <h2>이름이 겹치고, 주인이 바뀐다</h2>
+    <p>검색할 때 가장 많이 걸리는 함정은 <b>ACP</b>다. 같은 줄임말을 세 규약이 쓴다. 2025년 봄 IBM이 이끈 Agent Communication Protocol은 2025년 8월 A2A에 합쳐지며 개발을 접었다.<sup class="ref"><a href="#sources">2</a></sup> 지금 ACP라고 하면 둘 중 하나다. 에디터와 코딩 에이전트를 잇는 Agent Client Protocol이거나,<sup class="ref"><a href="#sources">3</a></sup> 대화 안에서 물건을 사게 하는 Agentic Commerce Protocol이다.<sup class="ref"><a href="#sources">4</a></sup></p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 232" role="img" aria-label="ACP라는 이름을 쓴 세 규약. Agent Communication Protocol은 IBM이 이끌었고 에이전트끼리 말하는 규약이었으며 2025년 8월 A2A에 합류했다. Agent Client Protocol은 Zed와 JetBrains가 이끌며 에디터와 코딩 에이전트를 잇는다. Agentic Commerce Protocol은 OpenAI와 Stripe가 이끌며 에이전트와 가게를 잇는다.">
+        <defs><marker id="a14-axis" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g transform="translate(430,30)"><rect x="-46" y="-20" width="92" height="38" rx="19" class="f-elev"/><text y="5" text-anchor="middle" class="t-b" style="font-size:17px">ACP</text></g>
+        <path d="M384 34C250 44 160 48 146 72" fill="none" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a14-axis)"/><path d="M430 50V72" fill="none" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a14-axis)"/><path d="M476 34C610 44 700 48 714 72" fill="none" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a14-axis)"/>
+        <g transform="translate(16,76)"><rect width="264" height="84" rx="12" class="soft-user"/><text x="132" y="38" text-anchor="middle" class="t-b">Agent Communication Protocol</text><text x="132" y="56" text-anchor="middle" class="t-dim">에이전트 ↔ 에이전트 · IBM</text></g>
+        <g transform="translate(298,76)"><rect width="264" height="84" rx="12" class="f-acc-soft"/><text x="132" y="38" text-anchor="middle" class="t-b">Agent Client Protocol</text><text x="132" y="56" text-anchor="middle" class="t-dim">에디터 ↔ 코딩 에이전트 · Zed, JetBrains</text></g>
+        <g transform="translate(580,76)"><rect width="264" height="84" rx="12" class="soft-env"/><text x="132" y="38" text-anchor="middle" class="t-b">Agentic Commerce Protocol</text><text x="132" y="56" text-anchor="middle" class="t-dim">에이전트 ↔ 가게 · OpenAI, Stripe</text></g>
+        <path d="M148 162V186" fill="none" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a14-axis)"/><text x="148" y="208" text-anchor="middle" class="t-dim">2025년 8월 A2A에 합류</text><text x="430" y="190" text-anchor="middle" class="t-dim">8장에서 만난다</text><text x="712" y="190" text-anchor="middle" class="t-dim">9장에서 만난다</text>
+    
+      </svg>
+      <figcaption><b>그림 1-4.</b> ACP 셋. 문서를 읽다 ACP가 나오면 누구와 누구 사이의 말인지부터 확인하자.</figcaption>
+    </figure>
+    <p>주인도 바뀐다. 회사 하나가 만든 규약은 경쟁사가 쓰기 꺼린다. 그래서 규약이 자라면 중립 재단으로 옮겨 간다. 2025년 12월 리눅스 재단 아래에 <span class="term">AAIF</span><span class="en">Agentic AI Foundation</span>가 생겨 MCP를 맡았고,<sup class="ref"><a href="#sources">5</a></sup> 2026년 8월에는 A2A도 들어왔다.<sup class="ref"><a href="#sources">6</a></sup> 재단의 프로젝트 목록에는 AGENTS.md와 Agent Skills처럼 통신 규약이 아닌 파일 약속도 함께 있다.<sup class="ref"><a href="#sources">7</a></sup> 재단에 들어갔다고 표준이 된 것은 아니다. 인터넷 표준을 정하는 IETF는 2026년 10월에야 에이전트를 다루는 작업반 두 곳을 열었다.<sup class="ref"><a href="#sources">8, 9</a></sup></p>
+    <div class="sim" id="sim-pick">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>어느 규약을 부를까</h3></div>
+      <div class="sim-body"><div class="sort-card" id="pk-card"></div><div class="bins"><button class="k-ctx" data-v="mcp">MCP</button><button class="k-tool" data-v="a2a">A2A</button><button class="k-acc2" data-v="ui">AG-UI · A2UI</button><button class="k-acc" data-v="acp">ACP (에디터)</button><button class="k-env" data-v="shop">UCP · ACP (상거래)</button><button class="k-guard" data-v="pay">AP2 · x402</button></div><div class="budget"><i id="pk-bar" style="width:0"></i></div><div class="verdict" id="pk-fb">카드를 읽고 아래에서 골라 보세요.</div></div>
+      <div class="sim-readout"><div class="stat"><span class="k">푼 카드</span><span class="v" id="pk-o1">—</span></div><div class="stat"><span class="k">맞힌 수</span><span class="v" id="pk-o2">—</span></div></div>
+      <div class="sim-note">막히면 “누구와 누구 사이의 말인가”만 생각하자. 상대가 <b>정해진 함수</b>처럼 답하면 도구이고, <b>스스로 판단하고 되묻는</b> 상대면 에이전트다. 실제 제품에서는 경계가 흐릴 때도 있다. 에이전트를 MCP 도구처럼 감싸 내놓는 곳도 많다.</div>
+    </div>
+    <div class="callout"><b class="h">더 깊이</b>도구의 이름과 설명을 잘 쓰는 법은 <a href="../../agent-harness/">HarnessBook</a>, 여러 에이전트에게 일을 나누는 구조는 <a href="../../multi-agent/">ChorusBook</a>에서 다룬다. 이 책은 그 사이를 오가는 <b>말</b>만 본다.</div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>규약은 M×N개의 이음새를 M+N개로 줄인다. 규약이 여럿으로 갈라지면 그 이득은 사라진다.</li>
+      <li>규약을 정리하는 가장 쉬운 질문은 “누구와 누구 사이의 말인가”다. 도구, 다른 에이전트, 화면, 에디터, 가게, 지갑이 층을 이룬다.</li>
+      <li>한 심부름에 여러 규약이 함께 쓰인다. 서로 대신하는 것이 아니라 나눠 맡는다.</li>
+      <li>규약은 말의 모양, 나르는 길, 판 맞추기, 상대 확인을 정한다. 무엇을 할지, 얼마나 잘할지는 정하지 않는다.</li>
+      <li>ACP는 세 규약의 줄임말이다. 하나는 A2A에 합쳐졌고, 하나는 에디터, 하나는 상거래를 맡는다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 에이전트 4종과 서비스 12개가 있다. 모두가 규약 하나를 쓰면 이음새는 몇 개에서 몇 개로 줄까?</p><div class="opts">
+        <button class="opt">48개에서 12개</button>
+        <button class="opt" data-correct>48개에서 16개</button>
+        <button class="opt">16개에서 4개</button>
+      </div><div class="quiz-exp">따로 이으면 4×12=48개, 규약을 사이에 두면 4+12=16개다. 양쪽 모두 규약을 한 번씩은 배워야 하므로 12개가 아니다.</div></div>
+      <div class="quiz-q"><p>2. 상대가 도구가 아니라 다른 ‘에이전트’라고 볼 가장 좋은 근거는?</p><div class="opts">
+        <button class="opt" data-correct>스스로 판단해 되묻거나 거절할 수 있다</button>
+        <button class="opt">인터넷 너머에 있다</button>
+        <button class="opt">JSON으로 답한다</button>
+      </div><div class="quiz-exp">도구도 인터넷 너머에 있고 JSON으로 답한다. 되묻고, 거절하고, 방법을 스스로 정한다면 에이전트다.</div></div>
+      <div class="quiz-q"><p>3. 문서에 “ACP로 에디터를 연결한다”고 적혀 있다. 어느 ACP일까?</p><div class="opts">
+        <button class="opt">Agent Communication Protocol</button>
+        <button class="opt">Agentic Commerce Protocol</button>
+        <button class="opt" data-correct>Agent Client Protocol</button>
+      </div><div class="quiz-exp">에디터와 코딩 에이전트 사이의 말은 Agent Client Protocol이다. Agent Communication Protocol은 A2A에 합쳐졌다.</div></div>
+      <div class="quiz-q"><p>4. 규약을 정확히 지켰는데도 결과가 엉뚱할 수 있는 까닭은?</p><div class="opts">
+        <button class="opt">규약이 아직 초안이라서</button>
+        <button class="opt" data-correct>규약은 말의 모양을 정할 뿐 내용의 옳음은 정하지 않아서</button>
+        <button class="opt">HTTP가 느려서</button>
+      </div><div class="quiz-exp">문법이 맞는 편지에도 틀린 주소를 적을 수 있다. 내용의 옳음은 에이전트와 사람의 확인이 맡는다.</div></div>
+      <div class="quiz-q"><p>5. 서로 다른 규약 10개가 난립해 모두가 전부 배워야 한다. 에이전트 6종, 서비스 20개라면?</p><div class="opts">
+        <button class="opt">규약이 많을수록 이음새가 준다</button>
+        <button class="opt">변함없이 26개다</button>
+        <button class="opt" data-correct>따로 잇는 120개보다 많은 260개가 된다</button>
+      </div><div class="quiz-exp">10×(6+20)=260개다. 본전은 120÷26≈4.6개이므로 규약이 다섯 개 이상으로 갈라지면 손해다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>Visual Studio Code 문서, <a href="https://code.visualstudio.com/api/language-extensions/language-server-extension-guide">Language Server Extension Guide</a>. 언어 M개와 에디터 N개의 M×N 문제를 설명한다</li>
+      <li>LF AI &amp; Data, <a href="https://lfaidata.foundation/?p=7689">ACP Joins Forces with A2A</a>(2025-08-29). IBM이 이끌던 ACP가 A2A에 합류하고 개발을 정리한다는 발표</li>
+      <li>Agent Client Protocol, <a href="https://agentclientprotocol.com/">공식 문서</a>(2026-12-20 확인)</li>
+      <li>Agentic Commerce Protocol, <a href="https://github.com/agentic-commerce-protocol/agentic-commerce-protocol">규격 저장소</a>(2026-04-17 판, 베타)</li>
+      <li>Linux Foundation, <a href="https://www.linuxfoundation.org/press/linux-foundation-announces-the-formation-of-the-agentic-ai-foundation">Agentic AI Foundation 설립 발표</a>(2025년 12월)</li>
+      <li>AAIF, <a href="https://aaif.io/blog/a2a-joins-aaif">A2A joins AAIF</a>(2026-08-17)</li>
+      <li>AAIF, <a href="https://aaif.io/llms.txt">프로젝트 목록</a>(2026-12-20 확인)</li>
+      <li>IETF, <a href="https://datatracker.ietf.org/group/dawn/about/">DAWN 작업반</a>(2026-10-22 승인). 에이전트의 첫 발견을 다룬다</li>
+      <li>IETF, <a href="https://datatracker.ietf.org/group/agentproto/about/">AGENTPROTO 작업반</a>(2026-10-08 승인). 에이전트 사이 대화 관리를 다룬다</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. M×N을 M+N으로 ---------------- */
+(function () {
+  const mode = HS.seg("mn-m", () => up());
+  function model(M = HS.val("mn-a"), N = HS.val("mn-b"), K = HS.val("mn-k")) { const pair = M * N, hub = K * (M + N); return { M, N, K, pair, hub, save: 1 - hub / pair, kstar: pair / (M + N) }; }
+  HS.mn = model;
+  const cv = HS.canvas("mn-cv", { height: 250, draw }), cv2 = HS.canvas("mn-cv2", { height: 190, draw: draw2 });
+  function draw(c, w, h) {
+    const { M, N, K } = model(), hub = mode() === "hub", xa = 44, xb = w - 44, ya = (i) => 34 + ((i + 0.5) / M) * (h - 50), yb = (i) => 34 + ((i + 0.5) / N) * (h - 50);
+    HS.text(c, `에이전트 ${M}`, 8, 15, { size: 12, weight: 700 }); HS.text(c, `서비스 ${N}`, w - 8, 15, { size: 12, weight: 700, align: "right" });
+    c.lineWidth = 1;
+    if (!hub) {
+      c.strokeStyle = HS.alpha(HS.col("user"), HS.clamp(16 / (M * N) + 0.12, 0.12, 0.7));
+      for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) { c.beginPath(); c.moveTo(xa, ya(i)); c.lineTo(xb, yb(j)); c.stroke(); }
+    } else {
+      const bh = Math.min(h - 60, 200), bw = Math.min(26, (w * 0.4) / K - 4), span = K * (bw + 5) - 5, x0 = w / 2 - span / 2, my = 34 + (h - 50) / 2;
+      for (let k = 0; k < K; k++) {
+        const x = x0 + k * (bw + 5);
+        c.strokeStyle = HS.alpha(HS.col("accent"), HS.clamp(0.75 - K * 0.05, 0.22, 0.7)); for (let i = 0; i < M; i++) { c.beginPath(); c.moveTo(xa, ya(i)); c.lineTo(x, HS.clamp(ya(i), my - bh / 2 + 6, my + bh / 2 - 6)); c.stroke(); }
+        c.strokeStyle = HS.alpha(HS.col("ctx"), HS.clamp(0.7 - K * 0.05, 0.18, 0.7)); for (let j = 0; j < N; j++) { c.beginPath(); c.moveTo(xb, yb(j)); c.lineTo(x + bw, HS.clamp(yb(j), my - bh / 2 + 6, my + bh / 2 - 6)); c.stroke(); }
+      }
+      for (let k = 0; k < K; k++) { const x = x0 + k * (bw + 5); c.fillStyle = HS.col("bg-elev"); HS.rrect(c, x, my - bh / 2, bw, bh, 7); c.fill(); c.strokeStyle = HS.col("accent"); c.lineWidth = 2; c.stroke(); c.lineWidth = 1; }
+      HS.text(c, K === 1 ? "규약 하나" : `규약 ${K}개`, w / 2, 15, { size: 12, weight: 700, align: "center" });
+    }
+    const dot = (x, y, col, r) => { c.fillStyle = HS.col(col); c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
+    for (let i = 0; i < M; i++) dot(xa, ya(i), "accent", Math.min(8, 90 / M)); for (let j = 0; j < N; j++) dot(xb, yb(j), "ctx", HS.clamp(80 / N, 1.6, 7));
+  }
+  function draw2(c, w, h) {
+    const { M, N, K, pair, hub } = model(), top = Math.max(60, M * 60, K * (M + 60)), st = [0, top / 2, top].map(Math.round);
+    const ax = HS.axes(c, { box: { l: 50, t: 24, r: w - 14, b: h - 40 }, x: [0, 60], y: [0, top], xt: [0, 20, 40, 60], yt: st, yf: (v) => HS.fmt(v), xl: "서비스 수 N", yl: "이음새" });
+    const L = (f) => { const p = []; for (let n = 0; n <= 60; n += 2) p.push([ax.X(n), ax.Y(f(n))]); return p; };
+    HS.line(c, L((n) => M * n), HS.col("user"), 2); HS.line(c, L((n) => K * (M + n)), HS.col("accent"), 2.4);
+    [[pair, "user"], [hub, "accent"]].forEach(([v, k]) => { c.fillStyle = HS.col(k); c.beginPath(); c.arc(ax.X(N), ax.Y(v), 5, 0, 7); c.fill(); });
+    c.fillStyle = HS.col("user"); c.fillRect(56, 9, 14, 3); HS.text(c, "따로따로", 75, 11, { size: 11.5, color: HS.col("text-dim") });
+    c.fillStyle = HS.col("accent"); c.fillRect(134, 9, 14, 3); HS.text(c, `규약 ${K}개`, 153, 11, { size: 11.5, color: HS.col("text-dim") });
+  }
+  const up = HS.wire(["mn-a", "mn-b", "mn-k"], () => {
+    const r = model();
+    HS.set("mn-o1", r.pair + "개"); HS.set("mn-o2", r.hub + "개", r.hub < r.pair ? "good" : r.hub > r.pair ? "bad" : "");
+    HS.set("mn-o3", r.save >= 0 ? HS.pct(r.save) : `${HS.pct(-r.save)} 늘었다`, r.save > 0 ? "good" : r.save < 0 ? "bad" : ""); HS.set("mn-o4", HS.fmt(r.kstar, 1) + "개");
+    cv.redraw(); cv2.redraw();
+  });
+})();
+
+/* ---------------- 2. 프로토콜 지도 ---------------- */
+(function () {
+  const now = HS.yr("2026-12-20"), T0 = 2024.75, T1 = 2027.05, RH = 24, TOP = 26;
+  const all = HS.LAYERS.flatMap((l) => HS.SPECS.filter((s) => s.layer === l.id));
+  let cur = "mcp";
+  const pass = (s) => { const v = flt(); return v === "all" || s.stage === v || (v === "rest" && ["draft", "pilot", "merged"].includes(s.stage)); };
+  const flt = HS.seg("mp-s", () => { const l = list(); if (!l.some((s) => s.id === cur)) cur = l[0].id; cv.resize(); show(); });
+  const list = () => all.filter(pass);
+  HS.mapCount = () => ({ all: all.length, stable: all.filter((s) => s.stage === "stable").length, y2026: all.filter((s) => s.date.startsWith("2026")).length });
+  const cv = HS.canvas("mp-cv", { height: () => TOP + list().length * RH + 26, draw });
+  function draw(c, w, h) {
+    const small = w < 480, L = small ? 112 : 190, X = (t) => L + ((t - T0) / (T1 - T0)) * (w - L - 12), fs = small ? 11 : 12.5;
+    [2025, 2026, 2027].forEach((y) => { const x = X(y); c.strokeStyle = HS.col("grid"); c.beginPath(); c.moveTo(x, TOP - 4); c.lineTo(x, h - 22); c.stroke(); HS.text(c, String(y), x, h - 11, { size: 11, mono: true, align: "center", color: HS.col("text-faint") }); });
+    let prev = null;
+    list().forEach((s, i) => {
+      const y = TOP + i * RH + RH / 2, l = HS.layer(s.layer), col = HS.col(l.role), on = s.id === cur;
+      if (on) { c.fillStyle = HS.alpha(col, 0.13); HS.rrect(c, 2, y - RH / 2 + 1, w - 4, RH - 2, 6); c.fill(); }
+      c.fillStyle = col; c.fillRect(4, y - RH / 2 + 1, 4, RH - 2);
+      if (!small && prev !== s.layer) HS.text(c, l.name, 14, y, { size: 11, color: HS.col("text-faint") });
+      prev = s.layer;
+      HS.text(c, s.name, L - 12, y, { size: fs, weight: on ? 800 : 600, align: "right" });
+      const b = X(HS.yr(s.date));
+      if (s.first && s.first !== s.date) { const a = X(HS.yr(s.first)); c.strokeStyle = HS.alpha(col, 0.5); c.lineWidth = 3; c.beginPath(); c.moveTo(a + 5, y); c.lineTo(b, y); c.stroke(); c.lineWidth = 2; c.strokeStyle = col; c.fillStyle = HS.col("canvas-bg"); c.beginPath(); c.arc(a, y, 4.5, 0, 7); c.fill(); c.stroke(); }
+      c.fillStyle = s.stage === "stable" ? col : HS.alpha(col, 0.35); c.strokeStyle = col; c.lineWidth = 1.6; c.beginPath(); c.arc(b, y, 5.5, 0, 7); c.fill(); c.stroke();
+    });
+    const nx = X(now); c.save(); c.setLineDash([3, 4]); c.strokeStyle = HS.col("axis"); c.lineWidth = 1; c.beginPath(); c.moveTo(nx, 18); c.lineTo(nx, h - 22); c.stroke(); c.restore();
+    HS.text(c, "오늘", nx, 10, { size: 11, weight: 700, align: "center", color: HS.col("text-dim") });
+  }
+  cv.on("click", (x, y) => { const s = list()[Math.floor((y - TOP) / RH)]; if (s) { cur = s.id; show(); } });
+  cv.canvas.style.cursor = "pointer";
+  function show() {
+    const s = HS.spec(cur), l = HS.layer(s.layer), v = list();
+    const box = HS.el("mp-info"); box.style.setProperty("--k", `var(--${l.role})`);
+    box.innerHTML = `<b>${HS.esc(s.full)}</b> <span class="badge">${HS.esc(l.name)}</span> <span class="badge" style="--k:var(--user)">${HS.STAGE[s.stage]}</span><br>${HS.esc(s.does)}<br><span class="mono" style="font-size:13px;color:var(--text-dim)">지금 판 ${HS.esc(s.ver)} · ${s.date} · ${HS.esc(s.by)}</span><br><a href="${s.ch}.html">이 책에서 보기 →</a> &nbsp; <a href="${s.src}">공식 자료 ↗</a>`;
+    HS.set("mp-o1", v.length + "개"); HS.set("mp-o2", v.filter((x) => x.stage === "stable").length + "개"); HS.set("mp-o3", v.filter((x) => x.date.startsWith("2026")).length + "개");
+    cv.redraw();
+  }
+  show();
+})();
+
+/* ---------------- 3. 출장 한 건 ---------------- */
+(function () {
+  const L = [["나의 화면", "me", "화면"], ["내 에이전트", "agent", "내 AI"], ["일정 도구", "svc", "도구"], ["여행사 AI", "peer", "여행사"], ["가게", "ok", "가게"], ["내 지갑", "risk", "지갑"]];
+  const S = [
+    { a: 0, b: 1, lab: "부산 출장 잡아 줘", k: "me", pr: "AG-UI", cap: "화면이 새 실행을 시작하며 내 말을 보낸다.", d: { threadId: "thr-1", runId: "run-1", messages: [{ id: "m1", role: "user", content: "다음 주 부산 출장 잡아 줘" }] }, human: 1 },
+    { a: 1, b: 2, lab: "빈 날이 언제지?", k: "svc", pr: "MCP", cap: "정해진 도구를 이름으로 부른다.", d: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "find_free_days", arguments: { week: "2027-W01" } } } },
+    { a: 2, b: 1, lab: "수요일, 목요일", k: "svc", pr: "MCP", cap: "도구는 정해진 모양으로 답한다.", d: { jsonrpc: "2.0", id: 1, result: { resultType: "complete", structuredContent: { free: ["2027-01-06", "2027-01-07"] } } } },
+    { a: 1, b: 3, lab: "열차와 숙소를 맡긴다", k: "peer", pr: "A2A", cap: "상대는 스스로 판단하는 에이전트다. 방법은 묻지 않고 일을 맡긴다.", d: { jsonrpc: "2.0", id: 2, method: "SendMessage", params: { message: { messageId: "a1", role: "ROLE_USER", parts: [{ text: "1월 6–7일 서울-부산 열차와 1박" }] } } } },
+    { a: 3, b: 1, lab: "창가로 할까요?", k: "peer", pr: "A2A", cap: "작업이 멈추고 되묻는다. 실패가 아니라 중단 상태다.", d: { task: { id: "task-9", status: { state: "TASK_STATE_INPUT_REQUIRED", message: { role: "ROLE_AGENT", parts: [{ text: "창가 좌석으로 할까요?" }] } } } } },
+    { a: 1, b: 0, lab: "화면에 묻는다", k: "me", pr: "AG-UI", cap: "여행사의 되물음을 화면의 말로 옮긴다. 실행은 기다리지 않고 끝난다.", d: { type: "RUN_FINISHED", threadId: "thr-1", runId: "run-1", outcome: { type: "interrupt", interrupts: [{ id: "int-1", reason: "input_required", message: "창가 좌석으로 할까요?" }] } } },
+    { a: 0, b: 1, lab: "창가로", k: "me", pr: "AG-UI", cap: "새 실행이 답을 들고 이어진다.", d: { threadId: "thr-1", runId: "run-2", resume: [{ interruptId: "int-1", status: "resolved", payload: { seat: "window" } }] }, human: 1 },
+    { a: 1, b: 3, lab: "창가로 해 주세요", k: "peer", pr: "A2A", cap: "같은 작업 번호로 답을 이어 보낸다.", d: { method: "SendMessage", params: { message: { taskId: "task-9", role: "ROLE_USER", parts: [{ text: "창가로" }] } } } },
+    { a: 3, b: 1, lab: "여정표를 받는다", k: "peer", pr: "A2A", cap: "결과물은 대화가 아니라 산출물(artifact)로 온다.", d: { task: { id: "task-9", status: { state: "TASK_STATE_COMPLETED" }, artifacts: [{ artifactId: "it-1", name: "여정표", parts: [{ data: { total: 214000, currency: "KRW" } }] }] } } },
+    { a: 1, b: 4, lab: "계산대를 연다", k: "ok", pr: "UCP", cap: "가게는 지금 계산할 수 있는 상태인지 알려 준다.", d: { id: "chk_31", status: "ready_for_complete", currency: "KRW", totals: [{ type: "total", amount: 214000 }] } },
+    { a: 0, b: 5, lab: "21만 4천 원을 허락한다", k: "risk", pr: "AP2", cap: "이 가게의 이 계산서만 허락한다고 서명한다.", d: { vct: "mandate.checkout.1", "무엇을": "chk_31의 내용 지문", "누가": "나의 열쇠로 서명" }, human: 1 },
+    { a: 5, b: 4, lab: "위임장을 건넨다", k: "risk", pr: "AP2", cap: "가게는 서명을 확인하고 값을 받는다. 남는 것은 분쟁 때 꺼낼 증거다.", d: { "결제 위임장": "이 계산서에 묶인 결제 허락", "결과": "영수증" } },
+  ];
+  HS.trip = { steps: S.length, human: S.filter((s) => s.human).length, protos: new Set(S.map((s) => s.pr)).size };
+  HS.sequence({ p: "tr", sim: "sim-trip", lanes: L, steps: S, rowH: 27, onShow(s, i) {
+    const seen = S.slice(0, i + 1);
+    HS.set("tr-o1", s.pr); HS.set("tr-o2", `${i + 1} / ${S.length}`); HS.set("tr-o3", [...new Set(seen.map((x) => x.pr))].length + "가지"); HS.set("tr-o4", seen.filter((x) => x.human).length + "번");
+  } });
+})();
+
+/* ---------------- 4. 어느 규약을 부를까 ---------------- */
+HS.sortGame({ root: "sim-pick", prefix: "pk", names: { mcp: "MCP", a2a: "A2A", ui: "AG-UI · A2UI", acp: "ACP(에디터)", shop: "UCP · ACP(상거래)", pay: "AP2 · x402" }, cards: [
+  ["사내 문서 저장소에서 키워드로 파일을 찾아 오게 하고 싶다.", "mcp", "입력과 출력이 정해진 기능이다. 도구로 꽂으면 된다."],
+  ["번역 전문 회사의 에이전트에게 40쪽짜리 계약서를 맡기고, 사흘 동안 진행 상황을 듣고 싶다.", "a2a", "오래 걸리고, 되물을 수 있고, 속을 모르는 상대다."],
+  ["에이전트가 일하는 동안 글자가 흘러나오고 진행 막대가 움직이게 하고 싶다.", "ui", "에이전트의 사건을 화면으로 흘려보내는 일이다."],
+  ["내가 만든 코딩 에이전트를 Zed와 JetBrains 에디터에서 모두 쓰게 하고 싶다.", "acp", "에디터와 코딩 에이전트 사이의 말이다. 상거래 ACP와 헷갈리지 말자."],
+  ["대화창에서 고른 운동화의 배송지와 할인 코드를 가게 계산대에 넘기고 싶다.", "shop", "장바구니와 계산대의 상태를 다루는 말이다."],
+  ["날씨 API가 호출 한 번에 0.01달러를 요구한다. 계정 없이 그 자리에서 내고 싶다.", "pay", "HTTP 402로 값을 부르고 치르는 x402의 일이다."],
+  ["데이터베이스의 표 구조를 모델이 읽을 자료로 내놓고 싶다.", "mcp", "MCP의 자원(resource)으로 내놓는다."],
+  ["내가 자는 동안 에이전트가 ‘10만 원 아래면 사도 된다’는 허락을 들고 가게에 가게 하고 싶다.", "pay", "사람이 없을 때의 허락을 증명하는 AP2의 열린 위임장이다."],
+  ["에이전트가 날짜 고르는 달력을 우리 앱의 디자인 그대로 띄우게 하고 싶다.", "ui", "A2UI는 화면을 선언으로 보내고 앱이 자기 부품으로 그린다."],
+  ["보험사의 심사 에이전트가 우리 접수 에이전트에게 서류를 더 달라고 되물어야 한다.", "a2a", "양쪽 모두 판단하는 주체다. 중단과 되물음이 있는 작업이다."],
+] });
+</script>
+</body>
+</html>

@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCP: 도구를 꽂는 자리 · HandshakeBook</title>
+<meta name="description" content="MCP의 호스트와 클라이언트와 서버, 도구와 자원과 프롬프트의 차이, 2026-07-28 판 요청 한 통의 해부, 브라우저 안에서 진짜로 도는 MCP 서버, 도구 설명이 차지하는 무게를 다룬다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/proto.js"></script>
+<style>
+.mh { margin: 0 0 8px; font-size: 13.5px; color: var(--text-dim); }
+.sv-args { font-family: var(--mono); font-size: 13px; resize: vertical; margin-top: 4px; }
+#cl-c { margin: 12px 0; }
+</style>
+</head>
+<body data-root="../" data-chapter="mcp">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 03</div>
+    <h1>MCP: 도구를 꽂는 자리</h1>
+    <p class="lead">에이전트에게 손발을 달아 주는 규약이 MCP다. 일정표, 문서 저장소, 사내 시스템이 같은 모양의 구멍에 꽂힌다. 이 장에서는 요청 한 통을 칸칸이 조립해 거절도 당해 보고, 이 쪽 안에서 도는 작은 서버에 직접 편지를 보낸다. 그리고 많이 꽂을수록 왜 둔해지는지 무게를 달아 본다.</p>
+    <ul class="objectives">
+      <li>호스트, 클라이언트, 서버가 각각 무엇을 맡는지 말할 수 있다.</li>
+      <li>도구, 자원, 프롬프트를 누가 쥐는가로 가를 수 있다.</li>
+      <li>2026-07-28 판의 올바른 요청을 쓰고, 거절 번호를 보고 까닭을 찾을 수 있다.</li>
+      <li>도구 설명이 모델의 창을 얼마나 차지하는지 셈할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="plug">
+    <h2>꽂는 자리 하나, 꽂을 것 세 가지</h2>
+    <p><span class="term">MCP</span><span class="en">Model Context Protocol</span>는 2024년 11월 Anthropic이 공개한 규약이다.<sup class="ref"><a href="#sources">1</a></sup> 에이전트가 바깥의 데이터와 기능을 쓰는 방법을 한 가지로 맞춘다. 지금은 리눅스 재단 아래 AAIF가 맡고 있고, 이 책은 2026년 7월 28일 판을 따른다.<sup class="ref"><a href="#sources">2</a></sup> 등장인물은 셋이다. 사람이 쓰는 앱이 <span class="term">호스트</span><span class="en">host</span>, 앱 안에서 서버 하나와 말하는 부품이 <span class="term">클라이언트</span><span class="en">client</span>, 도구와 자료를 내놓는 쪽이 <span class="term">서버</span><span class="en">server</span>다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 284" role="img" aria-label="호스트 앱 안에 모델과 클라이언트 셋이 있고, 클라이언트마다 서버 하나와 이어진다. 파일 서버는 내 컴퓨터에서 표준 입출력으로, 일정 서버와 사내 문서 서버는 인터넷 너머에서 HTTP로 말한다. 모델은 서버와 직접 말하지 않고 호스트를 거친다.">
+        <defs><marker id="a31-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker><marker id="a31-ctx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ctx)"/></marker></defs>
+        <rect x="20" y="20" width="470" height="236" rx="16" class="f-surface"/><text x="40" y="46" text-anchor="start" class="t-b">호스트: 사람이 쓰는 앱</text>
+        <g transform="translate(44,96)"><rect width="150" height="96" rx="12" class="f-acc-soft"/><text x="75" y="44" text-anchor="middle" class="t-b">모델</text><text x="75" y="62" text-anchor="middle" class="t-dim">부를 도구를 고른다</text></g>
+        <g transform="translate(316,62)"><rect width="150" height="46" rx="12" class="f-elev"/><text x="75" y="28" text-anchor="middle" class="t-b">클라이언트 1</text></g><g transform="translate(316,120)"><rect width="150" height="46" rx="12" class="f-elev"/><text x="75" y="28" text-anchor="middle" class="t-b">클라이언트 2</text></g><g transform="translate(316,178)"><rect width="150" height="46" rx="12" class="f-elev"/><text x="75" y="28" text-anchor="middle" class="t-b">클라이언트 3</text></g>
+        <path d="M198 132C250 132 262 88 312 86" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a31-accent)"/><path d="M198 144H312" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a31-accent)"/><path d="M198 156C250 156 262 198 312 200" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a31-accent)"/>
+        <g transform="translate(640,56)"><rect width="200" height="56" rx="12" class="soft-ctx"/><text x="100" y="24" text-anchor="middle" class="t-b">파일 서버</text><text x="100" y="42" text-anchor="middle" class="t-dim">내 컴퓨터 안</text></g><g transform="translate(640,116)"><rect width="200" height="56" rx="12" class="soft-ctx"/><text x="100" y="24" text-anchor="middle" class="t-b">일정 서버</text><text x="100" y="42" text-anchor="middle" class="t-dim">인터넷 너머</text></g><g transform="translate(640,176)"><rect width="200" height="56" rx="12" class="soft-ctx"/><text x="100" y="24" text-anchor="middle" class="t-b">사내 문서 서버</text><text x="100" y="42" text-anchor="middle" class="t-dim">인터넷 너머</text></g>
+        <path d="M470 85H636" fill="none" stroke="var(--ctx)" stroke-width="1.8" marker-end="url(#a31-ctx)"/><path d="M470 143H636" fill="none" stroke="var(--ctx)" stroke-width="1.8" marker-end="url(#a31-ctx)"/><path d="M470 201H636" fill="none" stroke="var(--ctx)" stroke-width="1.8" marker-end="url(#a31-ctx)"/>
+        <text x="555" y="76" text-anchor="middle" class="t-dim">표준 입출력</text><text x="555" y="134" text-anchor="middle" class="t-dim">HTTP</text><text x="555" y="192" text-anchor="middle" class="t-dim">HTTP</text>
+        <text x="120" y="226" text-anchor="middle" class="t-dim">모델은 서버에 직접 닿지 않는다</text>
+    
+      </svg>
+      <figcaption><b>그림 3-1.</b> 클라이언트 하나가 서버 하나를 맡는다. 무엇을 모델에게 보여 주고 무엇을 막을지는 호스트가 정한다.</figcaption>
+    </figure>
+    <p>서버가 내놓는 것은 세 가지다. 무엇이 다른지 외우기보다 <b>누가 꺼내 쓰는가</b>를 보면 쉽다. 규격도 이 기준으로 나눈다.<sup class="ref"><a href="#sources">3</a></sup> <span class="term">도구</span><span class="en">tool</span>는 모델이 알아서 부르고, <span class="term">자원</span><span class="en">resource</span>은 앱이 골라 붙이고, <span class="term">프롬프트</span><span class="en">prompt</span>는 사람이 눌러 쓴다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 214" role="img" aria-label="서버가 내놓는 세 가지와 쥐는 사람. 도구는 모델이 쥐며 예는 예약하기와 파일 쓰기, 자원은 앱이 쥐며 예는 파일 내용과 변경 기록, 프롬프트는 사람이 쥐며 예는 빗금 명령과 메뉴 항목이다.">
+        <defs><marker id="a32-ctx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ctx)"/></marker><marker id="a32-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker><marker id="a32-accent-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent-2)"/></marker></defs>
+        <g transform="translate(20,20)"><rect width="262" height="78" rx="12" class="soft-ctx"/><text x="131" y="26" text-anchor="middle" class="t-b">도구</text><text x="131" y="44" text-anchor="middle" class="t-dim">실행되는 기능</text><text x="131" y="62" text-anchor="middle" class="t-mono">tools/call</text></g><g transform="translate(299,20)"><rect width="262" height="78" rx="12" class="f-acc-soft"/><text x="131" y="26" text-anchor="middle" class="t-b">자원</text><text x="131" y="44" text-anchor="middle" class="t-dim">읽을거리</text><text x="131" y="62" text-anchor="middle" class="t-mono">resources/read</text></g><g transform="translate(578,20)"><rect width="262" height="78" rx="12" class="f-acc2-soft"/><text x="131" y="26" text-anchor="middle" class="t-b">프롬프트</text><text x="131" y="44" text-anchor="middle" class="t-dim">미리 써 둔 부탁</text><text x="131" y="62" text-anchor="middle" class="t-mono">prompts/get</text></g>
+        <path d="M151 102V132" fill="none" stroke="var(--ctx)" stroke-width="1.8" marker-end="url(#a32-ctx)"/><path d="M430 102V132" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a32-accent)"/><path d="M709 102V132" fill="none" stroke="var(--accent-2)" stroke-width="1.8" marker-end="url(#a32-accent-2)"/>
+        <g transform="translate(60,136)"><rect width="182" height="58" rx="12" class="f-elev"/><text x="91" y="25" text-anchor="middle" class="t-b">모델이 쥔다</text><text x="91" y="43" text-anchor="middle" class="t-dim">예약하기, 파일 쓰기</text></g><g transform="translate(339,136)"><rect width="182" height="58" rx="12" class="f-elev"/><text x="91" y="25" text-anchor="middle" class="t-b">앱이 쥔다</text><text x="91" y="43" text-anchor="middle" class="t-dim">파일 내용, 변경 기록</text></g><g transform="translate(618,136)"><rect width="182" height="58" rx="12" class="f-elev"/><text x="91" y="25" text-anchor="middle" class="t-b">사람이 쥔다</text><text x="91" y="43" text-anchor="middle" class="t-dim">빗금 명령, 메뉴</text></g>
+    
+      </svg>
+      <figcaption><b>그림 3-2.</b> 같은 “여비 규정”도 앱이 늘 붙여 두면 자원, 모델이 필요할 때 찾게 하면 도구다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-prim">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>도구, 자원, 프롬프트. 누가 쥐는가</h3></div>
+      <div class="sim-body"><div class="sort-card" id="pm-card"></div><div class="bins"><button class="k-ctx" data-v="tool">도구</button><button class="k-acc" data-v="res">자원</button><button class="k-acc2" data-v="pr">프롬프트</button></div><div class="budget"><i id="pm-bar" style="width:0"></i></div><div class="verdict" id="pm-fb">카드를 읽고 아래에서 골라 보세요.</div></div>
+      <div class="sim-readout"><div class="stat"><span class="k">푼 카드</span><span class="v" id="pm-o1">—</span></div><div class="stat"><span class="k">맞힌 수</span><span class="v" id="pm-o2">—</span></div></div>
+      <div class="sim-note">세상을 바꾸는 일(보내기, 지우기, 사기)은 언제나 도구다. 자원은 읽기만 한다. 헷갈리면 “이것을 꺼내기로 정한 것은 누구인가”를 묻자. 이 구분은 권한 설계로 이어진다. 모델이 쥔 것에만 사람의 확인을 붙이면 되기 때문이다.</div>
+    </div>
+  </section>
+
+  <section id="anatomy">
+    <h2>요청 한 통을 뜯어 보기</h2>
+    <p>일정 서버에게 빈 날을 묻는 요청은 이렇게 생겼다. 2장에서 본 JSON-RPC 편지가 HTTP 봉투에 담겨 있다. 눈여겨볼 것은 같은 말이 <b>두 번</b> 적힌다는 점이다. 하려는 일과 도구 이름이 봉투 겉(머리)에도, 편지 안(본문)에도 있다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 318" role="img" aria-label="MCP 요청의 해부. 위쪽 봉투 겉에는 MCP-Protocol-Version, Mcp-Method, Mcp-Name 머리가 있고, 아래 편지 안에는 method, params.name, _meta의 protocolVersion과 clientCapabilities가 있다. 세 쌍의 값이 점선으로 이어져 서로 같아야 한다고 표시되어 있다.">
+        
+        <rect x="20" y="16" width="520" height="120" rx="12" class="soft-user"/><text x="40" y="40" text-anchor="start" class="t-b">봉투 겉: HTTP 머리</text>
+        <text x="40" y="66" text-anchor="start" class="t-mono">MCP-Protocol-Version: 2026-07-28</text><text x="40" y="90" text-anchor="start" class="t-mono">Mcp-Method: tools/call</text><text x="40" y="114" text-anchor="start" class="t-mono">Mcp-Name: find_free_days</text>
+        <rect x="20" y="152" width="520" height="150" rx="12" class="soft-ctx"/><text x="40" y="176" text-anchor="start" class="t-b">편지 안: JSON 본문</text>
+        <text x="40" y="200" text-anchor="start" class="t-mono">"method": "tools/call",  "id": 7</text><text x="40" y="222" text-anchor="start" class="t-mono">"params": { "name": "find_free_days",</text><text x="40" y="244" text-anchor="start" class="t-mono">  "arguments": { "week": "2027-W01" },</text><text x="40" y="266" text-anchor="start" class="t-mono">  "_meta": { "…/protocolVersion": "2026-07-28",</text><text x="40" y="288" text-anchor="start" class="t-mono">             "…/clientCapabilities": {} } }</text>
+        <g fill="none" stroke="var(--accent-2)" stroke-width="1.8" stroke-dasharray="4 3"><path d="M330 62H470Q490 62 490 82V242Q490 262 470 262H430"/><path d="M250 86H420Q440 86 440 106V176Q440 196 420 196H300"/><path d="M262 110H376Q396 110 396 130V198Q396 218 376 218H366"/></g>
+        <text x="700" y="46" text-anchor="middle" class="t-b">겉에도 적는 까닭</text><text x="700" y="70" text-anchor="middle" class="t-dim">중간의 길잡이(부하 분산기, 방화벽)는</text><text x="700" y="90" text-anchor="middle" class="t-dim">본문을 열지 않고도 보낼 곳을 정한다</text>
+        <text x="700" y="134" text-anchor="middle" class="t-b">둘이 다르면 거절하는 까닭</text><text x="700" y="158" text-anchor="middle" class="t-dim">겉에는 “읽기”, 속에는 “지우기”라면</text><text x="700" y="178" text-anchor="middle" class="t-dim">문지기만 속는다</text>
+        <text x="700" y="222" text-anchor="middle" class="t-b">매번 판과 능력을 적는 까닭</text><text x="700" y="246" text-anchor="middle" class="t-dim">서버가 지난번을 기억하지 않아도</text><text x="700" y="266" text-anchor="middle" class="t-dim">이 편지만 보고 답할 수 있다 (4장)</text>
+    
+      </svg>
+      <figcaption><b>그림 3-3.</b> 점선으로 이은 세 쌍은 값이 같아야 한다. 하나라도 어긋나면 서버는 <code>400</code>과 <code>-32020</code>으로 거절한다.<sup class="ref"><a href="#sources">4</a></sup></figcaption>
+    </figure>
+    <div class="sim" id="sim-call">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>요청 한 통 조립하기</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row"><div class="ctrl"><span>시킬 일</span><div class="seg" id="cl-m"><button data-v="tools/call" class="on">도구 부르기</button><button data-v="tools/list">도구 목록</button><button data-v="prompts/get">프롬프트</button></div></div><div class="ctrl"><span>적을 판</span><div class="seg" id="cl-v"><button data-v="2026-07-28" class="on">2026-07-28</button><button data-v="2025-11-25">2025-11-25</button></div></div></div>
+        <div class="checks" id="cl-c">
+          <label class="check"><input type="checkbox" id="cl-hv" checked>머리에 판</label><label class="check"><input type="checkbox" id="cl-hm" checked>머리에 Mcp-Method</label><label class="check"><input type="checkbox" id="cl-hn" checked>머리에 Mcp-Name</label>
+          <label class="check"><input type="checkbox" id="cl-bv" checked>본문에 판</label><label class="check"><input type="checkbox" id="cl-bc" checked>본문에 능력</label><label class="check"><input type="checkbox" id="cl-x">겉과 속의 이름을 다르게</label>
+        </div>
+        <div class="stage even"><div id="cl-req"></div><div><div id="cl-res"></div><div style="height:10px"></div><div id="cl-chk"></div></div></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">서버의 답</span><span class="v" id="cl-o1">—</span></div><div class="stat"><span class="k">오류 번호</span><span class="v" id="cl-o2">—</span></div><div class="stat"><span class="k">통과한 검사</span><span class="v" id="cl-o3">—</span></div></div>
+      <div class="sim-note">오른쪽 판정은 규격의 검사 순서를 옮긴 작은 서버가 실제로 내린다. ① “머리에 Mcp-Name”을 꺼 보자. 본문은 멀쩡한데도 거절된다. ② “본문에 능력”을 끄면 번호가 <code>-32602</code>로 바뀐다. 겉이 틀린 것과 속이 틀린 것은 번호가 다르다. ③ 판을 2025-11-25로 바꾸면 서버가 자기가 아는 판의 목록을 돌려준다. ④ “프롬프트”를 고르면 머리의 이름이 <code>=?base64?…?=</code>로 바뀐다. 한글은 HTTP 머리에 그대로 실을 수 없어 이렇게 싸서 보낸다.<sup class="ref"><a href="#sources">4</a></sup></div>
+    </div>
+  </section>
+
+  <section id="serve">
+    <h2>브라우저 안에 서버를 띄우기</h2>
+    <p>서버를 만드는 일은 생각보다 작다. 내가 누구인지 답하고(<code>server/discover</code>), 가진 것을 보여 주고(<code>tools/list</code>), 시키면 한다(<code>tools/call</code>). 도구마다 이름, 설명, 입력의 모양을 적는다. 입력의 모양은 JSON Schema로 쓰고, 서버는 들어온 값을 반드시 검사해야 한다.<sup class="ref"><a href="#sources">5</a></sup></p>
+    <p>잘못됐을 때 답하는 길은 둘이다. 부탁의 형식이 틀렸으면 JSON-RPC의 <code>error</code>로 답한다. 도구는 맞게 불렸지만 일이 안 됐으면 <b>성공 응답 안에</b> <code>isError: true</code>를 담는다. 모델이 읽고 고칠 수 있는 실패는 뒤쪽으로 보내야 한다.<sup class="ref"><a href="#sources">5</a></sup></p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 250" role="img" aria-label="도구 호출이 실패하는 두 갈래. 없는 도구를 부르거나 모양이 틀리면 error로 답하고 주로 개발자가 고친다. 날짜가 과거이거나 값이 빠졌으면 result 안의 isError로 답하고 모델이 읽고 다시 부른다.">
+        <defs><marker id="a34-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker><marker id="a34-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--guard)"/></marker><marker id="a34-env" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--env)"/></marker></defs>
+        <g transform="translate(20,90)"><rect width="150" height="60" rx="12" class="f-acc-soft"/><text x="75" y="26" text-anchor="middle" class="t-b">도구를 부른다</text><text x="75" y="44" text-anchor="middle" class="t-mono">tools/call</text></g><path d="M174 120H226" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a34-accent)"/><g transform="translate(230,90)"><rect width="160" height="60" rx="12" class="f-elev"/><text x="80" y="26" text-anchor="middle" class="t-b">서버가 검사한다</text><text x="80" y="44" text-anchor="middle" class="t-dim">있는 도구인가? 값은?</text></g>
+        <path d="M394 106C430 106 432 56 466 56" fill="none" stroke="var(--guard)" stroke-width="1.8" marker-end="url(#a34-guard)"/><path d="M394 134C430 134 432 190 466 190" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a34-env)"/>
+        <g transform="translate(470,24)"><rect width="180" height="64" rx="12" class="soft-guard"/><text x="90" y="28" text-anchor="middle" class="t-b">형식이 틀렸다</text><text x="90" y="46" text-anchor="middle" class="t-mono">error: { code: -32602 }</text></g><g transform="translate(470,158)"><rect width="180" height="64" rx="12" class="soft-env"/><text x="90" y="28" text-anchor="middle" class="t-b">일이 안 됐다</text><text x="90" y="46" text-anchor="middle" class="t-mono">result: { isError: true }</text></g>
+        <path d="M654 56H692" fill="none" stroke="var(--guard)" stroke-width="1.8" marker-end="url(#a34-guard)"/><path d="M654 190H692" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a34-env)"/><g transform="translate(696,24)"><rect width="144" height="64" rx="12" class="f-elev"/><text x="72" y="28" text-anchor="middle" class="t-b">개발자가 고친다</text><text x="72" y="46" text-anchor="middle" class="t-dim">없는 도구, 깨진 요청</text></g><g transform="translate(696,158)"><rect width="144" height="64" rx="12" class="f-elev"/><text x="72" y="28" text-anchor="middle" class="t-b">모델이 고친다</text><text x="72" y="46" text-anchor="middle" class="t-dim">“날짜가 빠졌다”</text></g>
+        <path d="M768 226V240H95V154" fill="none" stroke="var(--env)" stroke-width="1.6" stroke-dasharray="5 4"/><text x="300" y="234" text-anchor="middle" class="t-dim">고쳐서 다시 부른다</text>
+    
+      </svg>
+      <figcaption><b>그림 3-4.</b> 실패를 어느 칸에 담느냐가 에이전트의 회복력을 가른다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-server">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>브라우저 안의 MCP 서버</h3></div>
+      <div class="sim-body">
+        <div class="btns" id="sv-b"></div>
+        <div id="sv-argbox"><label class="ctrl"><span>도구에 넘길 값(JSON)</span><textarea class="textin sv-args" id="sv-args" rows="3" spellcheck="false"></textarea></label><div class="btns" style="margin-top:8px"><button class="btn primary" id="sv-go">이 값으로 보내기</button></div></div>
+        <div class="stage even"><div><h4 class="mh">보낸 요청</h4><div id="sv-req"></div></div><div><h4 class="mh">받은 답</h4><div id="sv-res"></div></div></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">보낸 요청</span><span class="v" id="sv-o1">—</span></div><div class="stat"><span class="k">답의 종류</span><span class="v" id="sv-o2">—</span></div><div class="stat"><span class="k">답의 크기</span><span class="v" id="sv-o3">—</span></div><div class="stat"><span class="k">서버가 쓴 시간</span><span class="v" id="sv-o4">—</span></div></div>
+      <div class="sim-note">이 쪽 안에서 진짜로 도는 서버다. 도구 셋, 자원 하나, 프롬프트 하나를 가졌고 네트워크에는 아무것도 보내지 않는다. ① “빈 날 찾기”의 <code>week</code>를 <code>2027-W02</code>로 바꿔 보내 보자. 답이 달라진다. ② 값에서 <code>week</code>를 지우고 보내면 <code>isError</code>가 온다. 요청은 성공했고 일만 실패했다. ③ “없는 도구”는 <code>error</code>다. 두 답의 모양을 견줘 보자. ④ “도구 목록”의 크기를 보자. 이 글이 통째로 모델 앞에 놓인다. 다음 절의 이야기다.</div>
+    </div>
+  </section>
+
+  <section id="weight">
+    <h2>도구 설명에도 무게가 있다</h2>
+    <p>모델은 도구의 설명을 읽어야 도구를 고를 수 있다. 그 설명은 대화가 시작되기도 전에 모델의 창을 차지한다. Anthropic이 2025년 11월에 잰 보기에서는 서버 다섯, 도구 58개의 설명이 약 55,000토큰이었다.<sup class="ref"><a href="#sources">6</a></sup> 비슷한 이름의 도구가 많아지면 잘못 고르는 일도 는다. 많이 꽂는다고 똑똑해지지 않는다.</p>
+    <div class="formula"><div class="eq">창에서 차지하는 몫 = <span class="frac"><span>Σ <var>d</var><sub>i</sub></span><span><var>C</var></span></span>, &nbsp; 대화 내내 읽는 양 = <var>T</var> × Σ <var>d</var><sub>i</sub></div>
+      <div class="where"><var>d</var><sub>i</sub>는 도구 하나의 설명 토큰, <var>C</var>는 모델의 창 크기, <var>T</var>는 모델을 부르는 횟수다. 같은 앞부분을 다시 쓰는 프롬프트 캐시가 있으면 값은 싸지지만 자리는 그대로 차지한다.</div></div>
+    <div class="sim" id="sim-tokens">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>도구 설명의 무게</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="tk-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="checks" id="tk-s"></div>
+          <div class="ctrl"><span>모델의 창</span><div class="seg" id="tk-c"><button data-v="128000">128K</button><button data-v="200000" class="on">200K</button><button data-v="1000000">1M</button></div></div>
+          <label class="ctrl"><span>찾아서 실을 때 싣는 도구 <output id="tk-k-out"></output></span><input type="range" id="tk-k" min="1" max="20" step="1" value="4"></label>
+          <label class="ctrl"><span>모델을 부르는 횟수 <output id="tk-t-out"></output></span><input type="range" id="tk-t" min="1" max="50" step="1" value="20"></label>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">붙인 도구</span><span class="v" id="tk-o1">—</span></div><div class="stat"><span class="k">설명의 무게</span><span class="v" id="tk-o2">—</span></div><div class="stat"><span class="k">창에서 차지하는 몫</span><span class="v" id="tk-o3">—</span></div><div class="stat"><span class="k">찾아서 실으면</span><span class="v" id="tk-o4">—</span></div></div>
+      <div class="sim-note">서버마다의 도구 수와 무게는 Anthropic의 글에 나온 어림값이다.<sup class="ref"><a href="#sources">6</a></sup> 찾아서 싣기는 검색 도구 약 500토큰에 고른 도구의 평균 무게를 더한 모형이고, 코드로 부르기는 Cloudflare가 자기 서버에서 잰 약 1,000토큰이다.<sup class="ref"><a href="#sources">7</a></sup> ① 다섯을 모두 붙이면 55,000토큰, 200K 창의 27.5%다. ② 넷만 찾아 실으면 약 4,300토큰으로 준다. 같은 글의 다른 보기에서는 85%를 줄였다고 한다. ③ Slack 하나만 꺼 보자. 도구는 11개 줄었는데 무게는 38%나 준다. 무게는 개수가 아니라 설명의 길이가 정한다.</div>
+    </div>
+    <p>줄이는 길은 둘이다. 하나는 필요할 때 찾아서 싣기, 다른 하나는 도구를 코드로 불러 쓰기다. 두 번째 길로 Anthropic의 한 보기는 150,000토큰을 2,000토큰으로 줄였다. 대신 모델이 쓴 코드를 안전하게 가두어 돌릴 자리가 필요하다.<sup class="ref"><a href="#sources">8</a></sup> 좋은 이름과 설명을 쓰는 법은 <a href="../../agent-harness/">HarnessBook</a>에서 자세히 다룬다.</p>
+    <div class="callout"><b class="h">밝혀 둔다</b>MCP는 Anthropic에서 시작됐고, 이 책은 Anthropic의 모델 Claude와 함께 썼다. 그래서 다른 규약과 같은 잣대로 보려 애썼다. MCP의 개발 도구는 2026년 11월까지 모두 50억 번 내려받아졌다고 한다.<sup class="ref"><a href="#sources">9</a></sup> 다만 이 숫자는 만든 쪽이 센 내려받기 횟수다. 쓰는 사람의 수도, 잘 돌아간다는 증거도 아니다. 설명문을 믿어야 한다는 약점은 11장에서 따진다.</div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>호스트는 사람이 쓰는 앱, 클라이언트는 서버 하나를 맡는 부품, 서버는 도구와 자료를 내놓는 쪽이다. 모델은 서버와 직접 말하지 않는다.</li>
+      <li>도구는 모델이, 자원은 앱이, 프롬프트는 사람이 쥔다.</li>
+      <li>2026-07-28 판은 요청마다 판과 능력을 적고, 하려는 일을 머리와 본문에 똑같이 적는다. 어긋나면 거절한다.</li>
+      <li>형식이 틀리면 <code>error</code>, 일이 안 되면 <code>isError</code>다. 모델이 고칠 수 있는 실패는 <code>isError</code>로 돌려준다.</li>
+      <li>도구 설명은 대화 전부터 창을 차지한다. 찾아서 싣거나 코드로 부르면 줄지만, 그만큼 찾기와 격리가 필요하다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 앱이 지금 열린 문서의 내용을 늘 대화에 붙여 둔다. MCP의 무엇에 해당할까?</p><div class="opts">
+        <button class="opt">도구</button>
+        <button class="opt">프롬프트</button>
+        <button class="opt" data-correct>자원</button>
+      </div><div class="quiz-exp">붙일지 말지를 앱이 정하는 읽을거리이므로 자원이다. 모델이 필요할 때 부르게 하면 도구가 된다.</div></div>
+      <div class="quiz-q"><p>2. 본문은 올바른데 <code>Mcp-Name</code> 머리만 빠졌다. 서버는 어떻게 할까?</p><div class="opts">
+        <button class="opt" data-correct>400과 -32020으로 거절한다</button>
+        <button class="opt">본문을 믿고 처리한다</button>
+        <button class="opt">200과 isError로 답한다</button>
+      </div><div class="quiz-exp">규격은 필수 머리가 없거나 본문과 다르면 거절하라고 정한다. 겉만 보고 길을 정하는 장비와 속을 보는 서버가 서로 다른 말을 믿게 되기 때문이다.</div></div>
+      <div class="quiz-q"><p>3. 도구가 “출발일이 이미 지났다”며 실패했다. 어떻게 답해야 모델이 스스로 고칠 수 있을까?</p><div class="opts">
+        <button class="opt">HTTP 500을 보낸다</button>
+        <button class="opt">JSON-RPC의 error에 담는다</button>
+        <button class="opt" data-correct>result 안에 isError: true와 까닭을 담는다</button>
+      </div><div class="quiz-exp">일의 실패는 결과 안에 담아 모델에게 보여 준다. 형식 오류만 error로 보낸다.</div></div>
+      <div class="quiz-q"><p>4. 이름이 한글인 프롬프트를 부르려 한다. <code>Mcp-Name</code> 머리에는?</p><div class="opts">
+        <button class="opt">한글을 그대로 쓴다</button>
+        <button class="opt" data-correct>=?base64?…?= 로 싸서 쓴다</button>
+        <button class="opt">머리를 빼고 본문에만 쓴다</button>
+      </div><div class="quiz-exp">HTTP 머리에는 ASCII만 안전하다. 규격은 Base64로 싸는 모양을 정해 두었고, 서버는 풀어서 본문과 견준다.</div></div>
+      <div class="quiz-q"><p>5. 도구 58개의 설명이 55,000토큰이다. 200K 창에서 차지하는 몫은?</p><div class="opts">
+        <button class="opt" data-correct>27.5%</button>
+        <button class="opt">5.5%</button>
+        <button class="opt">58%</button>
+      </div><div class="quiz-exp">55,000 ÷ 200,000 = 27.5%. 사용자가 한 글자도 쓰기 전에 넷 가운데 하나 넘게 찬다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>Anthropic, <a href="https://www.anthropic.com/news/model-context-protocol">Introducing the Model Context Protocol</a>(2024-11-25)</li>
+      <li>Model Context Protocol, <a href="https://modelcontextprotocol.io/specification/2026-07-28">Specification 2026-07-28</a></li>
+      <li>Model Context Protocol, <a href="https://modelcontextprotocol.io/specification/2026-07-28/server">Server Features</a>. 사람, 앱, 모델이 쥐는 것의 구분</li>
+      <li>Model Context Protocol, <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http">Streamable HTTP</a>. 필수 머리, 서버의 검사, 값을 싸는 법</li>
+      <li>Model Context Protocol, <a href="https://modelcontextprotocol.io/specification/2026-07-28/server/tools">Tools</a>. 도구의 정의와 두 가지 오류</li>
+      <li>Anthropic, <a href="https://www.anthropic.com/engineering/advanced-tool-use">Introducing advanced tool use</a>(2025-11-24). 서버별 도구 수와 토큰, 도구 검색의 효과. 만든 쪽의 측정이다</li>
+      <li>Cloudflare, <a href="https://blog.cloudflare.com/code-mode-mcp/">Code Mode: give agents an entire API in 1,000 tokens</a>(2026-02-20)</li>
+      <li>Anthropic, <a href="https://www.anthropic.com/engineering/code-execution-with-mcp">Code execution with MCP</a>(2025-11-04)</li>
+      <li>Model Context Protocol Blog, <a href="https://blog.modelcontextprotocol.io/posts/mcp-turns-two/">MCP turns two</a>(2026-11-24). SDK 누적 내려받기</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 누가 쥐는가 ---------------- */
+HS.sortGame({ root: "sim-prim", prefix: "pm", names: { tool: "도구", res: "자원", pr: "프롬프트" }, cards: [
+  ["모델이 대화를 읽고 ‘회의실을 잡아야겠다’고 판단해 예약을 넣는다.", "tool", "모델이 판단해 부르고, 세상을 바꾼다. 도구다."],
+  ["앱이 지금 열려 있는 문서의 내용을 대화에 늘 붙여 둔다.", "res", "붙일지 말지를 앱이 정한다. 자원이다."],
+  ["사람이 /출장보고서 를 눌러 미리 짜 둔 부탁을 불러온다.", "pr", "사람이 눌러야 나온다. 프롬프트다."],
+  ["모델이 필요하다고 느낄 때 사내 문서를 낱말로 검색한다.", "tool", "읽기만 하지만 모델이 부른다. 그래서 도구다."],
+  ["앱의 옆 칸에 저장소의 변경 기록이 보이고, 끌어다 놓으면 대화에 붙는다.", "res", "앱이 보여 주고 붙이는 읽을거리다."],
+  ["메뉴에서 ‘이 코드 검토해 줘’를 고르면 검토 기준이 담긴 긴 부탁이 채워진다.", "pr", "사람이 고른 틀이다."],
+  ["고객에게 환불 메일을 보낸다.", "tool", "되돌리기 어려운 일이다. 도구이고, 사람의 확인을 붙일 자리다."],
+  ["데이터베이스의 표 이름과 칸 이름을 앱이 미리 읽어 배경 지식으로 넣는다.", "res", "앱이 관리하는 배경 자료다."],
+  ["사람이 고른 ‘쉽게 풀어 쓰기’ 틀에 글을 넣어 시작한다.", "pr", "사람이 고른 틀이다."],
+] });
+
+/* ---------------- 2. 요청 한 통 조립하기 ---------------- */
+(function () {
+  const P = { "tools/call": { name: "find_free_days", arguments: { week: "2027-W01" } }, "tools/list": {}, "prompts/get": { name: "출장 보고서", arguments: { city: "부산" } } }, NS = HS.mcp.NS;
+  const IDS = ["hv", "hm", "hn", "bv", "bc", "x"], m = HS.seg("cl-m", () => up()), v = HS.seg("cl-v", () => up());
+  /** 스위치 상태로 요청을 짓고 검사한다 */
+  HS.buildCall = (o) => {
+    const r = HS.mcp.request(7, o.m, P[o.m], { version: o.v }), h = r.headers, b = r.body;
+    if (!o.hv) delete h["MCP-Protocol-Version"]; if (!o.hm) delete h["Mcp-Method"]; if (!o.hn) delete h["Mcp-Name"];
+    if (!o.bv) delete b.params._meta[NS + "protocolVersion"]; if (!o.bc) delete b.params._meta[NS + "clientCapabilities"];
+    if (o.x && h["Mcp-Name"]) h["Mcp-Name"] = "read_calendar"; if (o.x && !h["Mcp-Name"] && h["Mcp-Method"]) h["Mcp-Method"] = "resources/list";
+    return { ...r, ...HS.mcp.check(r) };
+  };
+  const st = () => Object.fromEntries([...IDS.map((k) => [k, HS.el("cl-" + k).checked]), ["m", m()], ["v", v()]]);
+  function up() {
+    const o = st(), r = HS.buildCall(o), ok = r.rows.filter((x) => x[0] === "ok").length, all = r.rows.filter((x) => x[0] !== "na").length;
+    HS.el("cl-req").innerHTML = HS.http({ ...r, k: "agent", hm: o.x ? { "Mcp-Name": "bad", ...(r.headers["Mcp-Name"] ? {} : { "Mcp-Method": "bad" }) } : {} });
+    HS.el("cl-res").innerHTML = r.bad ? HS.http({ line: `HTTP/1.1 ${r.bad.status} Bad Request`, k: "risk", body: { jsonrpc: "2.0", id: r.bad.id, error: { code: r.bad.code, message: r.bad.message, ...(r.bad.data ? { data: r.bad.data } : {}) } } }) : HS.http({ line: "HTTP/1.1 200 OK", k: "ok", body: "검사를 모두 통과했다. 이제 일을 시작한다." });
+    HS.el("cl-chk").innerHTML = HS.checks(r.rows);
+    HS.set("cl-o1", r.bad ? `${r.bad.status} 거절` : "200 통과", r.bad ? "bad" : "good"); HS.set("cl-o2", r.bad ? String(r.bad.code) : "없음", r.bad ? "bad" : ""); HS.set("cl-o3", `${ok} / ${all}`);
+  }
+  IDS.forEach((k) => HS.el("cl-" + k).addEventListener("change", up)); up();
+})();
+
+/* ---------------- 3. 브라우저 안의 MCP 서버 ---------------- */
+(function () {
+  const { server, request, fail } = HS.mcp, D = ["일", "월", "화", "수", "목", "금", "토"];
+  const BUSY = { "2027-01-04": "주간 회의", "2027-01-05": "고객 면담", "2027-01-08": "월간 보고", "2027-01-13": "건강 검진", "2027-01-14": "교육" };
+  const NOTES = [["부산 지사", "부산 지사는 센텀에 있다. 손님용 자리는 하루 전에 잡는다."], ["여비 규정", "숙박은 1박 12만 원까지, 열차는 일반실."], ["열차 할인", "회사 할인은 출발 사흘 전까지 예매할 때만 된다."], ["보고서 양식", "출장 뒤 닷새 안에 한 쪽으로 쓴다."]];
+  const days = (w) => { const [y, n] = w.split("-W").map(Number); const j4 = new Date(Date.UTC(y, 0, 4)), mon = new Date(j4); mon.setUTCDate(j4.getUTCDate() - ((j4.getUTCDay() + 6) % 7) + (n - 1) * 7); return [0, 1, 2, 3, 4].map((i) => { const d = new Date(mon); d.setUTCDate(mon.getUTCDate() + i); return d; }); };
+  const opt = { name: "출장 도우미", instructions: "출장 날짜를 잡기 전에 빈 날을 먼저 확인한다.",
+    tools: [
+      { name: "find_free_days", description: "한 주(월~금) 가운데 일정이 없는 날을 찾는다. week는 2027-W01 같은 ISO 주 번호다.", inputSchema: { type: "object", properties: { week: { type: "string", pattern: "^\\d{4}-W(0[1-9]|[1-4]\\d|5[0-3])$" } }, required: ["week"], additionalProperties: false },
+        run: ({ week }) => { const free = days(week).filter((d) => !BUSY[d.toISOString().slice(0, 10)]); if (!free.length) throw fail("이 주에는 빈 날이 없다. 다른 주를 물어보라."); return { free: free.map((d) => `${d.toISOString().slice(0, 10)} (${D[d.getUTCDay()]})`) }; } },
+      { name: "trip_cost", description: "출장비를 더한다. 값은 원 단위 정수다.", inputSchema: { type: "object", properties: { nights: { type: "integer", minimum: 0, maximum: 14 }, hotel_per_night: { type: "integer", minimum: 0 }, train_round_trip: { type: "integer", minimum: 0 } }, required: ["nights", "hotel_per_night", "train_round_trip"], additionalProperties: false },
+        run: (a) => ({ total: a.nights * a.hotel_per_night + a.train_round_trip, currency: "KRW", over_limit: a.hotel_per_night > 120000 }) },
+      { name: "search_notes", description: "사내 메모를 낱말로 찾는다.", inputSchema: { type: "object", properties: { query: { type: "string" } }, required: ["query"], additionalProperties: false },
+        run: ({ query }) => { const r = NOTES.filter(([t, b]) => (t + b).includes(query)); return r.length ? r.map(([t, b]) => `[${t}] ${b}`).join("\n") : `‘${query}’가 든 메모가 없다.`; } },
+    ],
+    resources: [{ uri: "notes://travel-policy", name: "여비 규정", mimeType: "text/plain", read: () => NOTES[1][1] }],
+    prompts: [{ name: "trip-report", description: "출장 보고서 쓰기", arguments: [{ name: "city", required: true }], get: ({ city }) => `${city || "○○"} 출장 보고서를 한 쪽으로 써 줘. 만난 사람, 정한 것, 남은 일 순서로.` }] };
+  const srv = server(opt); HS.tripServer = srv;
+  const ACT = [["누구인지 묻기", "server/discover", {}], ["도구 목록", "tools/list", {}], ["빈 날 찾기", "tools/call", { name: "find_free_days", arguments: { week: "2027-W01" } }], ["출장비 더하기", "tools/call", { name: "trip_cost", arguments: { nights: 1, hotel_per_night: 110000, train_round_trip: 104000 } }], ["메모 찾기", "tools/call", { name: "search_notes", arguments: { query: "부산" } }], ["자원 읽기", "resources/read", { uri: "notes://travel-policy" }], ["프롬프트 받기", "prompts/get", { name: "trip-report", arguments: { city: "부산" } }], ["없는 도구", "tools/call", { name: "book_hotel", arguments: {} }], ["모르는 일", "tools/fly", {}]];
+  let id = 0, cur = 2; const bar = HS.el("sv-b"), ta = HS.el("sv-args");
+  bar.innerHTML = ACT.map((a, i) => `<button class="btn" data-i="${i}">${a[0]}</button>`).join("");
+  function send() {
+    const [, method, p0] = ACT[cur], p = { ...p0 };
+    if (method === "tools/call") { try { p.arguments = JSON.parse(ta.value || "{}"); } catch (e) { HS.el("sv-res").innerHTML = `<div class="verdict" style="--k:var(--guard)"><b>보내지 않았다.</b> 값이 JSON이 아니다.</div>`; HS.set("sv-o2", "보내지 않음", "bad"); return; } }
+    const r = request(++id, method, p), t = performance.now(), a = srv(r), ms = performance.now() - t, b = a.body, kind = b.error ? "error" : b.result.isError ? "isError" : "성공";
+    HS.el("sv-req").innerHTML = HS.http({ ...r, k: "agent" }); HS.el("sv-res").innerHTML = HS.http({ ...a, k: b.error ? "risk" : b.result.isError ? "accent-2" : "ok", marks: ["isError", "error", "structuredContent"] });
+    HS.set("sv-o1", id + "통"); HS.set("sv-o2", kind, kind === "성공" ? "good" : kind === "error" ? "bad" : "warn"); HS.set("sv-o3", HS.fmt(new TextEncoder().encode(JSON.stringify(b)).length) + "바이트"); HS.set("sv-o4", (ms < 0.1 ? "0.1 미만" : HS.fmt(ms, 1)) + "ms");
+  }
+  function pick(i) { cur = i; HS.$$("button", bar).forEach((b, k) => b.classList.toggle("primary", k === i)); const t = ACT[i][1] === "tools/call"; HS.el("sv-argbox").style.display = t ? "" : "none"; if (t) ta.value = JSON.stringify(ACT[i][2].arguments, null, 1); send(); }
+  HS.$$("button", bar).forEach((b) => b.addEventListener("click", () => pick(+b.dataset.i)));
+  HS.el("sv-go").addEventListener("click", send); pick(2);
+})();
+
+/* ---------------- 4. 도구 설명의 무게 ---------------- */
+(function () {
+  const S = [["GitHub", 35, 26000], ["Slack", 11, 21000], ["Sentry", 5, 3000], ["Grafana", 5, 3000], ["Splunk", 2, 2000]];
+  /** on = 켠 서버의 번호, k = 찾아서 실을 도구 수 */
+  HS.toolLoad = (on, win, k) => { const s = on.map((i) => S[i]), n = s.reduce((a, x) => a + x[1], 0), all = s.reduce((a, x) => a + x[2], 0), avg = n ? all / n : 0, search = n ? 500 + Math.min(k, n) * avg : 0; return { n, all, avg, search: Math.min(search, n ? Math.max(all, 500) : 0), code: n ? 1000 : 0, share: all / win }; };
+  HS.el("tk-s").innerHTML = S.map((s, i) => `<label class="check"><input type="checkbox" id="tk-s${i}" checked>${s[0]} <small>도구 ${s[1]}, 약 ${s[2] / 1000}K</small></label>`).join("");
+  const on = () => S.map((_, i) => i).filter((i) => HS.el("tk-s" + i).checked), win = HS.seg("tk-c", () => up());
+  const cv = HS.canvas("tk-cv", { height: 320, draw });
+  function draw(c, w, h) {
+    const o = on(), W = +win(), T = HS.val("tk-t"), r = HS.toolLoad(o, W, HS.val("tk-k")), L = 12, B = w - 24, small = w < 420;
+    HS.text(c, `모델의 창 ${HS.si(W)} 토큰`, L, 16, { size: 12.5, weight: 700 });
+    c.fillStyle = HS.col("surface"); HS.rrect(c, L, 28, B, 34, 8); c.fill(); c.strokeStyle = HS.col("border"); c.stroke();
+    let x = L; const cs = ["ctx", "tool", "accent", "state", "env"];
+    c.save(); HS.rrect(c, L, 28, B, 34, 8); c.clip();
+    o.forEach((i) => { const ww = (S[i][2] / W) * B; c.fillStyle = HS.col(cs[i]); c.fillRect(x, 28, Math.max(ww - 1.5, 1), 34); x += ww; }); c.restore();
+    HS.text(c, o.length ? `도구 설명 ${HS.pct(r.share, 1)}` : "붙인 도구가 없다", L, 78, { size: 12, color: HS.col("text-dim") }); HS.text(c, "남은 자리", w - 12, 78, { size: 12, align: "right", color: HS.col("text-faint") });
+    let lx = L, ly = 100; o.forEach((i) => { const tw = HS.textW(c, S[i][0], { size: 11.5 }) + 26; if (lx + tw > w - 8) { lx = L; ly += 18; } c.fillStyle = HS.col(cs[i]); c.fillRect(lx, ly - 5, 10, 10); HS.text(c, S[i][0], lx + 15, ly, { size: 11.5, color: HS.col("text-dim") }); lx += tw; });
+    HS.text(c, `모델을 ${T}번 부르는 동안 읽는 설명`, L, 146, { size: 12.5, weight: 700 });
+    const rows = [["모두 싣기", r.all, "ctx"], ["찾아서 싣기", r.search, "accent"], ["코드로 부르기", r.code, "state"]], mx = Math.max(r.all, 1000) * T, lw = small ? 84 : 100, bw = w - lw - 84;
+    rows.forEach(([n, v, k], i) => { const y = 168 + i * 48; HS.text(c, n, L, y + 14, { size: 12, weight: 600 }); c.fillStyle = HS.col(k); HS.rrect(c, lw, y, Math.max(2, (v * T / mx) * bw), 28, 4); c.fill(); HS.text(c, HS.si(v * T), lw + Math.max(2, (v * T / mx) * bw) + 8, y + 14, { size: 12.5, mono: true, weight: 700 }); });
+  }
+  function up() {
+    const W = +win(), r = HS.toolLoad(on(), W, HS.val("tk-k")); HS.el("tk-k-out").textContent = HS.val("tk-k") + "개"; HS.el("tk-t-out").textContent = HS.val("tk-t") + "번";
+    HS.set("tk-o1", r.n + "개"); HS.set("tk-o2", "약 " + HS.fmt(r.all)); HS.set("tk-o3", HS.pct(r.share, 1), r.share > 0.3 ? "bad" : r.share < 0.1 ? "good" : ""); HS.set("tk-o4", "약 " + HS.fmt(Math.round(r.search / 100) * 100), "good"); cv.redraw();
+  }
+  S.forEach((_, i) => HS.el("tk-s" + i).addEventListener("change", up)); ["tk-k", "tk-t"].forEach((i) => HS.el(i).addEventListener("input", up)); up();
+})();
+</script>
+</body>
+</html>

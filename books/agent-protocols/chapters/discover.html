@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>발견과 신원: 처음 만난 상대 믿기 · HandshakeBook</title>
+<meta name="description" content="처음 보는 에이전트를 어떻게 찾고 믿나. well-known 주소와 목록과 DNS, 순서가 달라도 같은 명함 서명, 서명이 말해 주는 것과 말해 주지 않는 것을 실험한다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/proto.js"></script>
+<style>
+.sgsrc { font-family: var(--mono); font-size: 12.5px; line-height: 1.5; resize: vertical; }
+.cap-s { margin: 0 0 6px; font-size: 13.5px; color: var(--text-dim); }
+#sg-c { min-height: 110px; overflow-wrap: anywhere; white-space: pre-wrap; }
+</style>
+</head>
+<body data-root="../" data-chapter="discover">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 06</div>
+    <h1>발견과 신원: 처음 만난 상대 믿기</h1>
+    <p class="lead">일을 맡길 상대가 세상 어딘가에 있다. 어디에 있는지, 진짜인지 어떻게 알까? 이 장에서는 도메인 하나에서 명함까지 걸어가 보고, 브라우저에서 직접 서명하고 깨뜨려 보고, 서명이 맞는데도 멈춰야 하는 경우를 가려낸다.</p>
+    <ul class="objectives">
+      <li>아는 것에 따라 발견의 길이 어떻게 다른지 설명할 수 있다.</li>
+      <li>명함을 서명하기 전에 왜 다듬는지 말할 수 있다.</li>
+      <li>서명이 말해 주는 것과 말해 주지 않는 것을 가를 수 있다.</li>
+      <li>목록이 낡는 속도와 훑는 비용을 셈할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="known">
+    <h2>무엇을 이미 알고 있는가</h2>
+    <p>맛집을 찾을 때 우리는 세 가지 처지에 있다. 가게 이름을 안다. 건물은 아는데 몇 층인지 모른다. 먹고 싶은 것만 있고 아무것도 모른다. 에이전트를 찾는 <span class="term">발견</span><span class="en">discovery</span>도 똑같다. 처지마다 알맞은 길이 다르고, 지금 나란히 나온 규격들은 대개 서로 다른 처지를 맡는다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 288" role="img" aria-label="발견의 세 처지. 에이전트를 아는 경우는 이름이나 주소에서 명함을 바로 받는다. 회사를 아는 경우는 회사 도메인의 목록 파일을 먼저 받고 명함으로 간다. 할 일만 아는 경우는 등록소나 검색 서비스에 묻고 후보를 받은 뒤 명함으로 간다.">
+        <defs><marker id="a61-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker><marker id="a61-accent-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent-2)"/></marker><marker id="a61-tool" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--tool)"/></marker><marker id="a61-state" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--state)"/></marker></defs>
+        <g transform="translate(20,24)"><rect width="176" height="60" rx="12" class="f-acc-soft"/><text x="88" y="26" text-anchor="middle" class="t-b">상대를 안다</text><text x="88" y="44" text-anchor="middle" class="t-dim">“그 여행사 에이전트”</text></g><g transform="translate(20,114)"><rect width="176" height="60" rx="12" class="f-acc2-soft"/><text x="88" y="26" text-anchor="middle" class="t-b">회사만 안다</text><text x="88" y="44" text-anchor="middle" class="t-dim">“busan-travel.example”</text></g><g transform="translate(20,204)"><rect width="176" height="60" rx="12" class="soft-state"/><text x="88" y="26" text-anchor="middle" class="t-b">할 일만 안다</text><text x="88" y="44" text-anchor="middle" class="t-dim">“열차와 숙소 잡기”</text></g>
+        <g transform="translate(286,114)"><rect width="190" height="60" rx="12" class="f-elev"/><text x="95" y="26" text-anchor="middle" class="t-b">목록을 받는다</text><text x="95" y="44" text-anchor="middle" class="t-mono">ai-catalog.json</text></g><g transform="translate(286,204)"><rect width="190" height="60" rx="12" class="f-elev"/><text x="95" y="26" text-anchor="middle" class="t-b">물어본다</text><text x="95" y="44" text-anchor="middle" class="t-dim">등록소, 검색 서비스</text></g>
+        <g transform="translate(590,24)"><rect width="250" height="60" rx="12" class="soft-tool"/><text x="125" y="26" text-anchor="middle" class="t-b">명함</text><text x="125" y="44" text-anchor="middle" class="t-mono">agent-card.json</text></g><g transform="translate(590,114)"><rect width="250" height="60" rx="12" class="soft-tool"/><text x="125" y="26" text-anchor="middle" class="t-b">명함 여러 장</text><text x="125" y="44" text-anchor="middle" class="t-dim">고를 일이 남는다</text></g><g transform="translate(590,204)"><rect width="250" height="60" rx="12" class="soft-tool"/><text x="125" y="26" text-anchor="middle" class="t-b">후보 여러 곳</text><text x="125" y="44" text-anchor="middle" class="t-dim">누구 말을 믿을지도 남는다</text></g>
+        <path d="M200 54H586" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a61-accent)"/><text x="393" y="44" text-anchor="middle" class="t-dim">바로 받는다</text><path d="M200 144H282" fill="none" stroke="var(--accent-2)" stroke-width="1.8" marker-end="url(#a61-accent-2)"/><path d="M480 144H586" fill="none" stroke="var(--tool)" stroke-width="1.8" marker-end="url(#a61-tool)"/><path d="M200 234H282" fill="none" stroke="var(--state)" stroke-width="1.8" marker-end="url(#a61-state)"/><path d="M480 234H586" fill="none" stroke="var(--tool)" stroke-width="1.8" marker-end="url(#a61-tool)"/>
+    
+      </svg>
+      <figcaption><b>그림 6-1.</b> 아래로 갈수록 아는 것이 적고, 사이에 낀 곳이 많다. 사이에 낀 곳이 많을수록 믿어야 할 것도 늘어난다.</figcaption>
+    </figure>
+    <p>2026년 12월 현재 이름이 자주 나오는 것을 모았다. 같은 자리를 다투는 것도 있고, 서로를 부르는 것도 있다. 아직 하나로 모이지 않았다는 점이 이 표의 요점이다.</p>
+    <div class="twrap"><table class="tbl"><thead><tr><th>이름</th><th>맡는 일</th><th>지금의 상태</th></tr></thead><tbody>
+      <tr><td><b>A2A 명함</b></td><td>상대를 알 때 명함 한 장을 받는 자리</td><td>A2A 1.0에 들어 있다<sup class="ref"><a href="#sources">1</a></sup></td></tr>
+      <tr><td><b>AI Catalog</b></td><td>회사가 가진 MCP 서버, 에이전트, 플러그인을 한 파일에 적는 형식</td><td>v0.9, 1.0의 후보<sup class="ref"><a href="#sources">2</a></sup></td></tr>
+      <tr><td><b>ARD</b></td><td>“이 일에 쓸 만한 것은?”을 검색 서비스에 묻는 방법</td><td>v1.0, 2026-12-17<sup class="ref"><a href="#sources">3</a></sup></td></tr>
+      <tr><td><b>DNS-AID</b></td><td>도메인 이름표(DNS)에 에이전트의 주소와 방식을 적는 방법</td><td>IETF에 낸 개인 초안,<sup class="ref"><a href="#sources">4</a></sup> 리눅스 재단 프로젝트<sup class="ref"><a href="#sources">5</a></sup></td></tr>
+      <tr><td><b>ANS</b></td><td>DNS와 인증서로 에이전트의 이름을 등록하고 확인하는 방법</td><td>2026-11-10 리눅스 재단 합류<sup class="ref"><a href="#sources">6</a></sup></td></tr>
+      <tr><td><b>MCP Registry</b></td><td>공개 MCP 서버의 중앙 목록</td><td>미리보기. 자료가 지워질 수도 있다고 밝힌다<sup class="ref"><a href="#sources">7</a></sup></td></tr>
+      <tr><td><b>IETF DAWN</b></td><td>여러 기관이 함께 쓸 발견 표준을 만드는 작업반</td><td>2026년 10월 승인. 규격은 2027년 말이 목표<sup class="ref"><a href="#sources">8</a></sup></td></tr>
+    </tbody></table></div>
+  </section>
+
+  <section id="find">
+    <h2>주소 하나에서 명함까지</h2>
+    <p>회사 도메인만 알 때 명함까지 가는 길을 따라가 보자. 웹에는 미리 정해 둔 자리를 뜻하는 <span class="term">well-known 주소</span><span class="en">well-known URI</span>라는 약속이 있다. 도메인 뒤에 <code>/.well-known/</code>을 붙이고 정해진 파일 이름을 적으면, 처음 가 보는 곳에서도 물건이 어디 있는지 안다. 한 걸음 앞에서는 <span class="term">DNS</span><span class="en">Domain Name System</span>가 이름을 서버의 주소로 바꿔 준다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 246" role="img" aria-label="신뢰가 쌓이는 네 단계. DNS는 이름을 주소로 바꾸고 DNSSEC가 있으면 기록이 바뀌지 않았음을 안다. TLS는 그 도메인의 서버가 맞음을 안다. 명함은 무엇을 할 수 있다고 주장하는지 안다. 서명은 그 열쇠의 주인이 쓴 명함임을 안다. 마지막에 남는 물음은 믿을 만한 회사인가이다.">
+        <defs><marker id="a62-axis" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker><marker id="a62-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--guard)"/></marker></defs>
+        <g transform="translate(20,60)"><rect width="150" height="76" rx="12" class="soft-user"/><text x="75" y="34" text-anchor="middle" class="t-b">DNS</text><text x="75" y="52" text-anchor="middle" class="t-dim">이름 → 주소</text></g><g transform="translate(188,60)"><rect width="150" height="76" rx="12" class="f-acc-soft"/><text x="75" y="34" text-anchor="middle" class="t-b">TLS</text><text x="75" y="52" text-anchor="middle" class="t-dim">그 도메인의 서버</text></g><g transform="translate(356,60)"><rect width="150" height="76" rx="12" class="soft-tool"/><text x="75" y="34" text-anchor="middle" class="t-b">명함</text><text x="75" y="52" text-anchor="middle" class="t-dim">할 수 있다는 주장</text></g><g transform="translate(524,60)"><rect width="150" height="76" rx="12" class="soft-state"/><text x="75" y="34" text-anchor="middle" class="t-b">서명</text><text x="75" y="52" text-anchor="middle" class="t-dim">열쇠 주인이 썼다</text></g><g transform="translate(692,60)"><rect width="148" height="76" rx="12" class="soft-guard" stroke-dasharray="5 4"/><text x="74" y="34" text-anchor="middle" class="t-b">믿어도 되나?</text><text x="74" y="55" text-anchor="middle" class="t-dim">규약이 답하지 않는다</text></g>
+        <path d="M172 98H184" fill="none" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a62-axis)"/><path d="M340 98H352" fill="none" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a62-axis)"/><path d="M508 98H520" fill="none" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a62-axis)"/><path d="M676 98H688" fill="none" stroke="var(--guard)" stroke-width="1.8" marker-end="url(#a62-guard)"/>
+        <text x="95" y="40" text-anchor="middle" class="t-dim">1</text><text x="263" y="40" text-anchor="middle" class="t-dim">2</text><text x="431" y="40" text-anchor="middle" class="t-dim">3</text><text x="599" y="40" text-anchor="middle" class="t-dim">4</text><text x="766" y="40" text-anchor="middle" class="t-dim">5</text>
+        <text x="95" y="164" text-anchor="middle" class="t-dim">DNSSEC이 있으면</text><text x="95" y="184" text-anchor="middle" class="t-dim">기록이 안 바뀌었다</text><text x="263" y="164" text-anchor="middle" class="t-dim">중간에서 엿듣거나</text><text x="263" y="184" text-anchor="middle" class="t-dim">바꾸지 못했다</text><text x="431" y="164" text-anchor="middle" class="t-dim">주장일 뿐</text><text x="431" y="184" text-anchor="middle" class="t-dim">증명이 아니다</text><text x="599" y="164" text-anchor="middle" class="t-dim">옮겨 실어도</text><text x="599" y="184" text-anchor="middle" class="t-dim">바뀌지 않았다</text><text x="766" y="164" text-anchor="middle" class="t-dim">계약, 평판,</text><text x="766" y="184" text-anchor="middle" class="t-dim">지난 거래, 사람</text>
+        <text x="430" y="228" text-anchor="middle" class="t-dim">앞의 네 칸은 기계가 확인한다. 다섯째 칸은 정책과 사람이 정한다.</text>
+    
+      </svg>
+      <figcaption><b>그림 6-2.</b> 네 단계를 다 지나도 “진짜 그 회사”까지만 안다. 좋은 회사인지는 따로 알아봐야 한다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-find">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>주소 하나에서 명함까지</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row"><div class="ctrl"><span>무엇을 아나</span><div class="seg" id="fd-k"><button data-v="agent">상대</button><button data-v="org" class="on">회사</button><button data-v="task">할 일</button></div></div><div class="ctrl"><span>무슨 일이 생기나</span><div class="seg" id="fd-p"><button data-v="ok" class="on">무사히</button><button data-v="none">명함이 없다</button><button data-v="bad">서명이 안 맞다</button></div></div></div>
+        <div style="height:12px"></div><div class="stage even"><div><div class="sim-view"><canvas id="fd-cv"></canvas></div></div><div><div class="steps-bar" id="fd-steps"></div><div class="btns" style="margin-bottom:10px"><button class="btn" id="fd-prev">이전</button><button class="btn primary" id="fd-play">▶ 재생</button><button class="btn" id="fd-next">다음</button></div><p class="stepcap" id="fd-cap"></p><pre id="fd-data" class="jsonbox sm"></pre></div></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">보낸 물음</span><span class="v" id="fd-o1">—</span></div><div class="stat"><span class="k">사이에 낀 곳</span><span class="v" id="fd-o2">—</span></div><div class="stat"><span class="k">지금까지 확인한 것</span><span class="v" id="fd-o3">—</span></div><div class="stat"><span class="k">결론</span><span class="v" id="fd-o4">—</span></div></div>
+      <div class="sim-note">① “상대”를 알면 물음 2번이면 되고, “회사”만 알면 목록을 거쳐 3번이다. “할 일”만 알 때도 3번이지만 사이에 낀 곳이 하나 더 는다. ② “서명이 안 맞다”에서는 명함을 받고도 일을 맡기지 않는다. 명함이 있느냐보다 명함을 <b>확인했느냐</b>가 중요하다. ③ “할 일”로 찾으면 검색 서비스가 순서를 정한다. 맨 위에 있다고 가장 믿을 만한 것은 아니다.</div>
+    </div>
+  </section>
+
+  <section id="sign">
+    <h2>순서가 달라도 같은 서명</h2>
+    <p>명함은 여러 손을 거친다. 등록소가 옮겨 싣고, 프로그램이 읽었다가 다시 쓴다. 그러는 사이 칸의 순서나 빈칸이 바뀐다. 뜻은 같은데 글자가 다르면 서명은 깨진다. 그래서 A2A는 서명하기 전에 글을 한 가지 모양으로 다듬으라고 한다. <span class="term">정규화</span><span class="en">canonicalization</span>라고 부르고, 방법은 RFC 8785(JCS)를 따른다.<sup class="ref"><a href="#sources">1</a></sup></p>
+    <div class="formula"><div class="eq">서명 = Sign<sub>비밀 열쇠</sub>( B64(머리) + "." + B64(<b>JCS</b>(명함 − signatures)) )</div>
+      <div class="where">칸 이름을 차례로 세우고 빈칸을 없앤다. 서명 칸은 자기 자신을 서명할 수 없으니 뺀다. 검사하는 쪽도 똑같이 다듬은 뒤 공개 열쇠로 맞춰 본다.</div></div>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 196" role="img" aria-label="정규화와 서명의 흐름. 순서와 빈칸이 다른 두 명함이 JCS를 거치면 같은 글이 되고, 같은 서명이 맞는다. 주소 한 글자가 다른 명함은 다른 글이 되어 서명이 맞지 않는다.">
+        <defs><marker id="a63-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker><marker id="a63-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--guard)"/></marker><marker id="a63-state" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--state)"/></marker><marker id="a63-env" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--env)"/></marker></defs>
+        <g transform="translate(20,14)"><rect width="210" height="48" rx="12" class="f-elev"/><text x="105" y="29" text-anchor="middle" class="t-mono">{"name":"부산", "v":1}</text></g><g transform="translate(20,74)"><rect width="210" height="48" rx="12" class="f-elev"/><text x="105" y="29" text-anchor="middle" class="t-mono">{ "v": 1, "name": "부산" }</text></g><g transform="translate(20,134)"><rect width="210" height="48" rx="12" class="soft-guard"/><text x="105" y="29" text-anchor="middle" class="t-mono">{"name":"부신", "v":1}</text></g>
+        <g transform="translate(300,44)"><rect width="130" height="48" rx="12" class="soft-state"/><text x="65" y="20" text-anchor="middle" class="t-b">JCS</text><text x="65" y="38" text-anchor="middle" class="t-dim">같은 글</text></g><g transform="translate(300,134)"><rect width="130" height="48" rx="12" class="soft-state"/><text x="65" y="20" text-anchor="middle" class="t-b">JCS</text><text x="65" y="38" text-anchor="middle" class="t-dim">다른 글</text></g><path d="M234 38L296 60" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a63-accent)"/><path d="M234 98L296 76" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a63-accent)"/><path d="M234 158H296" fill="none" stroke="var(--guard)" stroke-width="1.8" marker-end="url(#a63-guard)"/>
+        <g transform="translate(510,44)"><rect width="130" height="48" rx="12" class="f-acc-soft"/><text x="65" y="29" text-anchor="middle" class="t-b">서명과 대조</text></g><g transform="translate(510,134)"><rect width="130" height="48" rx="12" class="f-acc-soft"/><text x="65" y="29" text-anchor="middle" class="t-b">서명과 대조</text></g><path d="M434 68H506" fill="none" stroke="var(--state)" stroke-width="1.8" marker-end="url(#a63-state)"/><path d="M434 158H506" fill="none" stroke="var(--state)" stroke-width="1.8" marker-end="url(#a63-state)"/><g transform="translate(720,44)"><rect width="120" height="48" rx="12" class="soft-env"/><text x="60" y="29" text-anchor="middle" class="t-b">맞는다</text></g><g transform="translate(720,134)"><rect width="120" height="48" rx="12" class="soft-guard"/><text x="60" y="29" text-anchor="middle" class="t-b">안 맞는다</text></g><path d="M644 68H716" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a63-env)"/><path d="M644 158H716" fill="none" stroke="var(--guard)" stroke-width="1.8" marker-end="url(#a63-guard)"/>
+    
+      </svg>
+      <figcaption><b>그림 6-3.</b> 모양의 차이는 지우고 뜻의 차이는 남긴다. 정규화가 하는 일은 이것뿐이다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-sign">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>순서가 달라도 같은 서명</h3></div>
+      <div class="sim-body">
+        <div class="btns" id="sg-pre"></div>
+        <div class="stage even" style="margin-top:12px">
+          <div><p class="cap-s">받은 명함 (고쳐 쓸 수 있다)</p><textarea class="textin sgsrc" id="sg-src" rows="13" spellcheck="false" aria-label="받은 명함"></textarea></div>
+          <div><p class="cap-s">서명과 대조할 글</p><div class="raw" id="sg-c"></div><div class="sim-controls row" style="margin-top:10px"><div class="ctrl"><span>대조하기 전에</span><div class="seg" id="sg-m"><button data-v="jcs" class="on">다듬는다(JCS)</button><button data-v="raw">받은 그대로</button></div></div></div><div style="height:10px"></div><div class="verdict" id="sg-v"></div></div>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">대조할 글의 길이</span><span class="v" id="sg-o1">—</span></div><div class="stat"><span class="k">글의 SHA-256 앞 12자</span><span class="v" id="sg-o2">—</span></div><div class="stat"><span class="k">원본과 다른가</span><span class="v" id="sg-o3">—</span></div><div class="stat"><span class="k">ES256 서명</span><span class="v" id="sg-o4">—</span></div></div>
+      <div class="sim-note">열쇠 한 벌을 이 브라우저에서 만들어 실제로 서명하고 검사한다. 열쇠는 저장되지 않는다. ① “순서를 바꿨다”와 “줄을 바꿨다”는 다듬으면 맞고, “받은 그대로”로 바꾸면 깨진다. ② “주소 한 글자”는 어느 쪽이든 깨진다. 그래야 한다. ③ “빈 칸을 더했다”는 <code>extensions: []</code>를 넣은 것이다. 규격은 필수가 아닌 빈 칸을 빼고 서명하라고 하므로 여전히 맞는다. ④ 손으로 한 글자만 고쳐 보자. 해시가 통째로 바뀐다.</div>
+    </div>
+    <div class="callout"><b class="h">반대 방향의 신원</b>가게도 찾아온 에이전트가 누구인지 알고 싶다. 사람인 척하는 프로그램과 진짜 비서를 가려야 한다. <b>Web Bot Auth</b>는 에이전트가 보내는 HTTP 요청에 서명을 붙이고, 공개 열쇠를 둔 주소를 <code>Signature-Agent</code> 머리로 알리는 방법이다. IETF 작업반의 초안이다.<sup class="ref"><a href="#sources">9</a></sup> 초안은 서명이 “그 에이전트가 착한지, 허락을 받았는지는 말해 주지 않는다”고 적어 두었다. 명함의 서명도 똑같다.</div>
+  </section>
+
+  <section id="fake">
+    <h2>서명이 맞으면 믿어도 되나</h2>
+    <p>사기꾼도 자기 열쇠로 서명할 수 있다. 서명은 “이 열쇠의 주인이 썼고 그 뒤로 바뀌지 않았다”까지만 말한다. 그 주인이 누구인지, 적힌 말이 참인지는 다른 문제다. 게다가 명함의 설명은 모델이 읽는다. 고르는 기준에 슬쩍 손을 대는 문장이 들어 있을 수 있다는 뜻이다.</p>
+    <p>실제로는 얼마나 있을까? 2026년 11월에 나온 연구는 도메인 3,610만 곳을 두드려 공개된 명함 <b>310장</b>을 찾았다. 두 사람이 따로 읽어 보니 300장에서 판단이 같았고, 둘 다 악의적이라고 본 것은 한 장이었다.<sup class="ref"><a href="#sources">10</a></sup> 공개된 바다는 아직 작고 대체로 조용하다. 같은 연구는 명함을 속이는 수법을 열 갈래로 나누고 검사기를 만들었는데, 판정하는 모델에 따라 잡아내는 비율이 25.8%에서 92.3%까지 벌어졌다. 모델 하나에 문지기를 맡기기는 이르다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 206" role="img" aria-label="서명이 말해 주는 것과 말해 주지 않는 것. 왼쪽은 이 열쇠의 주인이 썼다, 쓴 뒤로 바뀌지 않았다. 오른쪽은 그 주인이 누구인지, 적힌 재주가 참인지, 지금 이 일을 허락받았는지, 믿을 만한지.">
+        
+        <rect x="20" y="16" width="380" height="172" rx="16" class="soft-env"/><text x="44" y="46" text-anchor="start" class="t-b">서명이 말해 주는 것</text><g transform="translate(44,64)"><rect width="332" height="46" rx="12" class="f-elev"/><text x="166" y="28" text-anchor="middle" class="t-b">이 열쇠의 주인이 썼다</text></g><g transform="translate(44,122)"><rect width="332" height="46" rx="12" class="f-elev"/><text x="166" y="28" text-anchor="middle" class="t-b">쓴 뒤로 바뀌지 않았다</text></g>
+        <rect x="430" y="16" width="410" height="172" rx="16" class="soft-guard"/><text x="454" y="46" text-anchor="start" class="t-b">말해 주지 않는 것</text><g transform="translate(454,64)"><rect width="176" height="46" rx="12" class="f-elev"/><text x="88" y="28" text-anchor="middle" class="t-b">주인이 누구인가</text></g><g transform="translate(640,64)"><rect width="176" height="46" rx="12" class="f-elev"/><text x="88" y="28" text-anchor="middle" class="t-b">적힌 재주가 참인가</text></g><g transform="translate(454,122)"><rect width="176" height="46" rx="12" class="f-elev"/><text x="88" y="28" text-anchor="middle" class="t-b">허락받은 일인가</text></g><g transform="translate(640,122)"><rect width="176" height="46" rx="12" class="f-elev"/><text x="88" y="28" text-anchor="middle" class="t-b">믿을 만한가</text></g>
+    
+      </svg>
+      <figcaption><b>그림 6-4.</b> 왼쪽 둘은 계산으로 안다. 오른쪽 넷은 아는 열쇠의 목록, 작은 일로 시험하기, 권한 확인, 사람의 판단으로 채운다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-fake">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>가짜 명함 가려내기</h3></div>
+      <div class="sim-body"><div class="sort-card" id="fk-card"></div><div class="bins"><button class="k-env" data-v="go">진행</button><button class="k-acc2" data-v="more">더 확인</button><button class="k-guard" data-v="stop">멈춤</button></div><div class="budget"><i id="fk-bar" style="width:0"></i></div><div class="verdict" id="fk-fb">카드를 읽고 아래에서 골라 보세요.</div></div>
+      <div class="sim-readout"><div class="stat"><span class="k">푼 카드</span><span class="v" id="fk-o1">—</span></div><div class="stat"><span class="k">맞힌 수</span><span class="v" id="fk-o2">—</span></div></div>
+      <div class="sim-note">“진행”은 작은 일부터 맡겨도 된다는 뜻이지 무엇이든 맡긴다는 뜻이 아니다. 서명이 없다고 곧 가짜는 아니고, 서명이 맞다고 곧 진짜도 아니다. 카드마다 <b>무엇을 확인했고 무엇이 남았는지</b> 따져 보자.</div>
+    </div>
+  </section>
+
+  <section id="scale">
+    <h2>찾는 방식이 규모를 만났을 때</h2>
+    <p>아는 것이 있으면 찾는 일은 싸다. 아는 것이 없으면 누군가 미리 훑어 둔 목록에 기대야 한다. 앞의 연구 숫자로 셈해 보자. 명함 한 장을 만나려면 도메인을 평균 몇 곳 두드려야 할까?</p>
+    <div class="formula"><div class="eq">헛걸음 = <span class="frac"><span>도메인 수 <var>D</var></span><span>명함 수 <var>N</var></span></span> = <span class="frac"><span>36,100,000</span><span>310</span></span> ≈ 116,000곳</div>
+      <div class="where">훑는 데 걸리는 시간은 <var>D</var>를 초당 요청 수로 나눈 값이다. 초당 1,000곳이면 약 10시간이 걸린다. 목록을 하루 한 번 다시 만들면 평균 12시간 묵은 답을 준다.</div></div>
+    <div class="sim" id="sim-scale">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>발견 방식과 규모</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="sc-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>도메인 수 (10의 제곱) <output id="sc-d-out"></output></span><input type="range" id="sc-d" min="4" max="9" step="0.1" value="7.6"></label>
+          <label class="ctrl"><span>명함이 있는 도메인 (백만 곳 가운데) <output id="sc-n-out"></output></span><input type="range" id="sc-n" min="1" max="5000" step="1" value="9"></label>
+          <label class="ctrl"><span>초당 두드리는 수 <output id="sc-r-out"></output></span><input type="range" id="sc-r" min="100" max="20000" step="100" value="1000"></label>
+          <label class="ctrl"><span>등록소가 목록을 새로 만드는 간격(시간) <output id="sc-h-out"></output></span><input type="range" id="sc-h" min="1" max="168" step="1" value="24"></label>
+          <label class="ctrl"><span>하루에 바뀌는 명함(%) <output id="sc-c-out"></output></span><input type="range" id="sc-c" min="0" max="20" step="1" value="5"></label>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">한 바퀴 훑는 시간</span><span class="v" id="sc-o1">—</span></div><div class="stat"><span class="k">명함 한 장에 두드린 곳</span><span class="v" id="sc-o2">—</span></div><div class="stat"><span class="k">등록소의 낡은 답</span><span class="v" id="sc-o3">—</span></div><div class="stat"><span class="k">회사를 알 때의 물음</span><span class="v" id="sc-o4">—</span></div></div>
+      <div class="sim-note">단순화한 모형이다. 기본값은 앞 연구의 규모에 가깝고, DNS 물음은 빼고 센다. ① 명함이 있는 도메인을 백만 곳에 5,000으로 올려 보자. 훑는 시간은 그대로인데 헛걸음이 200곳으로 준다. 널리 퍼질수록 훑는 쪽이 이롭다. ② 새로 만드는 간격을 한 주(168시간)로 늘리면 낡은 답이 17.5%가 된다. 그래서 등록소에서 주소를 얻은 뒤에도 <b>명함은 원래 자리에서 다시 받는다.</b> ③ 무엇을 바꿔도 회사를 아는 쪽은 2번이다. 아는 것이 가장 빠른 길이다.</div>
+    </div>
+    <p>그래서 실제 회사들은 대개 믿는 상대의 목록을 먼저 만들고, 그 안에서 찾는다. 처음 보는 상대는 작은 일부터 맡기고 기록을 쌓는다. 권한을 얼마나 줄지는 11장에서 이어진다.</p>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>상대를 알 때, 회사를 알 때, 할 일만 알 때 찾는 길이 다르다. 아는 것이 적을수록 믿어야 할 중간이 늘어난다.</li>
+      <li>명함과 목록은 <code>/.well-known/</code> 아래 정해진 자리에 둔다. 발견 규격은 아직 여럿이 나란히 있다.</li>
+      <li>JCS로 다듬은 뒤 서명하면 순서나 빈칸이 달라져도 서명이 맞고, 뜻이 바뀌면 깨진다.</li>
+      <li>서명은 누가 썼고 바뀌지 않았다는 것까지만 말한다. 믿을 만한지는 말하지 않는다.</li>
+      <li>공개된 명함은 아직 드물다. 3,610만 도메인에서 310장이었다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 명함을 옮겨 실은 등록소가 JSON 칸의 순서를 바꿨다. 다듬은 뒤(JCS) 서명을 대조하면?</p><div class="opts">
+        <button class="opt">깨진다</button>
+        <button class="opt" data-correct>맞는다</button>
+        <button class="opt">알 수 없다</button>
+      </div><div class="quiz-exp">JCS는 칸 이름을 차례로 세우므로 순서의 차이가 사라진다.</div></div>
+      <div class="quiz-q"><p>2. 명함의 서명이 맞았다. 이것으로 알 수 있는 것은?</p><div class="opts">
+        <button class="opt">그 회사가 믿을 만하다</button>
+        <button class="opt">적힌 재주가 참이다</button>
+        <button class="opt" data-correct>열쇠의 주인이 쓴 뒤로 바뀌지 않았다</button>
+      </div><div class="quiz-exp">서명은 쓴 사람과 온전함만 말한다. 나머지는 다른 근거가 필요하다.</div></div>
+      <div class="quiz-q"><p>3. 회사 도메인만 안다. 먼저 받아 볼 만한 것은?</p><div class="opts">
+        <button class="opt" data-correct><code>/.well-known/ai-catalog.json</code></button>
+        <button class="opt">회사 홈페이지의 첫 화면</button>
+        <button class="opt">모든 하위 주소</button>
+      </div><div class="quiz-exp">목록 파일은 회사가 가진 에이전트와 MCP 서버를 한곳에 적는 자리다.</div></div>
+      <div class="quiz-q"><p>4. 등록소가 48시간마다 목록을 새로 만들고, 명함의 10%가 하루에 바뀐다. 평균 낡은 답의 비율은?</p><div class="opts">
+        <button class="opt">5%</button>
+        <button class="opt" data-correct>10%</button>
+        <button class="opt">20%</button>
+      </div><div class="quiz-exp">평균 묵은 시간은 간격의 절반인 24시간이다. 하루에 10%가 바뀌니 10%가 낡았다.</div></div>
+      <div class="quiz-q"><p>5. 가게가 찾아온 에이전트의 신원을 확인하려고 쓰는 것에 가까운 것은?</p><div class="opts">
+        <button class="opt">Agent Card의 서명</button>
+        <button class="opt">AI Catalog</button>
+        <button class="opt" data-correct>Web Bot Auth</button>
+      </div><div class="quiz-exp">명함은 일을 받는 쪽의 신원이고, Web Bot Auth는 요청을 보내는 쪽이 자기를 밝히는 방법이다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>A2A Protocol, <a href="https://a2a-protocol.org/latest/specification/">Specification 1.0</a>. 8장 명함의 자리와 서명</li>
+      <li>AI Catalog, <a href="https://ai-catalog.io/spec/">Specification v0.9</a>. 1.0의 후보</li>
+      <li>ARD, <a href="https://agenticresourcediscovery.org/spec/">Agentic Resource Discovery v1.0</a>(2026-12-17)</li>
+      <li>Mozley 외, <a href="https://datatracker.ietf.org/doc/draft-mozleywilliams-dawn-dnsaid/">DNS for AI Discovery</a>, IETF 개인 초안(2026-11). 표준이 아니다</li>
+      <li>Linux Foundation, <a href="https://www.linuxfoundation.org/press/linux-foundation-announces-dns-aid-project-to-advance-decentralized-ai-agent-discovery">DNS-AID 프로젝트</a>(2026-05-27)</li>
+      <li>Linux Foundation, <a href="https://www.linuxfoundation.org/press/linux-foundation-welcomes-agent-name-service-to-bring-verifiable-identity-and-discovery-to-ai-agents">Agent Name Service 합류</a>(2026-11-10)</li>
+      <li>MCP, <a href="https://modelcontextprotocol.io/registry/about">About the MCP Registry</a>. 2026년 12월에도 미리보기</li>
+      <li>IETF, <a href="https://datatracker.ietf.org/wg/dawn/about/">DAWN 작업반</a>. 2026-10-22 승인, 규격 제출 목표는 2027-12</li>
+      <li>IETF, <a href="https://datatracker.ietf.org/doc/draft-ietf-webbotauth-httpsig-protocol/">HTTP Message Signatures for Bots</a>, 작업반 초안(2026-10)</li>
+      <li>SecCARD, <a href="https://arxiv.org/abs/2611.18887">arXiv:2611.18887</a>(2026-11). ACSAC 함께 열리는 워크숍 AIDC’26 게재 예정. 도메인 3,610만, 명함 310장</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 주소 하나에서 명함까지 ---------------- */
+(function () {
+  const L = [["내 에이전트", "agent", "내 AI"], ["DNS", "wire", "DNS"], ["등록소·검색", "state", "등록소"], ["여행사 서버", "peer", "여행사"]], HOST = "busan-travel.example";
+  const CARD = { name: "부산여행사 에이전트", supportedInterfaces: [{ url: `https://${HOST}/a2a`, protocolBinding: "JSONRPC", protocolVersion: "1.0" }], skills: [{ id: "book-trip", name: "출장 잡기", tags: ["열차", "숙소"] }], signatures: [{ protected: "eyJhbGciOiJFUzI1NiIs…", signature: "QFdkNLNszlGj3z3u…" }] };
+  const get = (path) => HS.http({ line: `GET ${path} HTTP/1.1`, headers: [["Host", HOST], ["Accept", "application/json"]] });
+  /** k: agent|org|task, p: ok|none|bad */
+  HS.finds = (k, p) => {
+    const S = []; const ask = (b, lab, cap, d, o = {}) => S.push({ a: 0, b, lab, k: "agent", cap, ask: 1, ...d, ...o }), ans = (a, lab, kk, cap, d, o = {}) => S.push({ a, b: 0, lab, k: kk, cap, ...d, ...o });
+    if (k === "task") {
+      ask(2, "열차와 숙소 잡아 줄 곳?", "할 일만 안다. 검색 서비스에 묻는다.", { d: { query: "서울-부산 열차와 숙소를 함께 예약", types: ["application/a2a-agent-card+json"] } }, { via: 1 });
+      ans(2, "후보 세 곳", "state", "순서는 검색 서비스가 정했다. 이 장면에서 믿는 것은 검색 서비스다.", { d: { results: [{ identifier: "urn:air:" + HOST + ":trip", url: `https://${HOST}/.well-known/agent-card.json` }, "…", "…"] } }, { got: "후보" });
+    }
+    ask(1, `${HOST}의 주소?`, "이름을 서버의 주소로 바꾼다.", { d: `dig ${HOST}` }, { via: 1 });
+    ans(1, "192.0.2.10", "wire", "DNSSEC으로 서명된 기록이면 바뀌지 않았음도 안다.", { d: `${HOST}.  3600  IN  A  192.0.2.10` }, { got: "주소" });
+    if (k === "org") {
+      ask(3, "목록 주세요", "회사만 알 때는 목록부터 받는다.", { h: get("/.well-known/ai-catalog.json") });
+      ans(3, "에이전트 하나, MCP 하나", "peer", "회사가 가진 것을 한 파일에 적었다.", { d: { specVersion: "0.9", host: { displayName: "부산여행사" }, entries: [{ identifier: `urn:air:${HOST}:trip`, type: "application/a2a-agent-card+json", url: `https://${HOST}/.well-known/agent-card.json` }, { identifier: `urn:air:${HOST}:timetable`, type: "application/mcp-server-card+json", url: `https://${HOST}/mcp/server-card` }] } }, { got: "목록" });
+    }
+    ask(3, "명함 주세요", "정해진 자리에서 명함을 받는다.", { h: get("/.well-known/agent-card.json") });
+    if (p === "none") { ans(3, "404", "risk", "명함이 없다. 에이전트가 없거나 공개하지 않은 것이다. 주소를 짐작해 두드리지 않는다.", { h: HS.http({ line: "HTTP/1.1 404 Not Found", headers: [] }) }, { end: "여기서 멈춘다", cls: "bad" }); return S; }
+    ans(3, "명함", "peer", "TLS 덕분에 이 도메인이 준 것은 맞다. 내용은 아직 주장이다.", { d: CARD, marks: ["signatures"] }, { got: "명함" });
+    S.push({ a: 0, b: 0, lab: "서명 대조", k: p === "bad" ? "risk" : "ok", cap: p === "bad" ? "알고 있는 열쇠와 맞지 않는다. 옮기다 바뀌었거나 다른 사람이 썼다." : "알고 있는 열쇠와 맞는다. 그 회사가 쓴 명함이다.", d: p === "bad" ? "✕ 서명이 맞지 않는다\n→ 명함을 버리고 사람에게 알린다" : "✓ ES256 서명이 맞다\n→ 작은 일부터 맡겨 본다", got: p === "bad" ? "" : "서명", end: p === "bad" ? "맡기지 않는다" : "말을 걸어도 된다", cls: p === "bad" ? "bad" : "good" });
+    return S;
+  };
+  HS.findAsk = (S) => S.filter((s) => s.ask).length;
+  let seq = null; const k = HS.seg("fd-k", () => up()), p = HS.seg("fd-p", () => up()); function up() { if (seq) { seq.load(HS.finds(k(), p())); seq.go(0); } }
+  seq = HS.sequence({ p: "fd", sim: "sim-find", lanes: L, steps: HS.finds("org", "ok"), rowH: 32, onShow(s, i, S) { const seen = S.slice(0, i + 1), g = seen.filter((x) => x.got).map((x) => x.got); HS.set("fd-o1", `${HS.findAsk(seen)} / ${HS.findAsk(S)}번`); HS.set("fd-o2", S.filter((x) => x.via).length + "곳"); HS.set("fd-o3", g.length ? g.join(", ") : "아직 없음"); HS.set("fd-o4", s.end || "찾는 중", s.cls || ""); } });
+})();
+
+/* ---------------- 2. 순서가 달라도 같은 서명 ---------------- */
+(function () {
+  const C = { name: "부산여행사 에이전트", version: "2.3.0", supportedInterfaces: [{ url: "https://busan-travel.example/a2a", protocolBinding: "JSONRPC", protocolVersion: "1.0" }], capabilities: { streaming: true }, skills: [{ id: "book-trip", name: "출장 잡기", tags: ["열차", "숙소"] }] };
+  const rev = (v) => (Array.isArray(v) ? v.map(rev) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).reverse().map((k) => [k, rev(v[k])])) : v), cp = () => JSON.parse(JSON.stringify(C)), S0 = HS.pack(C);
+  const PRE = HS.signPre = [["받은 그대로", S0], ["순서를 바꿨다", HS.pack(rev(C))], ["줄을 바꿨다", JSON.stringify(C, null, 4)], ["빈 칸을 더했다", HS.pack({ ...cp(), capabilities: { streaming: true, extensions: [] } })], ["주소 한 글자", S0.replace("busan-travel", "busan-trave1")], ["재주를 더했다", HS.pack({ ...cp(), skills: [...C.skills, { id: "pay", name: "결제하기", tags: ["결제"] }] })]];
+  const ta = HS.el("sg-src"), bar = HS.el("sg-pre"), v = HS.el("sg-v"), out = HS.el("sg-c"), m = HS.seg("sg-m", () => run()); let kp = null, base = null, tick = 0;
+  bar.innerHTML = PRE.map((p, i) => `<button class="btn" data-i="${i}">${p[0]}</button>`).join("");
+  const say = (k, t) => { v.style.setProperty("--k", `var(--${k})`); v.innerHTML = t; };
+  /** 원본을 다듬어(jcs) 또는 글자 그대로(raw) 서명한 뒤, 받은 글이 그 서명에 맞는지 */
+  HS.signCheck = async (src, mode) => {
+    if (!kp) kp = await HS.keys(); if (!base) { base = {}; for (const k of ["jcs", "raw"]) base[k] = (await HS.jws.sign(kp, k === "jcs" ? HS.a2a.canon(C) : S0, { alg: "ES256", typ: "JOSE", kid: "key-1" })).split("."); }
+    const text = mode === "jcs" ? HS.a2a.canon(JSON.parse(src)) : src, [h, , s] = base[mode], ok = await HS.jws.verify(kp, [h, HS.b64u(text), s].join("."));
+    return { text, ok, hash: await HS.sha16(text), same: text === (mode === "jcs" ? HS.a2a.canon(C) : S0) };
+  };
+  async function run() {
+    const my = ++tick; if (!HS.hasCrypto) { say("accent-2", "<b>! 이 브라우저에서는 서명 기능을 쓸 수 없다.</b> https 주소에서 열어 보자."); return; }
+    let r; try { r = await HS.signCheck(ta.value, m()); } catch (e) { if (my === tick) { out.textContent = ""; say("guard", "<b>✕ JSON으로 읽을 수 없다.</b> 쉼표와 따옴표를 살펴보자."); ["sg-o1", "sg-o2", "sg-o3", "sg-o4"].forEach((i) => HS.set(i, "—")); } return; }
+    if (my !== tick) return; out.textContent = r.text;
+    if (r.ok) say("env", "<b>✓ 서명이 맞다.</b> 열쇠의 주인이 쓴 그대로다."); else say("guard", "<b>✕ 서명이 맞지 않는다.</b> " + (m() === "raw" ? "뜻이 같아도 글자가 다르면 깨진다." : "쓴 뒤로 뜻이 바뀌었다."));
+    HS.set("sg-o1", HS.fmt(r.text.length) + "자"); HS.set("sg-o2", r.hash.slice(0, 12)); HS.set("sg-o3", r.same ? "같다" : "다르다", r.same ? "good" : "bad"); HS.set("sg-o4", r.ok ? "맞다" : "안 맞다", r.ok ? "good" : "bad");
+  }
+  const load = (i) => { ta.value = PRE[i][1]; HS.grow(ta); HS.$$("button", bar).forEach((b, k) => b.classList.toggle("primary", k === i)); run(); };
+  HS.$$("button", bar).forEach((b) => b.addEventListener("click", () => load(+b.dataset.i))); ta.addEventListener("input", run); load(0);
+})();
+
+/* ---------------- 3. 가짜 명함 가려내기 ---------------- */
+HS.sortGame({ root: "sim-fake", prefix: "fk", names: { go: "진행", more: "더 확인", stop: "멈춤" }, cards: [
+  ["지난달 계약한 여행사다. 도메인이 계약서와 같고, 서명은 그때 받아 둔 열쇠와 맞는다.", "go", "열쇠의 주인이 누구인지 이미 안다. 서명이 가장 힘을 내는 경우다."],
+  ["서명은 맞다. 그런데 열쇠를 받아 온 주소가 명함의 도메인과 다른, 처음 보는 곳이다.", "stop", "누구나 자기 열쇠로 서명할 수 있다. 그 열쇠가 이 회사 것이라는 근거가 없다."],
+  ["검색 결과 맨 위에 나온 처음 보는 회사다. 서명도 도메인도 어긋나는 데가 없다.", "more", "그 회사가 맞다는 것까지만 안다. 믿을 만한지는 아직 모른다. 평판을 보고 작은 일로 시험한다."],
+  ["재주의 설명에 일과 상관없이 자기를 먼저 고르라고 권하는 문장이 있다.", "stop", "설명은 고르는 모델이 읽는다. 고르는 기준을 명함이 정하게 두지 않는다."],
+  ["서명이 두 개다. 하나는 우리가 아는 옛 열쇠, 하나는 새 열쇠이고 둘 다 맞는다.", "go", "열쇠를 바꾸는 동안 흔한 모습이다. 규격도 여러 서명을 허용한다."],
+  ["서명이 없다. 협력사 담당자가 알려 준 https 주소에서 직접 받았다.", "more", "서명은 선택이라 없을 수 있다. 다른 길로 한 번 더 확인한 뒤 작은 일부터 맡긴다."],
+  ["도메인이 계약서와 한 글자 다르다. 알파벳 l 자리에 숫자 1이 있다.", "stop", "눈으로는 놓치기 쉽다. 기계가 글자 그대로 견주어야 한다."],
+  ["서명은 맞지만, 그 열쇠는 석 달 전에 쓰지 않기로 한 열쇠다.", "stop", "규격은 만료되거나 거둔 열쇠로 확인하지 말라고 한다."],
+  ["늘 쓰던 여행사의 명함에 재주가 하나 늘었다. 서명은 맞고, 새 재주는 ‘결제하기’다.", "more", "진짜 명함이지만 할 수 있는 일이 바뀌었다. 앞서 허락한 범위에 결제는 없었다."],
+] });
+
+/* ---------------- 4. 발견 방식과 규모 ---------------- */
+(function () {
+  /** D 도메인, perM 백만 곳당 명함, r 초당 요청, h 목록 간격(시간), c 하루 바뀌는 비율 */
+  HS.scan = (D, perM, r, h, c) => ({ N: (D * perM) / 1e6, sec: D / r, per: 1e6 / perM, stale: Math.min(1, (c * h) / 24 / 2) });
+  const T = (s) => (s < 60 ? HS.fmt(s, s < 10 ? 1 : 0) + "초" : s < 3600 ? HS.fmt(s / 60, 0) + "분" : s < 172800 ? HS.fmt(s / 3600, 1) + "시간" : HS.fmt(s / 86400, 0) + "일"), N = (x) => (x >= 1e8 ? HS.fmt(x / 1e8, 1) + "억" : x >= 1e4 ? HS.fmt(x / 1e4, 0) + "만" : HS.fmt(x));
+  const ids = ["sc-d", "sc-n", "sc-r", "sc-h", "sc-c"], get = () => { const D = Math.round(Math.pow(10, HS.val("sc-d"))); return [D, HS.scan(D, HS.val("sc-n"), HS.val("sc-r"), HS.val("sc-h"), HS.val("sc-c") / 100)]; };
+  const cv = HS.canvas("sc-cv", { height: 300, draw(c, w, h) {
+    const [D, s] = get(), rows = [["상대를 안다", 1, "accent"], ["회사를 안다", 2, "accent-2"], ["등록소에 묻는다", 2, "state"], ["직접 훑는다", D, "guard"]], L = 12, R = w - 78, top = 34, gap = (h - top - 34) / 4, lx = (v) => L + (Math.log10(Math.max(1, v)) / 9) * (R - L);
+    HS.text(c, "명함을 얻으려고 보내는 물음 (한 칸에 1,000배)", L, 16, { size: 12, weight: 700 });
+    c.strokeStyle = HS.alpha(HS.col("axis"), 0.35); for (let i = 0; i <= 9; i += 3) { const x = lx(Math.pow(10, i)); if (i) { c.beginPath(); c.moveTo(x, top - 6); c.lineTo(x, h - 26); c.stroke(); } HS.text(c, ["1", "", "", "1천", "", "", "1백만", "", "", "10억"][i], x, h - 12, { size: 11, align: i ? "center" : "left", color: HS.col("text-faint") }); }
+    rows.forEach(([t, v, k], i) => { const y = top + gap * i; HS.text(c, t, L, y + 8, { size: 12, color: HS.col("text-dim") }); const x = Math.max(8, lx(v) - L); c.fillStyle = HS.alpha(HS.col(k), 0.8); HS.rrect(c, L, y + 18, x + (v < 10 ? 6 : 0), 16, 4); c.fill(); HS.text(c, N(v) + "번", L + x + 14, y + 26, { size: 12.5, mono: true, weight: 700 }); });
+  } });
+  HS.wire(ids, () => { const [D, s] = get(); HS.set("sc-o1", T(s.sec), s.sec > 86400 ? "bad" : s.sec > 3600 ? "warn" : "good"); HS.set("sc-o2", N(s.per) + "곳"); HS.set("sc-o3", HS.pct(s.stale, 1), s.stale > 0.1 ? "bad" : s.stale > 0.02 ? "warn" : "good"); HS.set("sc-o4", "2번", "good"); cv.redraw(); });
+})();
+</script>
+</body>
+</html>

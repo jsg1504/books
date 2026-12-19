@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>가게와 말하기: ACP와 UCP · HandshakeBook</title>
+<meta name="description" content="에이전트가 가게와 말하는 규약 Agentic Commerce Protocol과 UCP. 계산대의 상태, 할 수 있는 일의 교집합, 한도가 걸린 결제 토큰을 만들고 어느 ACP인지 가려낸다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/proto.js"></script>
+<style>
+#ck-o2 { font-size: 13.5px; } .ngt { display: table !important; }
+@media (max-width: 700px) { .ngt, .ngt tbody { display: block !important; } .ngt thead { display: none; } .ngt tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 12px; border-bottom: 1px solid var(--border); } .ngt tr:last-child { border-bottom: 0; } .ngt td { padding: 0 !important; border: 0 !important; } .ngt td:first-child, .ngt td:last-child { grid-column: 1 / -1; } .ngt td button { width: 100%; } .ngt td[data-w]::before { content: attr(data-w); display: block; font-size: 12px; color: var(--text-faint); margin-bottom: 3px; } }
+.ngt td button { font-family: var(--mono); font-size: 12.5px; border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 9px; padding: 5px 10px; cursor: pointer; min-width: 92px; } .ngt td button:hover { border-color: var(--accent); } .ngt td button.off { color: var(--text-faint); border-style: dashed; }
+.ngt td small { display: block; font-family: var(--mono); font-size: 11.5px; color: var(--text-faint); overflow-wrap: anywhere; } .ngt .ng-r { --k: var(--env); } .ngt .ng-r b { color: var(--k); } .ngt .ng-r span { display: block; font-size: 12.5px; color: var(--text-dim); }
+</style>
+</head>
+<body data-root="../" data-chapter="commerce">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 09</div>
+    <h1>가게와 말하기: ACP와 UCP</h1>
+    <p class="lead">“결제까지 해 줘.” 이 한마디 뒤에는 값과 재고를 정하는 가게, 카드를 쥔 결제사, 책임을 질 사람이 있다. 이 장에서는 계산대의 상태를 움직여 보고, 가게와 에이전트가 할 수 있는 일을 맞춰 보고, 심부름값만 든 토큰으로 사고를 막아 본다.</p>
+    <ul class="objectives">
+      <li>에이전트 쇼핑에서 네 역할이 쥐는 것을 말할 수 있다.</li>
+      <li>계산대의 상태를 보고 다음에 할 일을 정할 수 있다.</li>
+      <li>능력의 교집합을 구하고 확장이 빠지는 까닭을 설명할 수 있다.</li>
+      <li>한도가 걸린 토큰이 손해의 천장을 어떻게 만드는지 셈할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="roles">
+    <h2>에이전트가 장을 보면 누가 가게인가</h2>
+    <p>에이전트가 화면을 읽고 단추를 눌러 물건을 살 수도 있다. 그러나 화면이 바뀌면 헤매고, 카드 번호를 통째로 쥐어야 하며, 가게는 손님이 사람인지 기계인지 모른다. 그래서 가게와 에이전트가 처음부터 서로를 알고 말하는 규약이 나왔다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 270" role="img" aria-label="에이전트 쇼핑의 네 역할. 사람은 무엇을 살지와 얼마까지 쓸지를 정한다. 에이전트는 찾고 고르고 계산대를 채운다. 가게는 값과 재고와 배송을 정하고 책임을 진다. 결제사는 카드를 쥐고 한도가 걸린 토큰을 준다.">
+        <defs><marker id="a91-accent-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent-2)"/></marker><marker id="a91-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker><marker id="a91-env" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--env)"/></marker></defs>
+        <g transform="translate(20,96)"><rect width="150" height="76" rx="12" class="f-acc2-soft"/><text x="75" y="34" text-anchor="middle" class="t-b">사람</text><text x="75" y="52" text-anchor="middle" class="t-dim">무엇을, 얼마까지</text></g><g transform="translate(250,96)"><rect width="170" height="76" rx="12" class="f-acc-soft"/><text x="85" y="34" text-anchor="middle" class="t-b">에이전트</text><text x="85" y="52" text-anchor="middle" class="t-dim">찾고, 고르고, 채운다</text></g><g transform="translate(580,24)"><rect width="260" height="76" rx="12" class="soft-tool"/><text x="130" y="25" text-anchor="middle" class="t-b">가게</text><text x="130" y="43" text-anchor="middle" class="t-dim">값, 재고, 배송, 환불</text><text x="130" y="61" text-anchor="middle" class="t-dim">판 사람의 책임</text></g><g transform="translate(580,170)"><rect width="260" height="76" rx="12" class="soft-env"/><text x="130" y="25" text-anchor="middle" class="t-b">결제사</text><text x="130" y="43" text-anchor="middle" class="t-dim">카드를 쥔다</text><text x="130" y="61" text-anchor="middle" class="t-dim">한도 걸린 토큰을 준다</text></g>
+        <path d="M174 134H246" fill="none" stroke="var(--accent-2)" stroke-width="1.8" marker-end="url(#a91-accent-2)"/><path d="M424 116C500 112 510 66 576 62" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a91-accent)"/><text x="496" y="62" text-anchor="middle" class="t-dim">계산대 규약</text><path d="M424 152C500 156 510 206 576 208" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a91-accent)"/><text x="492" y="214" text-anchor="middle" class="t-dim">한도와 카드</text><path d="M710 166V104" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a91-env)"/><text x="722" y="138" text-anchor="start" class="t-dim">돈</text>
+    
+      </svg>
+      <figcaption><b>그림 9-1.</b> 두 규약 모두 <b>파는 쪽은 가게</b>로 남는다. 에이전트는 계산대를 대신 채울 뿐 물건의 주인이 되지 않는다.<sup class="ref"><a href="#sources">1, 2</a></sup></figcaption>
+    </figure>
+    <p>큰 흐름은 둘이다. <span class="term">Agentic Commerce Protocol</span><span class="en">ACP</span>는 2025년 9월 OpenAI와 Stripe가 ChatGPT 안의 구매와 함께 내놓았다.<sup class="ref"><a href="#sources">1</a></sup> <span class="term">UCP</span><span class="en">Universal Commerce Protocol</span>는 2026년 1월 구글이 Shopify, Walmart 같은 유통사들과 함께 내놓았다.<sup class="ref"><a href="#sources">2</a></sup> 둘은 겹치는 일을 한다. 아직 하나로 모이지 않았다.</p>
+    <div class="twrap"><table class="tbl"><thead><tr><th>물음</th><th>Agentic Commerce Protocol</th><th>UCP</th></tr></thead><tbody>
+      <tr><td><b>가장 새 판</b></td><td>2026-04-17, 베타<sup class="ref"><a href="#sources">3</a></sup></td><td>2026-08-25<sup class="ref"><a href="#sources">4</a></sup></td></tr>
+      <tr><td><b>가게를 찾는 법</b></td><td>미리 맺은 관계, 상품 목록</td><td><code>/.well-known/ucp</code>에 가게의 프로필</td></tr>
+      <tr><td><b>실어 나르는 길</b></td><td>REST, MCP</td><td>REST, MCP, A2A, 끼워 넣기</td></tr>
+      <tr><td><b>결제</b></td><td>한도가 걸린 토큰을 결제사가 준다</td><td>여러 결제 방식 가운데 고르고, AP2를 덧붙일 수 있다</td></tr>
+    </tbody></table></div>
+    <div class="callout"><b class="h">발표와 현실 사이</b>ChatGPT 안에서 바로 사는 Instant Checkout은 2026년 3월 방향을 바꿨다. OpenAI는 첫 판이 바라던 만큼 유연하지 못했다며, 가게가 자기 계산대를 쓰게 하고 상품 찾기에 힘을 쏟겠다고 했다.<sup class="ref"><a href="#sources">5</a></sup> 규약이 있다고 시장이 바로 따라오는 것은 아니다.</div>
+  </section>
+
+  <section id="checkout">
+    <h2>계산대는 상태를 가진다</h2>
+    <p>사람의 장바구니에는 “다음” 단추가 있다. 에이전트에게는 <span class="term">상태 기계</span><span class="en">state machine</span>가 있다. 지금 어디이고, 무엇이 모자라며, 다음에 할 수 있는 일이 무엇인지를 가게가 알려 준다. UCP의 계산대는 여섯 상태를 오간다.<sup class="ref"><a href="#sources">6</a></sup></p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 286" role="img" aria-label="UCP 계산대의 여섯 상태. 정보 모자람에서 완료 준비로, 완료 처리 중을 거쳐 완료로 간다. 정보 모자람은 사람에게 넘김과 오간다. 사람에게 넘김에서는 사람이 가게 화면에서 마칠 수도 있다. 어느 상태에서든 취소될 수 있다.">
+        <defs><marker id="a92-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker><marker id="a92-state" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--state)"/></marker><marker id="a92-env" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--env)"/></marker><marker id="a92-accent-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent-2)"/></marker></defs>
+        <g transform="translate(20,34)"><rect width="180" height="62" rx="12" class="f-acc-soft"/><text x="90" y="27" text-anchor="middle" class="t-b">모자람</text><text x="90" y="45" text-anchor="middle" class="t-mono">incomplete</text></g><g transform="translate(250,34)"><rect width="180" height="62" rx="12" class="soft-state"/><text x="90" y="27" text-anchor="middle" class="t-b">준비됨</text><text x="90" y="45" text-anchor="middle" class="t-mono">ready_for_complete</text></g><g transform="translate(480,34)"><rect width="170" height="62" rx="12" class="soft-state"/><text x="85" y="27" text-anchor="middle" class="t-b">처리 중</text><text x="85" y="45" text-anchor="middle" class="t-mono">complete_in_progress</text></g><g transform="translate(700,34)"><rect width="140" height="62" rx="12" class="soft-env"/><text x="70" y="27" text-anchor="middle" class="t-b">완료</text><text x="70" y="45" text-anchor="middle" class="t-mono">completed</text></g>
+        <path d="M204 65H246" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a92-accent)"/><path d="M434 65H476" fill="none" stroke="var(--state)" stroke-width="1.8" marker-end="url(#a92-state)"/><path d="M654 65H696" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a92-env)"/>
+        <g transform="translate(20,176)"><rect width="180" height="62" rx="12" class="f-acc2-soft"/><text x="90" y="27" text-anchor="middle" class="t-b">사람에게 넘김</text><text x="90" y="45" text-anchor="middle" class="t-mono">requires_escalation</text></g><path d="M92 100V172" fill="none" stroke="var(--accent-2)" stroke-width="1.8" marker-end="url(#a92-accent-2)"/><path d="M128 172V100" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a92-accent)"/>
+        <path d="M204 207H770" stroke="var(--accent-2)" stroke-width="2" fill="none"/><path d="M770 207V100" fill="none" stroke="var(--accent-2)" stroke-width="1.8" marker-end="url(#a92-accent-2)"/><text x="470" y="198" text-anchor="middle" class="t-dim">가게 화면(continue_url)에서 사람이 마친다</text><g transform="translate(250,228)"><rect width="180" height="44" rx="12" class="soft-user"/><text x="90" y="18" text-anchor="middle" class="t-b">취소</text><text x="90" y="36" text-anchor="middle" class="t-mono">canceled</text></g><text x="446" y="254" text-anchor="start" class="t-dim">어느 때든 무효가 되거나 기한이 지나면</text>
+    
+      </svg>
+      <figcaption><b>그림 9-2.</b> 에이전트가 혼자 풀 수 없는 일은 <code>requires_escalation</code>으로 사람에게 넘어간다. 주소 하나(<code>continue_url</code>)를 받아 사람에게 건네면 된다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-checkout">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>계산대의 상태</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row"><div class="ctrl"><span>가게의 사정</span><div class="seg" id="ck-w"><button data-v="plain" class="on">보통</button><button data-v="auth">본인 확인이 필요하다</button><button data-v="gift">선물 글을 사람이 써야 한다</button></div></div></div>
+        <div class="sim-view"><canvas id="ck-cv"></canvas></div>
+        <div class="btns" id="ck-b" style="margin-top:12px"></div>
+        <div class="stage even" style="margin-top:12px"><div class="jsonbox sm" id="ck-q"></div><div class="jsonbox sm" id="ck-r"></div></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">지금 상태</span><span class="v" id="ck-o1">—</span></div><div class="stat"><span class="k">Agentic Commerce라면</span><span class="v" id="ck-o2">—</span></div><div class="stat"><span class="k">보낸 요청</span><span class="v" id="ck-o3">—</span></div><div class="stat"><span class="k">사람이 나선 횟수</span><span class="v" id="ck-o4">—</span></div></div>
+      <div class="sim-note">왼쪽은 에이전트의 요청, 오른쪽은 가게의 답이다. ① 처음에는 예약자가 없어 “모자람”이다. 무엇이 모자란지는 <code>messages</code>에 적혀 온다. 화면을 읽을 필요가 없다. ② “본인 확인이 필요하다”에서 완료를 누르면 사람에게 넘어간다. 에이전트가 대신할 수 없고, 해서도 안 되는 일이다. ③ 준비되기 전에 완료를 눌러 보자. 가게가 받지 않는다. 판정은 언제나 가게가 한다.</div>
+    </div>
+    <div class="callout warn"><b class="h">같은 규격도 글마다 다르다</b>Agentic Commerce Protocol의 설명 글(RFC)에는 계산대 상태가 다섯으로 적혀 있지만, 같은 저장소의 스키마에는 열하나가 있다.<sup class="ref"><a href="#sources">3</a></sup> 초안에서 흔한 일이다. 모르는 상태를 만나도 무너지지 않게 만들고, 판을 적어 두고, 둘이 다르면 스키마를 본다.</div>
+  </section>
+
+  <section id="nego">
+    <h2>서로 할 수 있는 일만 켠다</h2>
+    <p>가게마다 할 수 있는 일이 다르다. 할인 코드를 받는 곳, 매장에서 찾을 수 있는 곳, 포인트를 쌓아 주는 곳. 에이전트 쪽도 다르다. UCP는 양쪽이 각자 할 수 있는 일을 <span class="term">능력</span><span class="en">capability</span>의 목록으로 내놓고 <b>교집합</b>을 구한다.<sup class="ref"><a href="#sources">4</a></sup></p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 226" role="img" aria-label="능력의 교집합을 구하는 세 걸음. 이름이 같은 것만 남기고, 같은 판 가운데 가장 새것을 고르고, 기댈 부모가 없는 확장을 쳐낸다. 더 쳐낼 것이 없을 때까지 되풀이한다.">
+        <defs><marker id="a93-axis" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker><marker id="a93-env" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--env)"/></marker><marker id="a93-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--guard)"/></marker></defs>
+        <g transform="translate(20,36)"><rect width="190" height="92" rx="12" class="f-acc-soft"/><text x="95" y="33" text-anchor="middle" class="t-b">1. 이름이 같은가</text><text x="95" y="51" text-anchor="middle" class="t-dim">양쪽에 다 있는</text><text x="95" y="69" text-anchor="middle" class="t-dim">능력만 남긴다</text></g><g transform="translate(244,36)"><rect width="190" height="92" rx="12" class="soft-state"/><text x="95" y="33" text-anchor="middle" class="t-b">2. 같은 판이 있나</text><text x="95" y="51" text-anchor="middle" class="t-dim">겹치는 판 가운데</text><text x="95" y="69" text-anchor="middle" class="t-dim">가장 새것을 고른다</text></g><g transform="translate(468,36)"><rect width="190" height="92" rx="12" class="soft-guard"/><text x="95" y="33" text-anchor="middle" class="t-b">3. 부모가 남았나</text><text x="95" y="51" text-anchor="middle" class="t-dim">기댈 능력이 사라진</text><text x="95" y="69" text-anchor="middle" class="t-dim">확장을 쳐낸다</text></g><g transform="translate(692,36)"><rect width="148" height="92" rx="12" class="soft-env"/><text x="74" y="42" text-anchor="middle" class="t-b">켜진 능력</text><text x="74" y="60" text-anchor="middle" class="t-dim">이 대화 동안 쓴다</text></g>
+        <path d="M212 82H240" fill="none" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a93-axis)"/><path d="M436 82H464" fill="none" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a93-axis)"/><path d="M660 82H688" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a93-env)"/><path d="M600 132V170H526V136" fill="none" stroke="var(--guard)" stroke-width="2"/><path d="M526 170V132" fill="none" stroke="var(--guard)" stroke-width="1.8" marker-end="url(#a93-guard)"/><text x="563" y="192" text-anchor="middle" class="t-dim">쳐낼 것이 없을 때까지</text>
+        <text x="115" y="158" text-anchor="middle" class="t-dim">할인, 배송, 포인트…</text><text x="339" y="158" text-anchor="middle" class="t-dim">날짜로 적은 판</text>
+    
+      </svg>
+      <figcaption><b>그림 9-3.</b> 누가 이기고 지는 흥정이 아니라 겹치는 것을 세는 계산이다. 양쪽이 따로 계산해도 같은 답이 나온다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-nego">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>할 수 있는 일의 교집합</h3></div>
+      <div class="sim-body">
+        <div class="btns" id="ng-pre"></div>
+        <div class="twrap" style="margin-top:12px"><table class="tbl ngt"><thead><tr><th>능력</th><th>가게</th><th>에이전트</th><th>결과</th></tr></thead><tbody id="ng-t"></tbody></table></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">이름이 겹친 것</span><span class="v" id="ng-o1">—</span></div><div class="stat"><span class="k">판이 어긋난 것</span><span class="v" id="ng-o2">—</span></div><div class="stat"><span class="k">쳐낸 확장</span><span class="v" id="ng-o3">—</span></div><div class="stat"><span class="k">켜진 능력</span><span class="v" id="ng-o4">—</span></div></div>
+      <div class="sim-note">칸을 누르면 판이 바뀐다(옛 판, 새 판, 둘 다, 없음). 규격의 교집합 규칙을 그대로 계산한다. ① “계산대 판이 어긋남”을 눌러 보자. 계산대 하나가 빠지자 기대던 확장 넷이 줄줄이 사라진다. <b>포인트 선물</b>은 부모의 부모가 사라져서 빠진다. ② “옛 계산대로 맞춤”에서는 계산대는 살지만 포인트가 빠진다. 포인트 확장이 <code>requires</code>로 새 계산대를 요구하기 때문이다. ③ 능력이 안 맞아도 오류는 아니다. 가게는 <code>continue_url</code>을 주고 사람을 자기 화면으로 부를 수 있다.</div>
+    </div>
+  </section>
+
+  <section id="allow">
+    <h2>카드 대신 한도를 건넨다</h2>
+    <p>에이전트에게 카드 번호를 주는 것은 지갑을 통째로 주는 것과 같다. 대신 심부름값만 쥐여 보낼 수 있다. Agentic Commerce Protocol에서 결제사는 카드를 금고에 넣고 <span class="term">한도</span><span class="en">allowance</span>가 걸린 토큰을 준다. 한 번만, 이 가게에서, 이 계산대로, 이 금액까지, 이 시각까지.<sup class="ref"><a href="#sources">7</a></sup></p>
+    <div class="formula"><div class="eq">토큰이 새어 나갔을 때 잃을 수 있는 돈 ≤ <code>max_amount</code> × 1번</div>
+      <div class="where">카드 번호가 새면 한도는 카드의 한도이고 횟수도 정해지지 않는다. 토큰은 금액, 횟수, 가게, 시간이 모두 묶여 있어 잃을 수 있는 돈의 천장을 미리 안다.</div></div>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 190" role="img" aria-label="한도가 걸린 토큰의 흐름. 사람이 금액과 가게를 확인하면 에이전트를 돌리는 플랫폼이 결제사에 카드와 한도를 보내고, 결제사는 토큰을 준다. 에이전트는 토큰을 가게에 건네고, 가게는 결제사에 청구한다. 결제사는 한도를 보고 통과시키거나 막는다.">
+        <defs><marker id="a94-accent-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent-2)"/></marker><marker id="a94-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker><marker id="a94-env" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--env)"/></marker><marker id="a94-tool" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--tool)"/></marker></defs>
+        <g transform="translate(20,56)"><rect width="130" height="64" rx="12" class="f-acc2-soft"/><text x="65" y="28" text-anchor="middle" class="t-b">사람</text><text x="65" y="46" text-anchor="middle" class="t-dim">214,000원 확인</text></g><g transform="translate(206,56)"><rect width="140" height="64" rx="12" class="f-acc-soft"/><text x="70" y="28" text-anchor="middle" class="t-b">에이전트 쪽</text><text x="70" y="46" text-anchor="middle" class="t-dim">결제 화면을 맡는다</text></g><g transform="translate(430,56)"><rect width="140" height="64" rx="12" class="soft-env"/><text x="70" y="28" text-anchor="middle" class="t-b">결제사</text><text x="70" y="46" text-anchor="middle" class="t-dim">카드와 한도</text></g><g transform="translate(690,56)"><rect width="150" height="64" rx="12" class="soft-tool"/><text x="75" y="28" text-anchor="middle" class="t-b">가게</text><text x="75" y="46" text-anchor="middle" class="t-dim">토큰만 본다</text></g>
+        <path d="M154 88H202" fill="none" stroke="var(--accent-2)" stroke-width="1.8" marker-end="url(#a94-accent-2)"/><path d="M350 74H426" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a94-accent)"/><text x="388" y="64" text-anchor="middle" class="t-dim">한도</text><path d="M426 104H350" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a94-env)"/><text x="388" y="122" text-anchor="middle" class="t-mono">vt_…</text><path d="M276 124V164H764V128" fill="none" stroke="var(--accent)" stroke-width="2"/><path d="M764 160V124" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a94-accent)"/><text x="520" y="156" text-anchor="middle" class="t-dim">토큰을 건넨다</text><path d="M686 88H574" fill="none" stroke="var(--tool)" stroke-width="1.8" marker-end="url(#a94-tool)"/><text x="630" y="76" text-anchor="middle" class="t-dim">청구</text>
+    
+      </svg>
+      <figcaption><b>그림 9-4.</b> 카드 번호는 플랫폼의 결제 화면에서 결제사로 바로 간다. 가게가 받는 것은 쓸모가 정해진 토큰뿐이다.<sup class="ref"><a href="#sources">7</a></sup></figcaption>
+    </figure>
+    <div class="sim" id="sim-allow">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>한도가 걸린 결제 토큰</h3></div>
+      <div class="sim-body side">
+        <div><div class="jsonbox sm" id="al-a"></div><div class="verdict" id="al-v" style="margin:10px 0"></div><div id="al-l"></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>허락한 한도(원) <output id="al-m-out"></output></span><input type="range" id="al-m" min="100000" max="400000" step="1000" value="214000"></label>
+          <label class="ctrl"><span>가게가 청구한 돈(원) <output id="al-q-out"></output></span><input type="range" id="al-q" min="100000" max="400000" step="1000" value="214000"></label>
+          <label class="ctrl"><span>토큰을 받은 뒤 지난 시간(분) <output id="al-t-out"></output></span><input type="range" id="al-t" min="0" max="60" step="1" value="3"></label>
+          <div class="ctrl"><span>청구한 곳</span><div class="seg" id="al-w"><button data-v="right" class="on">그 여행사</button><button data-v="other">다른 가게</button></div></div>
+          <div class="btns"><button class="btn primary" id="al-go">청구하기</button><button class="btn" id="al-re">같은 청구 또 보내기</button><button class="btn" id="al-new">새 토큰</button></div>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">빠져나간 돈</span><span class="v" id="al-o1">—</span></div><div class="stat"><span class="k">보낸 청구</span><span class="v" id="al-o2">—</span></div><div class="stat"><span class="k">막은 청구</span><span class="v" id="al-o3">—</span></div><div class="stat"><span class="k">새어 나가면 잃을 돈</span><span class="v" id="al-o4">—</span></div></div>
+      <div class="sim-note">실제 돈도, 실제 결제망도 쓰지 않는다. 한도 규칙만 진짜로 계산한다. ① 청구한 뒤 “청구하기”를 또 누르면 막힌다. 한 번만 쓰는 토큰이다. ② “같은 청구 또 보내기”는 다르다. 같은 <span class="term">멱등키</span><span class="en">idempotency key</span>를 달아 보내므로 두 번 빠져나가지 않고 처음의 답이 다시 온다. 통신이 끊겼을 때 마음 놓고 다시 보내는 방법이다. ③ 한도를 넉넉히 주면 편하지만 ‘새어 나가면 잃을 돈’도 그만큼 커진다. 확인한 총액에 맞추는 편이 낫다.</div>
+    </div>
+  </section>
+
+  <section id="names">
+    <h2>그 ACP는 어느 ACP인가</h2>
+    <p>줄여서 ACP라고 부르는 규약이 셋이다. 문서 하나를 잘못 펼치면 하루가 날아간다. 다행히 편지를 한 통만 보면 가려낼 수 있다.</p>
+    <div class="twrap"><table class="tbl"><thead><tr><th>이름</th><th>누구와 말하나</th><th>편지의 생김새</th></tr></thead><tbody>
+      <tr><td><b>Agent Client Protocol</b></td><td>에디터와 코딩 에이전트(8장)</td><td>JSON-RPC, <code>session/…</code></td></tr>
+      <tr><td><b>Agentic Commerce Protocol</b></td><td>에이전트와 가게(이 장)</td><td>REST, <code>/checkout_sessions</code></td></tr>
+      <tr><td><b>Agent Communication Protocol</b></td><td>에이전트와 에이전트. IBM이 시작했고 2025년 8월 A2A로 합쳤다<sup class="ref"><a href="#sources">8</a></sup></td><td>REST, <code>/runs</code></td></tr>
+    </tbody></table></div>
+    <div class="sim" id="sim-acp">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>이 ACP는 어느 ACP일까</h3></div>
+      <div class="sim-body"><div class="sort-card" id="ac-card"></div><div class="bins"><button class="k-acc" data-v="client">에이전트 클라이언트</button><button class="k-acc2" data-v="shop">에이전틱 커머스</button><button class="k-tool" data-v="comm">에이전트 커뮤니케이션</button></div><div class="budget"><i id="ac-bar" style="width:0"></i></div><div class="verdict" id="ac-fb">카드를 읽고 아래에서 골라 보세요.</div></div>
+      <div class="sim-readout"><div class="stat"><span class="k">푼 카드</span><span class="v" id="ac-o1">—</span></div><div class="stat"><span class="k">맞힌 수</span><span class="v" id="ac-o2">—</span></div></div>
+      <div class="sim-note">편지의 첫 줄만 보지 말고 명사를 보자. 세션과 턴과 파일이면 에디터, 물건과 금액이면 가게, 실행과 에이전트 이름이면 에이전트끼리다. 새 문서를 쓸 때는 처음 한 번은 꼭 이름을 다 적자.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>에이전트 쇼핑 규약에서도 파는 쪽은 가게다. 에이전트는 계산대를 대신 채운다.</li>
+      <li>계산대는 상태를 가진다. 에이전트가 혼자 풀 수 없으면 사람에게 넘기는 상태가 있다.</li>
+      <li>UCP는 양쪽 능력의 교집합만 켠다. 부모가 빠진 확장은 함께 빠진다.</li>
+      <li>카드 번호 대신 금액, 횟수, 가게, 시간이 묶인 토큰을 건넨다. 잃을 수 있는 돈의 천장이 정해진다.</li>
+      <li>ACP라는 줄임말은 셋이다. 세션이면 에디터, 물건이면 가게, 실행이면 에이전트끼리다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. UCP 계산대가 <code>requires_escalation</code>이 되었다. 에이전트가 할 일은?</p><div class="opts">
+        <button class="opt">다른 값을 넣어 다시 시도한다</button>
+        <button class="opt" data-correct><code>continue_url</code>을 사람에게 건넨다</button>
+        <button class="opt">계산대를 취소한다</button>
+      </div><div class="quiz-exp">에이전트가 혼자 풀 수 없다는 뜻이다. 사람이 가게 화면에서 이어서 처리한다.</div></div>
+      <div class="quiz-q"><p>2. 계산대 능력의 판이 서로 달라 교집합에서 빠졌다. 계산대에 기대던 할인 확장은?</p><div class="opts">
+        <button class="opt">그대로 남는다</button>
+        <button class="opt">할인만 따로 켜진다</button>
+        <button class="opt" data-correct>함께 빠진다</button>
+      </div><div class="quiz-exp">기댈 부모가 없는 확장은 쳐낸다. 더 쳐낼 것이 없을 때까지 되풀이한다.</div></div>
+      <div class="quiz-q"><p>3. 한도 214,000원짜리 토큰이 새어 나갔다. 규격대로라면 잃을 수 있는 돈은 많아야?</p><div class="opts">
+        <button class="opt" data-correct>214,000원</button>
+        <button class="opt">카드의 한도만큼</button>
+        <button class="opt">214,000원씩 여러 번</button>
+      </div><div class="quiz-exp">한 번만 쓸 수 있고, 가게와 계산대도 묶여 있다.</div></div>
+      <div class="quiz-q"><p>4. 통신이 끊겨 청구가 닿았는지 모른다. 안전하게 다시 보내려면?</p><div class="opts">
+        <button class="opt">새 토큰을 받아 새로 청구한다</button>
+        <button class="opt" data-correct>같은 멱등키로 같은 청구를 보낸다</button>
+        <button class="opt">금액을 1원 바꿔 보낸다</button>
+      </div><div class="quiz-exp">같은 멱등키면 처음의 답이 다시 오고 두 번 빠져나가지 않는다.</div></div>
+      <div class="quiz-q"><p>5. 편지에 <code>session/update</code>와 <code>tool_call</code>이 있다. 어느 ACP인가?</p><div class="opts">
+        <button class="opt">Agentic Commerce Protocol</button>
+        <button class="opt">Agent Communication Protocol</button>
+        <button class="opt" data-correct>Agent Client Protocol</button>
+      </div><div class="quiz-exp">세션과 도구 호출이 나오면 에디터와 코딩 에이전트의 규약이다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>OpenAI, <a href="https://openai.com/index/buy-it-in-chatgpt/">Buy it in ChatGPT</a>(2025-09-29). <a href="https://www.agenticcommerce.dev/">Agentic Commerce Protocol</a>. 가게가 파는 쪽(merchant of record)으로 남는다</li>
+      <li>Google, <a href="https://developers.googleblog.com/under-the-hood-universal-commerce-protocol-ucp/">Under the Hood: UCP</a>(2026-01-11)</li>
+      <li>Agentic Commerce Protocol, <a href="https://github.com/agentic-commerce-protocol/agentic-commerce-protocol">규격 저장소</a>. 2026-04-17 판의 OpenAPI와 RFC</li>
+      <li>UCP, <a href="https://ucp.dev/2026-08-25/specification/overview/">Overview(2026-08-25)</a>. 프로필, 능력, 교집합 규칙</li>
+      <li>OpenAI, <a href="https://openai.com/index/powering-product-discovery-in-chatgpt/">Powering product discovery in ChatGPT</a>(2026-03-24)</li>
+      <li>UCP, <a href="https://ucp.dev/2026-08-25/specification/shopping/checkout">Checkout Capability</a>. 상태의 뜻과 흐름</li>
+      <li>Agentic Commerce Protocol, <a href="https://github.com/agentic-commerce-protocol/agentic-commerce-protocol/tree/main/rfcs">RFC: Delegate Payment</a>. 한도의 칸과 멱등키</li>
+      <li>LF AI &amp; Data, <a href="https://lfaidata.foundation/?p=7689">ACP Joins Forces with A2A</a>(2025-08-29)</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 계산대의 상태 ---------------- */
+(function () {
+  const ACP = { incomplete: "not_ready_for_payment", requires_escalation: "requires_escalation", ready_for_complete: "ready_for_payment", complete_in_progress: "complete_in_progress", completed: "completed", canceled: "canceled" }, KO = { incomplete: "모자람", requires_escalation: "사람에게 넘김", ready_for_complete: "준비됨", complete_in_progress: "처리 중", completed: "완료", canceled: "취소" };
+  /** 가게의 규칙. s = {st, ship, auth, gift}, 할 일 a, 가게의 사정 w → 새 상태 */
+  HS.checkout = { KO, ACP, start: () => ({ st: "incomplete", ship: false, auth: false, gift: false }), step(s, a, w) {
+    const n = { ...s, msg: null, err: 0 }, end = ["completed", "canceled"].includes(s.st); if (end) return { ...n, msg: "벌써 끝난 계산대다", err: 1 };
+    if (a === "cancel") return { ...n, st: "canceled" }; if (a === "poll") return s.st === "complete_in_progress" ? { ...n, st: "completed" } : n;
+    if (s.st === "complete_in_progress") return { ...n, msg: "주문을 처리하고 있다", err: 1 };
+    if (a === "ship") n.ship = true; if (a === "human") { if (s.st !== "requires_escalation") return { ...n, msg: "사람이 할 일이 없다", err: 1 }; if (w === "auth") n.auth = true; else n.gift = true; }
+    const ready = n.ship && (w !== "gift" || n.gift); if (a === "complete") { if (!ready || s.st !== "ready_for_complete") return { ...n, st: s.st, msg: "아직 완료할 수 없다", err: 1 }; return { ...n, st: "complete_in_progress" }; }
+    n.st = !n.ship ? "incomplete" : w === "gift" && !n.gift ? "requires_escalation" : w === "auth" && !n.auth ? "requires_escalation" : "ready_for_complete"; return n;
+  } };
+  const w = HS.seg("ck-w", () => reset()), ACT = [["ship", "예약자 넣기"], ["human", "사람이 가게 화면에서 처리"], ["complete", "완료 요청"], ["poll", "다시 물어보기"], ["cancel", "취소"], ["reset", "처음부터"]]; let s = null, hist = [], req = 0, hum = 0;
+  HS.el("ck-b").innerHTML = ACT.map(([k, t]) => `<button class="btn" data-a="${k}">${t}</button>`).join("");
+  const body = () => ({ id: "chk_31", status: s.st, currency: "KRW", totals: [{ type: "total", amount: 214000 }], messages: s.err ? [{ type: "error", severity: "recoverable", content: s.msg }] : s.st === "incomplete" ? [{ type: "error", code: "missing", path: "$.buyer.email", content: "여정표를 받을 곳이 없다", severity: "recoverable" }] : s.st === "requires_escalation" ? [{ type: "error", severity: "requires_buyer_input", content: w() === "auth" ? "본인 확인이 필요하다" : "선물 글을 직접 써야 한다" }] : [], ...(s.st === "requires_escalation" ? { continue_url: "https://busan-travel.example/checkout/chk_31" } : {}), ...(s.st === "completed" ? { order: { id: "ord_88" } } : {}) });
+  const Q = { open: ["POST /checkout-sessions", { line_items: [{ item: { id: "busan-1n" }, quantity: 1 }] }], ship: ["PUT /checkout-sessions/chk_31", { buyer: { email: "jisu@example.com", first_name: "지수" }, line_items: [{ id: "li_1", item: { id: "busan-1n" }, quantity: 1 }] }], human: ["(사람이 브라우저에서)", { continue_url: "https://busan-travel.example/checkout/chk_31" }], complete: ["POST /checkout-sessions/chk_31/complete", { payment: { instruments: [{ id: "pi_1", handler_id: "card_1", type: "card", selected: true, credential: { type: "PAYMENT_GATEWAY", token: "…" } }] } }], poll: ["GET /checkout-sessions/chk_31", {}], cancel: ["POST /checkout-sessions/chk_31/cancel", {}] };
+  const show = (a) => { HS.el("ck-q").innerHTML = `<b>${HS.esc(Q[a][0])}</b>\n` + HS.json(Q[a][1]); HS.el("ck-r").innerHTML = HS.json(body(), ["status"]); };
+  const cv = HS.canvas("ck-cv", { height: () => 190, draw(c, W) {
+    const row = ["incomplete", "ready_for_complete", "complete_in_progress", "completed"], nw = W < 520, bw = Math.min(150, (W - 24) / 4 - (nw ? 6 : 26)), X = (i) => 12 + bw / 2 + i * ((W - 24 - bw) / 3), P = { incomplete: [X(0), 44], ready_for_complete: [X(1), 44], complete_in_progress: [X(2), 44], completed: [X(3), 44], requires_escalation: [X(0), 138], canceled: [X(2), 138] }, K = { incomplete: "accent", ready_for_complete: "state", complete_in_progress: "state", completed: "env", requires_escalation: "accent-2", canceled: "user" };
+    const ar = (a, b, k, v) => { const [x1, y1] = P[a], [x2, y2] = P[b]; if (v) HS.arrow(c, x1, y1 + 23, x2, y2 - 23, HS.alpha(HS.col(k), 0.6), { w: 1.6, hs: 6 }); else HS.arrow(c, x1 + bw / 2 + 2, y1, x2 - bw / 2 - 2, y2, HS.alpha(HS.col(k), 0.6), { w: 1.6, hs: 6 }); };
+    ar(row[0], row[1], "state"); ar(row[1], row[2], "state"); ar(row[2], row[3], "env"); ar("incomplete", "requires_escalation", "accent-2", 1); if (!nw) HS.arrow(c, P.requires_escalation[0] + bw / 2 + 2, 130, P.ready_for_complete[0] - 10, 70, HS.alpha(HS.col("accent-2"), 0.6), { w: 1.6, hs: 6 });
+    Object.entries(P).forEach(([k, [x, y]]) => { const on = s.st === k, was = hist.includes(k), col = HS.col(K[k]); c.fillStyle = HS.alpha(col, on ? 0.95 : was ? 0.26 : 0.1); HS.rrect(c, x - bw / 2, y - 21, bw, 42, 9); c.fill(); c.strokeStyle = col; c.lineWidth = on ? 2 : 1; c.stroke(); HS.text(c, nw && k === "requires_escalation" ? "사람에게" : KO[k], x, y, { size: nw ? 11.5 : 13, weight: on ? 800 : 600, align: "center", color: on ? HS.col("bg-elev") : HS.col("text") }); });
+    HS.text(c, hist.length > 1 ? "지나온 길 " + (hist.length - 1) + "걸음" : "막 열었다", W - 12, 180, { size: 11, align: "right", color: HS.col("text-faint") });
+  } });
+  function paint(a) { show(a); HS.set("ck-o1", KO[s.st], s.st === "completed" ? "good" : s.st === "requires_escalation" ? "warn" : ""); HS.set("ck-o2", ACP[s.st]); HS.set("ck-o3", req + "번"); HS.set("ck-o4", hum + "번"); HS.$$("button", HS.el("ck-b")).forEach((b) => b.classList.toggle("primary", b.dataset.a === (s.st === "incomplete" ? "ship" : s.st === "requires_escalation" ? "human" : s.st === "ready_for_complete" ? "complete" : s.st === "complete_in_progress" ? "poll" : "reset"))); cv.redraw(); }
+  function reset() { s = HS.checkout.start(); hist = ["incomplete"]; req = 1; hum = 0; paint("open"); }
+  HS.$$("button", HS.el("ck-b")).forEach((b) => b.addEventListener("click", () => { const a = b.dataset.a; if (a === "reset") { reset(); return; } const o = s.st; s = HS.checkout.step(s, a, w()); if (a === "human") { if (!s.err) hum++; } else req++; if (s.st !== o) hist.push(s.st); paint(a); })); reset();
+})();
+
+/* ---------------- 2. 할 수 있는 일의 교집합 ---------------- */
+(function () {
+  const O = "2026-01-23", N = "2026-08-25", CK = "dev.ucp.shopping.checkout", LY = "com.acme.shopping.loyalty", CY = [[O], [N], [O, N], []];
+  const C = [[CK, "계산대", {}], ["dev.ucp.shopping.fulfillment", "배송과 수령", { ext: CK }], ["dev.ucp.shopping.discount", "할인 코드", { ext: CK }], [LY, "포인트", { ext: CK, req: { [CK]: "2026-06-01" } }], ["com.acme.shopping.points_gift", "포인트 선물", { ext: LY }], ["dev.ucp.common.identity_linking", "계정 연결", {}]];
+  const PRE = HS.negoPre = [["모두 맞음", [[1, 1], [1, 1], [1, 1], [1, 1], [1, 1], [1, 1]]], ["할인을 모르는 에이전트", [[1, 1], [1, 1], [1, 3], [1, 1], [1, 1], [1, 1]]], ["계산대 판이 어긋남", [[1, 0], [1, 1], [1, 1], [1, 1], [1, 1], [1, 1]]], ["옛 계산대로 맞춤", [[2, 0], [2, 0], [2, 0], [2, 2], [1, 1], [1, 1]]]];
+  HS.negoRun = (g) => { const side = (j) => Object.fromEntries(C.map(([n, , x], i) => [n, { ...x, v: CY[g[i][j]] }])); return HS.shop.negotiate(side(0), side(1)); };
+  let g = null; const tb = HS.el("ng-t"), bar = HS.el("ng-pre"), L = (i) => (CY[i].length ? CY[i].map((x) => x.slice(2)).join(", ") : "없음"), R = { ok: ["env", "✓ 켜졌다"], none: ["user", "— 겹치지 않는다"], version: ["guard", "✕ 판이 다르다"], orphan: ["guard", "✕ 쳐냈다"], req: ["accent-2", "✕ 조건이 안 맞다"] };
+  bar.innerHTML = PRE.map((p, i) => `<button class="btn" data-i="${i}">${p[0]}</button>`).join("");
+  function run() {
+    const r = HS.negoRun(g), by = Object.fromEntries(r.log.map((x) => [x[0], x]));
+    tb.innerHTML = C.map(([n, t], i) => { const [, k, why] = by[n], [col, lab] = R[k], bt = (j, who) => `<td data-w="${who}"><button class="${g[i][j] === 3 ? "off" : ""}" data-i="${i}" data-j="${j}" aria-label="${t}, ${who}의 판">${L(g[i][j])}</button></td>`; return `<tr><td><b>${t}</b><small>${n}</small></td>${bt(0, "가게")}${bt(1, "에이전트")}<td class="ng-r" style="--k:var(--${col})"><b>${lab}</b><span>${HS.esc(k === "ok" ? why : why.replace(CK, "계산대").replace(LY, "포인트"))}</span></td></tr>`; }).join("");
+    HS.$$("button", tb).forEach((b) => b.addEventListener("click", () => { const i = +b.dataset.i, j = +b.dataset.j; g[i][j] = (g[i][j] + 1) % 4; HS.$$("button", bar).forEach((x) => x.classList.remove("primary")); run(); const nb = tb.querySelector(`[data-i="${i}"][data-j="${j}"]`); if (nb) nb.focus({ preventScroll: true }); }));
+    const ct = (k) => r.log.filter((x) => x[1] === k).length, on = ct("ok"); HS.set("ng-o1", C.length - ct("none") + " / " + C.length); HS.set("ng-o2", ct("version") + "개", ct("version") ? "bad" : "good"); HS.set("ng-o3", ct("orphan") + ct("req") + "개", ct("orphan") + ct("req") ? "bad" : "good"); HS.set("ng-o4", on + "개", by[CK][1] === "ok" ? "good" : "bad");
+  }
+  const load = (i) => { g = PRE[i][1].map((x) => [...x]); HS.$$("button", bar).forEach((b, k) => b.classList.toggle("primary", k === i)); run(); }; HS.$$("button", bar).forEach((b) => b.addEventListener("click", () => load(+b.dataset.i))); load(0);
+})();
+
+/* ---------------- 3. 한도가 걸린 결제 토큰 ---------------- */
+(function () {
+  const ids = ["al-m", "al-q", "al-t"], who = HS.seg("al-w", () => {}), T0 = Date.parse("2027-01-04T10:00:00+09:00"), say = (k, t) => { const v = HS.el("al-v"); v.style.setProperty("--k", `var(--${k})`); v.innerHTML = t; };
+  let vault = null, id = "", al = null, paid = 0, sent = 0, stop = 0, last = null;
+  function issue() { vault = HS.shop.vault(); al = { reason: "one_time", max_amount: HS.val("al-m"), currency: "krw", checkout_session_id: "chk_31", merchant_id: "busan-travel", expires_at: T0 + 30 * 60000 }; id = vault.issue(al); paid = sent = stop = 0; last = null; HS.el("al-l").innerHTML = ""; say("accent", "<b>새 토큰을 받았다.</b> 청구해 보자."); paint(); }
+  function paint() { HS.el("al-a").innerHTML = HS.json({ id, allowance: { ...al, expires_at: "2027-01-04T10:30:00+09:00" } }, ["max_amount"]); HS.set("al-o1", HS.fmt(paid) + "원"); HS.set("al-o2", sent + "번"); HS.set("al-o3", stop + "번", stop ? "warn" : ""); HS.set("al-o4", paid ? "0원" : HS.fmt(al.max_amount) + "원", paid ? "good" : ""); }
+  function charge(again) {
+    if (again && !last) { say("accent-2", "<b>! 아직 보낸 청구가 없다.</b> 먼저 청구해 보자."); return; } const key = again ? last[1] : "idem-" + (sent + 1), q = again ? last[0] : { amount: HS.val("al-q"), currency: "krw", merchant_id: who() === "right" ? "busan-travel" : "other-shop", checkout_session_id: "chk_31", now: T0 + HS.val("al-t") * 60000 }; last = [q, key];
+    const r = vault.charge(id, q, key); sent++; if (r.ok && !r.replay) paid += q.amount; if (!r.ok) stop++;
+    if (r.replay) say(r.ok ? "env" : "accent-2", `<b>↺ 처음의 답이 다시 왔다(${r.status}).</b> 멱등키가 같아 새로 청구하지 않았다.`); else if (r.ok) say("env", `<b>✓ ${HS.fmt(q.amount)}원이 빠져나갔다.</b> 이 토큰은 이제 쓸모가 없다.`); else say("guard", `<b>✕ 결제사가 막았다(${r.status}).</b> 한도의 규칙에 어긋난다.`);
+    HS.el("al-l").innerHTML = HS.checks(r.rows); paint();
+  }
+  HS.el("al-go").addEventListener("click", () => charge(false)); HS.el("al-re").addEventListener("click", () => charge(true)); HS.el("al-new").addEventListener("click", issue);
+  HS.wire(ids, (x) => { if (!al || HS.val("al-m") !== al.max_amount) issue(); });
+})();
+
+/* ---------------- 4. 이 ACP는 어느 ACP일까 ---------------- */
+HS.sortGame({ root: "sim-acp", prefix: "ac", names: { client: "Agent Client Protocol", shop: "Agentic Commerce Protocol", comm: "Agent Communication Protocol" }, cards: [
+  ["{\"method\": \"session/prompt\", \"params\": {\"sessionId\": \"…\", \"prompt\": […]}}", "client", "세션에 말을 건다. 에디터가 코딩 에이전트에게 보내는 편지다."],
+  ["POST /checkout_sessions  {\"items\": [{\"id\": \"item_123\", \"quantity\": 1}]}", "shop", "물건과 수량이 나온다. 가게의 계산대를 여는 편지다."],
+  ["POST /runs  {\"agent_name\": \"echo\", \"input\": [{\"role\": \"user\", \"parts\": […]}]}", "comm", "에이전트의 이름을 대고 실행을 맡긴다. 지금은 A2A로 합쳐졌다."],
+  ["{\"allowance\": {\"reason\": \"one_time\", \"max_amount\": 214000, \"merchant_id\": \"…\"}}", "shop", "쓸 수 있는 돈의 한도를 적는다."],
+  ["“우리 에디터도 ACP를 지원합니다. Gemini CLI를 붙여 보세요.”", "client", "에디터가 나오면 거의 이쪽이다."],
+  ["{\"method\": \"session/request_permission\", \"params\": {\"options\": [{\"kind\": \"allow_once\"}]}}", "client", "파일을 고치기 전에 사람의 허락을 구한다."],
+  ["“ACP 팀은 새 개발을 줄이고 A2A에 힘을 보탭니다.” 2025년 8월의 공지", "comm", "IBM이 시작한 규약의 마지막 소식이다."],
+  ["POST /checkout_sessions/{id}/complete  {\"payment_data\": {…}}", "shop", "결제 정보를 넣고 주문을 마친다."],
+] });
+</script>
+</body>
+</html>

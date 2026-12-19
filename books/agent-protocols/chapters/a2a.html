@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A2A: 속을 모르는 상대에게 일 맡기기 · HandshakeBook</title>
+<meta name="description" content="A2A 1.0으로 다른 회사의 에이전트에게 일을 맡기는 법. 명함의 필수 칸, 작업의 여덟 상태, 되묻고 잇기, 폴링과 스트림과 웹훅을 직접 만들고 견줘 본다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/proto.js"></script>
+<style>
+.cdsrc { font-family: var(--mono); font-size: 12.5px; line-height: 1.5; resize: vertical; }
+</style>
+</head>
+<body data-root="../" data-chapter="a2a">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 05</div>
+    <h1>A2A: 속을 모르는 상대에게 일 맡기기</h1>
+    <p class="lead">내 에이전트가 못 하는 일은 남의 에이전트에게 맡기면 된다. 그런데 그 남은 다른 회사가 만들었고, 속을 보여 주지 않으며, 때로는 되묻고 때로는 거절한다. 이 장에서는 명함을 써 보고, 출장 한 건을 맡겨 되물음에 답하고, 몇 시간 걸리는 일의 소식을 받는 세 길을 견준다.</p>
+    <ul class="objectives">
+      <li>도구를 부르는 일과 에이전트에게 맡기는 일을 구별할 수 있다.</li>
+      <li>에이전트 명함의 필수 칸을 채우고 빠진 곳을 찾을 수 있다.</li>
+      <li>작업의 여덟 상태와 끝난 상태, 멈춘 상태를 가를 수 있다.</li>
+      <li>일의 길이에 맞춰 소식을 받는 방법을 고를 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="opaque">
+    <h2>도구를 쓰는 것과 일을 맡기는 것</h2>
+    <p>계산기를 쓸 때는 계산기의 사정을 묻지 않는다. 누르면 답이 나온다. 동료에게 일을 맡길 때는 다르다. 동료는 되묻고, 늦어진다고 말하고, 못 하겠다고 하기도 한다. 그리고 어떻게 했는지는 다 말해 주지 않는다. MCP가 계산기를 꽂는 규약이라면 <span class="term">A2A</span><span class="en">Agent2Agent Protocol</span>는 동료에게 일을 맡기는 규약이다.</p>
+    <p>A2A는 2025년 4월 구글이 공개했고,<sup class="ref"><a href="#sources">1</a></sup> 2026년 3월에 1.0이 되었다.<sup class="ref"><a href="#sources">2</a></sup> 지금은 MCP와 같은 재단 AAIF가 맡는다.<sup class="ref"><a href="#sources">3</a></sup> 규격의 원칙 가운데 이 장의 핵심은 <span class="term">불투명한 실행</span><span class="en">opaque execution</span>이다. 서로의 생각, 계획, 도구를 보여 주지 않고도 함께 일할 수 있어야 한다는 뜻이다.<sup class="ref"><a href="#sources">4</a></sup></p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 262" role="img" aria-label="도구 호출과 작업 위임의 차이. 왼쪽은 에이전트가 MCP 도구를 부르면 정해진 모양의 답이 바로 온다. 오른쪽은 에이전트가 다른 회사의 에이전트에게 일을 맡기고, 상대의 상자 안은 가려져 있으며, 진행, 되물음, 결과물이 시간을 두고 돌아온다.">
+        <defs><marker id="a51-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker><marker id="a51-ctx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ctx)"/></marker><marker id="a51-state" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--state)"/></marker><marker id="a51-accent-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent-2)"/></marker><marker id="a51-env" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--env)"/></marker></defs>
+        <text x="200" y="26" text-anchor="middle" class="t-b">도구를 쓴다 (MCP)</text><text x="640" y="26" text-anchor="middle" class="t-b">일을 맡긴다 (A2A)</text><path d="M400 16V244" class="s-dash"/>
+        <g transform="translate(20,96)"><rect width="110" height="60" rx="12" class="f-acc-soft"/><text x="55" y="35" text-anchor="middle" class="t-b">내 에이전트</text></g><g transform="translate(262,96)"><rect width="118" height="60" rx="12" class="soft-ctx"/><text x="59" y="26" text-anchor="middle" class="t-b">도구</text><text x="59" y="44" text-anchor="middle" class="t-dim">정해진 입출력</text></g><path d="M134 114H258" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a51-accent)"/><path d="M258 138H134" fill="none" stroke="var(--ctx)" stroke-width="1.8" marker-end="url(#a51-ctx)"/><text x="196" y="104" text-anchor="middle" class="t-dim">값</text><text x="196" y="158" text-anchor="middle" class="t-dim">답</text>
+        <text x="200" y="206" text-anchor="middle" class="t-dim">몇 초, 한 번에 끝</text><text x="200" y="226" text-anchor="middle" class="t-dim">방법을 내가 정한다</text>
+        <g transform="translate(424,96)"><rect width="110" height="60" rx="12" class="f-acc-soft"/><text x="55" y="35" text-anchor="middle" class="t-b">내 에이전트</text></g><rect x="690" y="46" width="150" height="160" rx="14" class="soft-tool"/><text x="765" y="72" text-anchor="middle" class="t-b">여행사 에이전트</text><rect x="708" y="86" width="114" height="102" rx="10" fill="var(--text)" opacity=".82"/><text x="765" y="132" text-anchor="middle" style="fill:var(--bg);font-weight:700;font-size:14px">안은</text><text x="765" y="152" text-anchor="middle" style="fill:var(--bg);font-weight:700;font-size:14px">안 보인다</text>
+        <path d="M538 76H686" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a51-accent)"/><text x="612" y="68" text-anchor="middle" class="t-dim">부탁(메시지)</text><path d="M686 104H538" fill="none" stroke="var(--state)" stroke-width="1.8" marker-end="url(#a51-state)"/><text x="612" y="98" text-anchor="middle" class="t-dim">“접수했다”</text><path d="M686 132H538" fill="none" stroke="var(--accent-2)" stroke-width="1.8" marker-end="url(#a51-accent-2)"/><text x="612" y="126" text-anchor="middle" class="t-dim">“창가로 할까요?”</text><path d="M538 158H686" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a51-accent)"/><text x="612" y="152" text-anchor="middle" class="t-dim">“네”</text><path d="M686 186H538" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a51-env)"/><text x="612" y="180" text-anchor="middle" class="t-dim">여정표(산출물)</text>
+        <text x="612" y="226" text-anchor="middle" class="t-dim">몇 분에서 며칠, 여러 번 오간다</text><text x="612" y="246" text-anchor="middle" class="t-dim">방법은 상대가 정한다</text>
+    
+      </svg>
+      <figcaption><b>그림 5-1.</b> 되물음과 거절이 있으면 도구가 아니라 상대다. A2A는 그 왕복에 이름을 붙인 규약이다.</figcaption>
+    </figure>
+    <div class="callout"><b class="h">꼭 A2A여야 하나?</b>한 회사 안에서 내가 만든 에이전트 셋을 엮는 일이라면 함수 호출이나 큐로도 충분하다. A2A의 값은 <b>주인이 다를 때</b> 난다. 일을 나누는 구조 자체는 <a href="../../multi-agent/">ChorusBook</a>에서 다룬다.</div>
+  </section>
+
+  <section id="card">
+    <h2>명함부터 건넨다</h2>
+    <p>처음 보는 에이전트에게 말을 걸려면 무엇을 알아야 할까? 이름, 하는 일, 말을 걸 주소, 할 줄 아는 일의 목록, 받는 자료의 종류다. 이것을 JSON 한 장에 적은 것이 <span class="term">명함</span><span class="en">Agent Card</span>이다. 정해진 자리(<code>/.well-known/agent-card.json</code>)에 두면 누구나 찾아볼 수 있다.<sup class="ref"><a href="#sources">4</a></sup> 찾는 법은 6장에서 자세히 본다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 300" role="img" aria-label="에이전트 명함의 구조. 누구인가에는 name, description, version, 어떻게 말을 거나에는 supportedInterfaces, 무엇을 할 수 있나에는 skills, 어떤 능력이 있나에는 capabilities, 무엇을 주고받나에는 defaultInputModes와 defaultOutputModes, 믿을 수 있나에는 securitySchemes와 signatures가 있다. 앞의 다섯 묶음은 필수, 마지막은 선택이다.">
+        
+        <rect x="20" y="16" width="820" height="268" rx="18" class="soft-tool"/><text x="44" y="46" text-anchor="start" class="t-b">agent-card.json</text>
+        <g transform="translate(40,62)"><rect width="248" height="92" rx="12" class="f-elev"/><text x="124" y="33" text-anchor="middle" class="t-b">누구인가</text><text x="124" y="51" text-anchor="middle" class="t-mono">name, description</text><text x="124" y="69" text-anchor="middle" class="t-mono">version</text></g><g transform="translate(306,62)"><rect width="248" height="92" rx="12" class="f-elev"/><text x="124" y="33" text-anchor="middle" class="t-b">어떻게 말을 거나</text><text x="124" y="51" text-anchor="middle" class="t-mono">supportedInterfaces</text><text x="124" y="69" text-anchor="middle" class="t-dim">주소, 방식, 규약의 판</text></g><g transform="translate(572,62)"><rect width="248" height="92" rx="12" class="f-elev"/><text x="124" y="33" text-anchor="middle" class="t-b">무엇을 할 줄 아나</text><text x="124" y="51" text-anchor="middle" class="t-mono">skills</text><text x="124" y="69" text-anchor="middle" class="t-dim">이름, 설명, 꼬리표, 보기</text></g>
+        <g transform="translate(40,172)"><rect width="248" height="92" rx="12" class="f-elev"/><text x="124" y="33" text-anchor="middle" class="t-b">어떤 능력이 있나</text><text x="124" y="51" text-anchor="middle" class="t-mono">capabilities</text><text x="124" y="69" text-anchor="middle" class="t-dim">스트리밍, 푸시 알림</text></g><g transform="translate(306,172)"><rect width="248" height="92" rx="12" class="f-elev"/><text x="124" y="33" text-anchor="middle" class="t-b">무엇을 주고받나</text><text x="124" y="51" text-anchor="middle" class="t-mono">defaultInputModes</text><text x="124" y="69" text-anchor="middle" class="t-mono">defaultOutputModes</text></g><g transform="translate(572,172)"><rect width="248" height="92" rx="12" class="f-surface" stroke-dasharray="5 4"/><text x="124" y="33" text-anchor="middle" class="t-b">믿을 수 있나 (선택)</text><text x="124" y="53" text-anchor="middle" class="t-mono">securitySchemes</text><text x="124" y="71" text-anchor="middle" class="t-mono">signatures</text></g>
+    
+      </svg>
+      <figcaption><b>그림 5-2.</b> 실선 다섯 묶음의 여덟 칸은 꼭 있어야 한다.<sup class="ref"><a href="#sources">5</a></sup> 서명은 선택이다. 그래서 명함이 있다고 믿을 수 있는 것은 아니다(6장).</figcaption>
+    </figure>
+    <div class="sim" id="sim-card">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>명함 만들고 검사하기</h3></div>
+      <div class="sim-body">
+        <div class="btns" id="cd-pre"></div>
+        <div class="stage even" style="margin-top:12px">
+          <div><textarea class="textin cdsrc" id="cd-src" rows="22" spellcheck="false" aria-label="명함 JSON"></textarea></div>
+          <div><div class="sim-controls row"><div class="ctrl"><span>내가 할 줄 아는 방식</span><div class="seg" id="cd-b"><button data-v="JSONRPC" class="on">JSON-RPC</button><button data-v="HTTP+JSON">HTTP+JSON</button><button data-v="GRPC">gRPC</button></div></div></div><div style="height:10px"></div><div class="verdict" id="cd-v"></div><div style="height:10px"></div><div id="cd-l"></div></div>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">빠진 필수 칸</span><span class="v" id="cd-o1">—</span></div><div class="stat"><span class="k">할 줄 아는 일</span><span class="v" id="cd-o2">—</span></div><div class="stat"><span class="k">말을 걸 길</span><span class="v" id="cd-o3">—</span></div><div class="stat"><span class="k">소식을 받는 법</span><span class="v" id="cd-o4">—</span></div></div>
+      <div class="sim-note">직접 고쳐 쓸 수 있다. 판정은 규격의 필수 표시를 옮긴 검사기가 한다. ① “옛 모양”은 <code>url</code> 하나만 적던 시절의 명함이다. 1.0에서는 길의 목록이 없어 걸린다. ② “재주 설명 빠짐”을 보자. 사람은 이름만 보고 짐작하지만, 고르는 쪽이 모델이면 설명이 전부다. ③ 내가 할 줄 아는 방식을 gRPC로 바꾸면 말을 걸 길이 사라진다. 명함이 완벽해도 서로 할 줄 아는 방식이 겹치지 않으면 대화는 없다.</div>
+    </div>
+  </section>
+
+  <section id="task">
+    <h2>작업에는 상태가 있다</h2>
+    <p>일을 맡기면 상대는 <span class="term">작업</span><span class="en">task</span>을 만들고 번호를 준다. 그 뒤의 모든 이야기는 이 번호로 이어진다. 작업은 언제나 여덟 상태 가운데 하나다. 진행 중인 것이 둘, 멈춰서 기다리는 것이 둘, 끝난 것이 넷이다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 306" role="img" aria-label="작업의 여덟 상태. 접수에서 진행으로, 진행에서 입력 필요나 인증 필요로 갔다가 돌아오고, 완료, 실패, 취소, 거절 가운데 하나로 끝난다. 접수에서 바로 거절로 갈 수도 있다.">
+        <defs><marker id="a53-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker><marker id="a53-accent-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent-2)"/></marker><marker id="a53-env" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--env)"/></marker><marker id="a53-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--guard)"/></marker><marker id="a53-user" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--user)"/></marker></defs>
+        <text x="96" y="30" text-anchor="middle" class="t-dim">일하는 중</text><text x="430" y="30" text-anchor="middle" class="t-dim">멈춰서 기다림</text><text x="756" y="30" text-anchor="middle" class="t-dim">끝 (되돌아오지 않는다)</text>
+        <g transform="translate(20,130)"><rect width="130" height="56" rx="12" class="f-acc-soft"/><text x="65" y="24" text-anchor="middle" class="t-b">접수</text><text x="65" y="42" text-anchor="middle" class="t-mono">SUBMITTED</text></g><g transform="translate(220,130)"><rect width="130" height="56" rx="12" class="f-acc-soft"/><text x="65" y="24" text-anchor="middle" class="t-b">진행</text><text x="65" y="42" text-anchor="middle" class="t-mono">WORKING</text></g><path d="M154 158H216" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a53-accent)"/>
+        <g transform="translate(356,46)"><rect width="158" height="56" rx="12" class="f-acc2-soft"/><text x="79" y="24" text-anchor="middle" class="t-b">입력 필요</text><text x="79" y="42" text-anchor="middle" class="t-mono">INPUT_REQUIRED</text></g><g transform="translate(356,214)"><rect width="158" height="56" rx="12" class="f-acc2-soft"/><text x="79" y="24" text-anchor="middle" class="t-b">인증 필요</text><text x="79" y="42" text-anchor="middle" class="t-mono">AUTH_REQUIRED</text></g>
+        <path d="M270 126C274 88 310 74 352 74" fill="none" stroke="var(--accent-2)" stroke-width="1.8" marker-end="url(#a53-accent-2)"/><path d="M420 106C416 136 390 150 354 152" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a53-accent)"/><path d="M270 190C274 228 310 242 352 242" fill="none" stroke="var(--accent-2)" stroke-width="1.8" marker-end="url(#a53-accent-2)"/><path d="M420 210C416 184 390 168 354 164" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a53-accent)"/>
+        <g transform="translate(672,44)"><rect width="168" height="46" rx="12" class="soft-env"/><text x="84" y="19" text-anchor="middle" class="t-b">완료</text><text x="84" y="37" text-anchor="middle" class="t-mono">COMPLETED</text></g><g transform="translate(672,108)"><rect width="168" height="46" rx="12" class="soft-guard"/><text x="84" y="19" text-anchor="middle" class="t-b">실패</text><text x="84" y="37" text-anchor="middle" class="t-mono">FAILED</text></g><g transform="translate(672,172)"><rect width="168" height="46" rx="12" class="soft-user"/><text x="84" y="19" text-anchor="middle" class="t-b">취소</text><text x="84" y="37" text-anchor="middle" class="t-mono">CANCELED</text></g><g transform="translate(672,236)"><rect width="168" height="46" rx="12" class="soft-guard"/><text x="84" y="19" text-anchor="middle" class="t-b">거절</text><text x="84" y="37" text-anchor="middle" class="t-mono">REJECTED</text></g>
+        <path d="M354 158H600" stroke="var(--axis)" stroke-width="1.8" fill="none"/><path d="M600 158C630 158 630 67 668 67" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a53-env)"/><path d="M600 158C630 158 636 131 668 131" fill="none" stroke="var(--guard)" stroke-width="1.8" marker-end="url(#a53-guard)"/><path d="M600 158C630 158 636 195 668 195" fill="none" stroke="var(--user)" stroke-width="1.8" marker-end="url(#a53-user)"/><path d="M600 158C630 158 630 259 668 259" fill="none" stroke="var(--guard)" stroke-width="1.8" marker-end="url(#a53-guard)"/>
+        <path d="M85 190V292H640C656 292 656 276 668 272" fill="none" stroke="var(--guard)" stroke-width="1.6" stroke-dasharray="5 4"/><text x="300" y="286" text-anchor="middle" class="t-dim">받자마자 거절할 수도 있다</text>
+    
+      </svg>
+      <figcaption><b>그림 5-3.</b> 상태의 이름은 실제로는 <code>TASK_STATE_COMPLETED</code>처럼 앞말이 붙는다.<sup class="ref"><a href="#sources">5</a></sup> 실패는 하다가 잘못된 것, 거절은 하지 않기로 한 것이다.</figcaption>
+    </figure>
+    <p>하나 더. 대화와 결과물은 다른 칸에 담는다. “거의 다 됐어요”는 <span class="term">메시지</span><span class="en">message</span>, 여정표 파일은 <span class="term">산출물</span><span class="en">artifact</span>이다. 규격은 결과를 메시지로 전하지 말라고 권한다. 연결이 끊겼다 이어지면 지나간 메시지는 사라질 수 있지만 산출물은 작업에 붙어 남는다.<sup class="ref"><a href="#sources">4</a></sup></p>
+    <div class="sim" id="sim-task">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>작업의 여덟 상태</h3></div>
+      <div class="sim-body"><div class="sort-card" id="ts-card"></div><div class="bins"><button class="k-acc" data-v="SUBMITTED">접수</button><button class="k-acc" data-v="WORKING">진행</button><button class="k-acc2" data-v="INPUT_REQUIRED">입력 필요</button><button class="k-acc2" data-v="AUTH_REQUIRED">인증 필요</button><button class="k-env" data-v="COMPLETED">완료</button><button class="k-guard" data-v="FAILED">실패</button><button class="k-user" data-v="CANCELED">취소</button><button class="k-guard" data-v="REJECTED">거절</button></div><div class="budget"><i id="ts-bar" style="width:0"></i></div><div class="verdict" id="ts-fb">카드를 읽고 아래에서 골라 보세요.</div></div>
+      <div class="sim-readout"><div class="stat"><span class="k">푼 카드</span><span class="v" id="ts-o1">—</span></div><div class="stat"><span class="k">맞힌 수</span><span class="v" id="ts-o2">—</span></div></div>
+      <div class="sim-note">실패와 거절이 가장 헷갈린다. 다시 시도할 가치가 있는가를 생각해 보자. 실패는 잠시 뒤 다시 맡기면 될 수도 있다. 거절은 부탁을 바꾸지 않으면 또 거절이다. 그래서 상태의 이름이 다르고, 이름이 다르니 에이전트가 다르게 움직일 수 있다.</div>
+    </div>
+  </section>
+
+  <section id="deleg">
+    <h2>되묻고, 잇고, 묶기</h2>
+    <p>“부산 출장 잡아 줘”만 듣고 일을 끝낼 여행사는 없다. 몇 시 열차인지, 방은 어떤지 물어야 한다. A2A에서는 작업이 <b>입력 필요</b>로 멈추고, 맡긴 쪽이 <b>같은 작업 번호</b>로 답을 보내면 다시 움직인다. 작업 번호는 언제나 상대가 만든다. 내가 지어낸 번호로 새 작업을 만들 수는 없다.<sup class="ref"><a href="#sources">4</a></sup></p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 208" role="img" aria-label="맥락 번호와 작업 번호. contextId ctx-7이라는 큰 상자 안에 task-9 열차와 숙소 예약, task-10 회의실 예약, task-11 여정 바꾸기가 들어 있다. task-11은 referenceTaskIds로 task-9를 가리킨다.">
+        
+        <rect x="20" y="16" width="820" height="150" rx="16" class="soft-state"/><text x="44" y="44" text-anchor="start" class="t-b">맥락 ctx-7: “부산 출장”</text>
+        <g transform="translate(44,62)"><rect width="220" height="78" rx="12" class="f-elev"/><text x="110" y="26" text-anchor="middle" class="t-b">작업 task-9</text><text x="110" y="44" text-anchor="middle" class="t-dim">열차와 숙소 잡기</text><text x="110" y="62" text-anchor="middle" class="t-mono">COMPLETED</text></g><g transform="translate(320,62)"><rect width="220" height="78" rx="12" class="f-elev"/><text x="110" y="26" text-anchor="middle" class="t-b">작업 task-10</text><text x="110" y="44" text-anchor="middle" class="t-dim">회의실 잡기</text><text x="110" y="62" text-anchor="middle" class="t-mono">WORKING</text></g><g transform="translate(596,62)"><rect width="220" height="78" rx="12" class="f-elev"/><text x="110" y="26" text-anchor="middle" class="t-b">작업 task-11</text><text x="110" y="44" text-anchor="middle" class="t-dim">돌아오는 날 바꾸기</text><text x="110" y="62" text-anchor="middle" class="t-mono">SUBMITTED</text></g>
+        <path d="M706 144V156H154V144" fill="none" stroke="var(--tool)" stroke-width="1.8" stroke-dasharray="4 3"/><text x="430" y="192" text-anchor="middle" class="t-dim">task-11의 메시지는 referenceTaskIds로 task-9를 가리킨다. “아까 그 열차”가 무엇인지 안다.</text>
+    
+      </svg>
+      <figcaption><b>그림 5-4.</b> 맥락 번호(<code>contextId</code>)는 이야기 한 묶음, 작업 번호(<code>taskId</code>)는 일 하나. 끝난 작업을 되살리지 않고 새 작업을 만들어 잇는다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-deleg">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>출장 맡기기</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row"><div class="ctrl"><span>부탁을 얼마나 자세히</span><div class="seg" id="dg-d"><button data-v="short" class="on">짧게</button><button data-v="full">자세히</button></div></div><div class="ctrl"><span>어떻게 되나</span><div class="seg" id="dg-e"><button data-v="ok" class="on">무사히</button><button data-v="auth">로그인이 필요하다</button><button data-v="cancel">중간에 취소한다</button><button data-v="reject">맡지 않는다</button></div></div></div>
+        <div style="height:12px"></div><div class="stage even"><div><div class="sim-view"><canvas id="dg-cv"></canvas></div></div><div><div class="steps-bar" id="dg-steps"></div><div class="btns" style="margin-bottom:10px"><button class="btn" id="dg-prev">이전</button><button class="btn primary" id="dg-play">▶ 재생</button><button class="btn" id="dg-next">다음</button></div><p class="stepcap" id="dg-cap"></p><pre id="dg-data" class="jsonbox sm"></pre></div></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">지금 작업의 상태</span><span class="v" id="dg-o1">—</span></div><div class="stat"><span class="k">두 에이전트 사이의 편지</span><span class="v" id="dg-o2">—</span></div><div class="stat"><span class="k">사람에게 물은 횟수</span><span class="v" id="dg-o3">—</span></div><div class="stat"><span class="k">받은 산출물</span><span class="v" id="dg-o4">—</span></div></div>
+      <div class="sim-note">① “짧게”와 “자세히”를 견줘 보자. 자세히 부탁하면 편지가 5통에서 3통으로 준다. 부탁을 쓰는 힘은 사람에게나 에이전트에게나 중요하다. ② “로그인이 필요하다”에서 비밀번호는 A2A 편지에 싣지 않는다. 규격은 열쇠를 따로 난 안전한 길로 건네라고 한다.<sup class="ref"><a href="#sources">4</a></sup> 여러 에이전트를 거쳐 온 편지라면 중간의 모두가 열쇠를 보게 되기 때문이다. ③ “맡지 않는다”는 오류가 아니라 거절 상태로 온다.</div>
+    </div>
+  </section>
+
+  <section id="update">
+    <h2>다 됐는지 어떻게 아나</h2>
+    <p>오래 걸리는 일의 소식을 받는 길은 셋이다. 가끔 물어보기(<span class="term">폴링</span><span class="en">polling</span>), 연결을 열어 두고 듣기(스트리밍), 다 되면 알려 달라고 주소를 남기기(<span class="term">웹훅</span><span class="en">webhook</span>)다. 셋 다 규격에 있고, 명함의 <code>capabilities</code>가 어느 것이 되는지 알려 준다.<sup class="ref"><a href="#sources">4</a></sup></p>
+    <div class="formula"><div class="eq">폴링 횟수 = <span class="frac"><span><var>D</var></span><span><var>p</var></span></span>, &nbsp; 완료를 늦게 아는 시간의 평균 = <span class="frac"><span><var>p</var></span><span>2</span></span></div>
+      <div class="where"><var>D</var>는 일이 걸리는 시간, <var>p</var>는 물어보는 간격이다. 덜 물으면 늦게 알고, 빨리 알려면 자주 물어야 한다. 간격을 반으로 줄이면 횟수는 두 배, 늦음은 절반이 된다.</div></div>
+    <div class="sim" id="sim-update">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>폴링, 스트림, 웹훅</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="ud-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>일이 걸리는 시간(분) <output id="ud-d-out"></output></span><input type="range" id="ud-d" min="1" max="480" step="1" value="90"></label>
+          <label class="ctrl"><span>물어보는 간격(초) <output id="ud-p-out"></output></span><input type="range" id="ud-p" min="5" max="600" step="5" value="60"></label>
+          <label class="ctrl"><span>웹훅 한 번이 실패할 확률(%) <output id="ud-q-out"></output></span><input type="range" id="ud-q" min="0" max="50" step="5" value="10"></label>
+          <label class="ctrl"><span>다시 보내는 횟수 <output id="ud-r-out"></output></span><input type="range" id="ud-r" min="0" max="5" step="1" value="2"></label>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">폴링 요청</span><span class="v" id="ud-o1">—</span></div><div class="stat"><span class="k">폴링의 평균 늦음</span><span class="v" id="ud-o2">—</span></div><div class="stat"><span class="k">스트림이 붙드는 시간</span><span class="v" id="ud-o3">—</span></div><div class="stat"><span class="k">웹훅이 끝내 안 올 확률</span><span class="v" id="ud-o4">—</span></div></div>
+      <div class="sim-note">① 기본값에서 폴링은 90번 묻고 평균 30초 늦게 안다. 웹훅은 편지 한 통이면 된다. ② 시간을 1분으로 줄이면 어떨까? 폴링은 한 번, 스트림도 잠깐이다. 짧은 일에 웹훅은 과하다. ③ 다시 보내기를 0으로 낮추면 웹훅이 끝내 안 올 확률이 10%가 된다. 두 번 더 보내면 0.1%다. 규격은 적어도 한 번 보내 보라고 할 뿐, 닿는 것을 보장하지 않는다. 그래서 중요한 일에는 <b>웹훅에 느린 폴링을 겹쳐</b> 둔다. ④ 같은 알림이 두 번 올 수도 있다. 받는 쪽은 두 번 받아도 탈이 없게 만들어야 한다.</div>
+    </div>
+    <div class="callout warn"><b class="h">주소를 맡긴다는 것</b>웹훅은 “이 주소로 편지를 보내 달라”는 부탁이다. 받는 쪽은 정말 그 에이전트가 보냈는지 확인해야 하고, 보내는 쪽은 그 주소가 자기 회사 안쪽을 가리키지 않는지 살펴야 한다. 11장에서 그 검사기를 만든다.</div>
+    <p>재단은 2026년 4월 A2A를 지지하는 조직이 150곳을 넘었다고 발표했다.<sup class="ref"><a href="#sources">6</a></sup> 만든 쪽의 숫자이고, 지지가 곧 쓰고 있다는 뜻은 아니다. 공개된 명함을 실제로 세어 본 연구는 6장에서 만난다.</p>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>A2A는 속을 모르는 상대에게 일을 맡기는 규약이다. 방법은 묻지 않고, 진행과 되물음과 결과에 이름을 붙인다.</li>
+      <li>명함(Agent Card)에는 누구인지, 어떻게 말을 거는지, 무엇을 할 줄 아는지 적는다. 서명은 선택이다.</li>
+      <li>작업은 여덟 상태 가운데 하나다. 둘은 일하는 중, 둘은 멈춤, 넷은 끝이다. 실패와 거절은 다르다.</li>
+      <li>같은 작업은 <code>taskId</code>로 잇고, 이야기 한 묶음은 <code>contextId</code>로 묶는다. 결과는 메시지가 아니라 산출물로 받는다.</li>
+      <li>짧은 일은 폴링이나 스트림, 긴 일은 웹훅이 맞다. 웹훅은 안 올 수도, 두 번 올 수도 있다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 상대가 “국내 여행만 다룬다”며 일을 맡지 않았다. 작업의 상태는?</p><div class="opts">
+        <button class="opt">FAILED</button>
+        <button class="opt" data-correct>REJECTED</button>
+        <button class="opt">CANCELED</button>
+      </div><div class="quiz-exp">하다가 잘못된 것도, 내가 그만둔 것도 아니다. 하지 않기로 정한 것이므로 거절이다.</div></div>
+      <div class="quiz-q"><p>2. 상대가 되물은 뒤 답을 보낼 때 꼭 적어야 이어지는 것은?</p><div class="opts">
+        <button class="opt" data-correct>taskId</button>
+        <button class="opt">새 contextId</button>
+        <button class="opt">명함의 주소</button>
+      </div><div class="quiz-exp">작업 번호가 있어야 같은 일의 답이 된다. 맥락 번호는 상대가 작업에서 알아낸다.</div></div>
+      <div class="quiz-q"><p>3. 90분 걸리는 일을 30초마다 물어본다. 묻는 횟수와 평균 늦음은?</p><div class="opts">
+        <button class="opt">90번, 30초</button>
+        <button class="opt">180번, 30초</button>
+        <button class="opt" data-correct>180번, 15초</button>
+      </div><div class="quiz-exp">90×60÷30 = 180번, 늦음의 평균은 간격의 절반인 15초다.</div></div>
+      <div class="quiz-q"><p>4. 명함에 <code>capabilities: {}</code>라고만 적혀 있다. 소식을 받을 수 있는 길은?</p><div class="opts">
+        <button class="opt" data-correct>GetTask로 물어보기</button>
+        <button class="opt">웹훅</button>
+        <button class="opt">스트리밍</button>
+      </div><div class="quiz-exp">스트리밍과 푸시 알림은 켜져 있다고 적혀 있을 때만 쓸 수 있다. 폴링은 언제나 된다.</div></div>
+      <div class="quiz-q"><p>5. 여정표 파일을 메시지가 아니라 산출물로 받아야 하는 까닭은?</p><div class="opts">
+        <button class="opt">메시지는 글자만 담을 수 있어서</button>
+        <button class="opt" data-correct>메시지는 연결이 끊기면 사라질 수 있어서</button>
+        <button class="opt">산출물이 더 빨라서</button>
+      </div><div class="quiz-exp">규격은 메시지를 중요한 것의 전달 수단으로 믿지 말라고 한다. 산출물은 작업에 붙어 남는다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>Google, <a href="https://developers.googleblog.com/en/a2a-a-new-era-of-agent-interoperability/">Announcing the Agent2Agent Protocol</a>(2025-04-09)</li>
+      <li>A2A Project, <a href="https://github.com/a2aproject/A2A/releases">Releases</a>. 1.0.0은 2026-03-12</li>
+      <li>AAIF, <a href="https://aaif.io/blog/a2a-joins-aaif">A2A joins AAIF</a>(2026-08-17)</li>
+      <li>A2A Protocol, <a href="https://a2a-protocol.org/latest/specification/">Specification 1.0</a>. 원칙, 여러 번 오가는 작업, 소식 전달, 작업 중 인증</li>
+      <li>A2A Project, <a href="https://github.com/a2aproject/A2A/blob/main/specification/a2a.proto">a2a.proto</a>. 필수 칸과 상태의 정의</li>
+      <li>Linux Foundation, <a href="https://www.linuxfoundation.org/press/a2a-protocol-surpasses-150-organizations-lands-in-major-cloud-platforms-and-sees-enterprise-production-use-in-first-year">A2A의 첫해</a>(2026-04-09). 재단의 발표</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 명함 만들고 검사하기 ---------------- */
+(function () {
+  const C = { name: "부산여행사 에이전트", description: "국내 열차와 숙소를 찾아 예약하고 여정표를 만든다.", version: "2.3.0", supportedInterfaces: [{ url: "https://agent.example.com/a2a", protocolBinding: "JSONRPC", protocolVersion: "1.0" }, { url: "https://agent.example.com/a2a/json", protocolBinding: "HTTP+JSON", protocolVersion: "1.0" }], capabilities: { streaming: true, pushNotifications: true }, defaultInputModes: ["text/plain", "application/json"], defaultOutputModes: ["application/json", "application/pdf"], skills: [{ id: "book-trip", name: "출장 잡기", description: "날짜와 도시를 받아 열차와 숙소를 잡는다. 모르는 것은 되묻는다.", tags: ["열차", "숙소", "출장"] }] };
+  const cp = () => JSON.parse(JSON.stringify(C)), ed = (f) => { const c = cp(); f(c); return c; };
+  const PRE = [["제대로 된 명함", cp()], ["재주 설명 빠짐", ed((c) => { delete c.skills[0].description; delete c.description; })], ["옛 모양(0.3)", ed((c) => { c.url = "https://agent.example.com/a2a"; delete c.supportedInterfaces; })], ["스트리밍 없음", ed((c) => { c.capabilities = {}; })], ["주소가 http", ed((c) => { c.supportedInterfaces = [{ url: "http://agent.example.com/a2a", protocolBinding: "JSONRPC", protocolVersion: "1.0" }]; })], ["재주가 없다", ed((c) => { c.skills = []; })]];
+  HS.cards = PRE;
+  const ta = HS.el("cd-src"), bar = HS.el("cd-pre"), bind = HS.seg("cd-b", () => run());
+  bar.innerHTML = PRE.map((p, i) => `<button class="btn" data-i="${i}">${p[0]}</button>`).join("");
+  function run() {
+    let c = null; try { c = JSON.parse(ta.value); } catch (e) { /* 아래에서 알린다 */ }
+    const v = HS.el("cd-v"), P = (k, t) => { v.style.setProperty("--k", `var(--${k})`); v.innerHTML = t; };
+    if (c === null) { P("guard", "<b>✕ JSON으로 읽을 수 없다.</b> 쉼표와 따옴표를 살펴보자."); HS.el("cd-l").innerHTML = ""; ["cd-o1", "cd-o2", "cd-o3", "cd-o4"].forEach((i) => HS.set(i, "—")); return; }
+    const r = HS.a2a.card(c), w = HS.a2a.pick(c, [bind()]), cap = c.capabilities || {};
+    if (!r.ok) P("guard", `<b>✕ 명함이 모자라다.</b> 필수 칸 ${r.missing.length}곳을 채워야 한다.`); else if (!w) P("accent-2", `<b>! 명함은 맞지만 말을 걸 길이 없다.</b> 상대는 ${HS.esc(bind())}를 쓰지 않는다.`); else P("env", `<b>✓ 말을 걸 수 있다.</b> ${HS.esc(String(w.url))}`);
+    HS.el("cd-l").innerHTML = HS.checks(r.rows.map((x) => x.map(String)));
+    HS.set("cd-o1", r.missing.length + "곳", r.missing.length ? "bad" : "good"); HS.set("cd-o2", (Array.isArray(c.skills) ? c.skills.length : 0) + "가지"); HS.set("cd-o3", w ? String(w.protocolBinding) : "없음", w ? "good" : "bad"); HS.set("cd-o4", ["폴링", cap.streaming === true && "스트림", cap.pushNotifications === true && "웹훅"].filter(Boolean).join(", "));
+  }
+  const load = (i) => { ta.value = HS.pack(PRE[i][1], 58); HS.grow(ta); HS.$$("button", bar).forEach((b, k) => b.classList.toggle("primary", k === i)); run(); };
+  HS.$$("button", bar).forEach((b) => b.addEventListener("click", () => load(+b.dataset.i))); ta.addEventListener("input", run); load(0);
+})();
+
+/* ---------------- 2. 여덟 상태 ---------------- */
+HS.sortGame({ root: "sim-task", prefix: "ts", names: Object.fromEntries(Object.entries(HS.a2a.STATE).map(([k, v]) => [k.slice(11), v[0]])), cards: [
+  ["“접수했습니다. 앞에 두 건이 있어 곧 시작합니다.”", "SUBMITTED", "받아 두었지만 아직 시작하지 않았다."],
+  ["“1박 12만 원 안에서는 방이 없습니다. 예산을 올릴까요, 동네를 바꿀까요?”", "INPUT_REQUIRED", "답이 없으면 나아갈 수 없다. 멈춘 상태다."],
+  ["“숙소 열두 곳을 비교하고 있습니다.”", "WORKING", "일하는 중이다."],
+  ["“회사 계정으로 로그인해 주셔야 법인 할인을 쓸 수 있습니다.”", "AUTH_REQUIRED", "기다리는 것이 답이 아니라 허락이나 인증이다."],
+  ["“여정표를 붙였습니다. 예약 번호는 안에 있습니다.”", "COMPLETED", "잘 끝났다. 결과는 산출물로 온다."],
+  ["“저희는 국내 여행만 다룹니다. 이 부탁은 맡지 않겠습니다.”", "REJECTED", "하다가 잘못된 것이 아니라 하지 않기로 정했다."],
+  ["“열차 회사의 시스템이 멈춰 예약을 마치지 못했습니다.”", "FAILED", "하다가 잘못됐다. 나중에 다시 맡길 만하다."],
+  ["내가 “출장이 없어졌어, 그만해”라고 했고 상대가 멈췄다.", "CANCELED", "맡긴 쪽이 그만두었다."],
+  ["“이 예약은 부서장의 승인이 있어야 합니다. 승인 주소를 보냅니다.”", "AUTH_REQUIRED", "사람의 승인도 인증 필요로 나타낼 수 있다."],
+] });
+
+/* ---------------- 3. 출장 맡기기 ---------------- */
+(function () {
+  const L = [["나", "me", "나"], ["내 에이전트", "agent", "내 AI"], ["여행사 에이전트", "peer", "여행사"]], T = "task-9", X = "ctx-7";
+  const msg = (n, text, o = {}) => ({ message: { messageId: "m-" + n, role: "ROLE_USER", parts: [{ text }], ...o } });
+  const st = (s, text, extra = {}) => ({ task: { id: T, contextId: X, status: { state: "TASK_STATE_" + s, ...(text ? { message: { role: "ROLE_AGENT", parts: [{ text }] } } : {}) }, ...extra } });
+  /** d: short|full, e: ok|auth|cancel|reject */
+  HS.deleg = (d, e) => {
+    const S = [], cont = { taskId: T, contextId: X }, full = d === "full"; let n = 1;
+    S.push({ a: 0, b: 1, lab: full ? "자세한 부탁" : "부산 출장 잡아 줘", k: "me", cap: full ? "날짜, 시간, 예산, 자리까지 말한다." : "사람은 대개 짧게 말한다.", d: full ? "1월 6일 아침 열차로 부산에 가서 하루 자고 올 거야.\n창가 자리, 숙소는 12만 원까지." : "다음 주 부산 출장 잡아 줘.", s: "—" });
+    S.push({ a: 1, b: 2, lab: "일을 맡긴다", k: "agent", cap: "SendMessage. 어떻게 할지는 적지 않는다.", d: msg(n++, full ? "1월 6일 오전 서울-부산, 1월 7일 돌아옴. 창가, 숙소 12만 원 이하" : "다음 주 부산 출장 1박"), s: "—" });
+    if (e === "reject") { S.push({ a: 2, b: 1, lab: "맡지 않겠다", k: "risk", cap: "오류가 아니라 거절이다. 까닭을 함께 적는다.", d: st("REJECTED", "법인 출장은 다루지 않습니다."), s: "REJECTED" }); S.push({ a: 1, b: 0, lab: "다른 곳을 찾을까요?", k: "me", cap: "거절당한 부탁을 그대로 다시 보내지 않는다.", d: "여행사가 법인 출장은 맡지 않는다고 합니다. 다른 여행사를 찾아볼까요?", s: "REJECTED", ask: 1 }); return S; }
+    if (!full) {
+      S.push({ a: 2, b: 1, lab: "며칠, 몇 시요?", k: "peer", cap: "작업이 만들어졌고 바로 멈췄다. 작업 번호와 맥락 번호를 상대가 지었다.", marks: ["id", "contextId", "state"], d: st("INPUT_REQUIRED", "날짜와 시간대, 숙소 예산을 알려 주세요."), s: "INPUT_REQUIRED" });
+      S.push({ a: 1, b: 0, lab: "며칠, 몇 시로 할까요?", k: "me", cap: "에이전트가 모르는 것은 사람에게 넘긴다.", d: "날짜와 시간대, 숙소 예산을 알려 달라고 합니다.", s: "INPUT_REQUIRED", ask: 1 });
+      S.push({ a: 0, b: 1, lab: "6일 아침, 12만 원", k: "me", cap: "사람이 답한다.", d: "1월 6일 아침, 12만 원까지.", s: "INPUT_REQUIRED" });
+      S.push({ a: 1, b: 2, lab: "같은 작업에 답한다", k: "agent", cap: "작업 번호를 적어 이어 간다.", marks: ["taskId"], d: msg(n++, "1월 6일 오전, 숙소 12만 원 이하", cont), s: "INPUT_REQUIRED" });
+    }
+    S.push({ a: 2, b: 1, lab: "일하는 중", k: "peer", cap: "진행 소식이다. 놓쳐도 큰일은 아니다.", d: { statusUpdate: { taskId: T, contextId: X, status: { state: "TASK_STATE_WORKING" } } }, s: "WORKING" });
+    if (e === "cancel") { S.push({ a: 0, b: 1, lab: "출장이 없어졌어", k: "me", cap: "사정이 바뀌었다.", d: "그만해 줘.", s: "WORKING" }); S.push({ a: 1, b: 2, lab: "취소해 주세요", k: "agent", cap: "CancelTask. 여러 번 보내도 결과는 같다.", d: { jsonrpc: "2.0", id: 5, method: "CancelTask", params: { id: T } }, s: "WORKING" }); S.push({ a: 2, b: 1, lab: "취소했다", k: "peer", cap: "끝난 상태다. 이 작업은 다시 움직이지 않는다.", d: st("CANCELED"), s: "CANCELED" }); return S; }
+    if (e === "auth") {
+      S.push({ a: 2, b: 1, lab: "로그인이 필요하다", k: "risk", cap: "할인을 쓰려면 회사의 허락이 있어야 한다.", marks: ["state"], d: st("AUTH_REQUIRED", "법인 할인을 쓰려면 이 주소에서 로그인해 주세요: https://agent.example.com/login?t=9"), s: "AUTH_REQUIRED" });
+      S.push({ a: 1, b: 0, lab: "여기서 로그인하세요", k: "me", cap: "에이전트는 비밀번호를 대신 받지 않는다.", d: "여행사가 회사 로그인을 요청합니다.\nhttps://agent.example.com/login?t=9", s: "AUTH_REQUIRED", ask: 1 });
+      S.push({ a: 0, b: 2, lab: "직접 로그인", k: "me", cap: "열쇠는 A2A 편지가 아니라 브라우저를 거쳐 상대에게 바로 간다.", d: "(브라우저에서 여행사 쪽에 직접 로그인)", s: "AUTH_REQUIRED", out: 1 });
+      S.push({ a: 2, b: 1, lab: "다시 일하는 중", k: "peer", cap: "새 편지가 없어도 스스로 이어 간다.", d: { statusUpdate: { taskId: T, contextId: X, status: { state: "TASK_STATE_WORKING" } } }, s: "WORKING" });
+    }
+    S.push({ a: 2, b: 1, lab: "여정표", k: "ok", cap: "결과는 메시지가 아니라 산출물로 온다.", marks: ["artifacts"], d: st("COMPLETED", "", { artifacts: [{ artifactId: "it-1", name: "여정표", parts: [{ data: { depart: "2027-01-06T08:00+09:00", return: "2027-01-07T18:30+09:00", total: 214000, currency: "KRW" } }] }] }), s: "COMPLETED", art: 1 });
+    S.push({ a: 1, b: 0, lab: "잡았습니다", k: "me", cap: "결과를 사람의 말로 전한다.", d: "1월 6일 08:00 출발, 7일 18:30 돌아옴. 모두 214,000원입니다.", s: "COMPLETED" });
+    return S;
+  };
+  HS.delegCount = (S) => S.filter((s) => (s.a === 1 && s.b === 2) || (s.a === 2 && s.b === 1)).length;
+  let seq = null; const d = HS.seg("dg-d", () => up()), e = HS.seg("dg-e", () => up()); function up() { if (seq) { seq.load(HS.deleg(d(), e())); seq.go(0); } }
+  seq = HS.sequence({ p: "dg", sim: "sim-deleg", lanes: L, steps: HS.deleg("short", "ok"), rowH: 29, onShow(s, i, S) {
+    const seen = S.slice(0, i + 1), k = s.s === "—" ? null : HS.a2a.STATE["TASK_STATE_" + s.s]; HS.set("dg-o1", k ? k[0] : "아직 없음", k ? (k[1] === "pause" ? "warn" : s.s === "COMPLETED" ? "good" : s.s === "REJECTED" ? "bad" : "") : ""); HS.set("dg-o2", `${HS.delegCount(seen)} / ${HS.delegCount(S)}통`); HS.set("dg-o3", seen.filter((x) => x.ask).length + "번"); HS.set("dg-o4", seen.filter((x) => x.art).length + "개");
+  } });
+})();
+
+/* ---------------- 4. 소식 받는 세 길 ---------------- */
+(function () {
+  /** D분짜리 일, p초 간격, 웹훅 실패 확률 q, 다시 보내는 횟수 r */
+  HS.updates = (D, p, q, r) => ({ polls: Math.ceil((D * 60) / p), late: p / 2, stream: D, lost: Math.pow(q, r + 1), hook: (1 - Math.pow(q, r + 1)) / (1 - q) });
+  const ids = ["ud-d", "ud-p", "ud-q", "ud-r"], cv = HS.canvas("ud-cv", { height: 320, draw }), T = (m) => (m >= 60 ? (m % 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : m / 60 + "시간") : m + "분");
+  function draw(c, w, h) {
+    const D = HS.val("ud-d"), p = HS.val("ud-p"), u = HS.updates(D, p, HS.val("ud-q") / 100, HS.val("ud-r")), L = 62, R = w - 18, end = L + (R - L) * 0.86, X = (m) => L + (m / D) * (end - L);
+    const lane = (y, t, k) => { HS.text(c, t, 8, y, { size: 12, weight: 700, color: HS.col(k) }); };
+    lane(40, "작업", "tool"); c.fillStyle = HS.alpha(HS.col("accent"), 0.3); HS.rrect(c, L, 28, Math.max(6, X(D * 0.04) - L), 24, 5); c.fill(); c.fillStyle = HS.alpha(HS.col("tool"), 0.35); HS.rrect(c, X(D * 0.04) + 2, 28, end - X(D * 0.04) - 4, 24, 5); c.fill(); c.fillStyle = HS.col("env"); HS.rrect(c, end, 28, R - end, 24, 5); c.fill();
+    HS.text(c, "진행", (X(D * 0.04) + end) / 2, 40, { size: 11.5, align: "center", weight: 600 }); HS.text(c, "완료", (end + R) / 2, 40, { size: 11, align: "center", weight: 700, color: HS.col("bg-elev") });
+    c.save(); c.setLineDash([4, 3]); c.strokeStyle = HS.col("axis"); c.beginPath(); c.moveTo(end, 56); c.lineTo(end, h - 28); c.stroke(); c.restore();
+    lane(100, "폴링", "accent"); c.strokeStyle = HS.col("border"); c.beginPath(); c.moveTo(L, 100); c.lineTo(R, 100); c.stroke();
+    const step = p / 60, n = u.polls; c.strokeStyle = HS.alpha(HS.col("accent"), n > 150 ? 0.35 : 0.85); c.lineWidth = n > 150 ? 1 : 1.6; for (let i = 1; i <= n; i++) { const x = Math.min(X(i * step), R); c.beginPath(); c.moveTo(x, 90); c.lineTo(x, 110); c.stroke(); } c.lineWidth = 1;
+    HS.text(c, `${HS.fmt(n)}번 묻고 마지막 한 번만 쓸모 있다`, L, 126, { size: 11.5, color: HS.col("text-dim") });
+    lane(170, "스트림", "state"); c.fillStyle = HS.alpha(HS.col("state"), 0.28); HS.rrect(c, L, 160, end - L, 20, 5); c.fill(); [0.04, 0.35, 0.7, 1].forEach((f) => { c.fillStyle = HS.col("state"); c.beginPath(); c.arc(X(D * f), 170, 4.5, 0, 7); c.fill(); });
+    HS.text(c, `연결을 ${T(D)} 동안 열어 둔다. 늦음은 거의 없다`, L, 196, { size: 11.5, color: HS.col("text-dim") });
+    lane(240, "웹훅", "env"); c.strokeStyle = HS.col("border"); c.beginPath(); c.moveTo(L, 240); c.lineTo(R, 240); c.stroke(); c.fillStyle = HS.col("accent"); c.beginPath(); c.arc(L + 5, 240, 5, 0, 7); c.fill(); c.fillStyle = HS.col("env"); c.beginPath(); c.arc(end + 4, 240, 6, 0, 7); c.fill();
+    HS.text(c, w < 420 ? "주소를 남기고 끊는다" : "주소를 남기고 끊는다. 끝나면 저쪽에서 편지가 온다", L, 262, { size: 11.5, color: HS.col("text-dim") });
+    HS.text(c, "맡김", L, h - 12, { size: 11, color: HS.col("text-faint") }); HS.text(c, T(D), end, h - 12, { size: 11, mono: true, align: "center", color: HS.col("text-faint") });
+  }
+  const up = HS.wire(ids, () => { const D = HS.val("ud-d"), p = HS.val("ud-p"), u = HS.updates(D, p, HS.val("ud-q") / 100, HS.val("ud-r")); HS.set("ud-o1", HS.fmt(u.polls) + "번", u.polls > 200 ? "bad" : ""); HS.set("ud-o2", u.late >= 60 ? HS.fmt(u.late / 60, 1) + "분" : HS.fmt(u.late, u.late % 1 ? 1 : 0) + "초"); HS.set("ud-o3", T(D), D > 60 ? "warn" : "good"); HS.set("ud-o4", u.lost === 0 ? "0%" : u.lost < 0.0001 ? "0.01% 미만" : HS.pct(u.lost, u.lost < 0.01 ? 2 : 1), u.lost > 0.01 ? "bad" : "good"); cv.redraw(); });
+})();
+</script>
+</body>
+</html>

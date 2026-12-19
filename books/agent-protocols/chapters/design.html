@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>함께 쓰기: 고르고, 옮기고, 설계하기 · HandshakeBook</title>
+<meta name="description" content="에이전트 규약을 고르고, 옮기고, 함께 쓰는 법. 기록만 보고 규약을 맞히고, 옛 MCP 요청을 새 판으로 고치고, 채택할 때를 셈하고, 층을 쌓아 출장 한 건을 끝까지 돌린다. 용어집과 종합 퀴즈가 있다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/specs.js"></script>
+<script src="../js/proto.js"></script>
+<style>
+@media (min-width: 700px) { #sim-log .bins { grid-template-columns: repeat(3, 1fr); } }
+.cpb > b { display: block; font-size: 14px; color: var(--text-dim); margin-bottom: 6px; } .cpb label { display: flex; gap: 9px; align-items: flex-start; padding: 6px 0; font-size: 14.5px; line-height: 1.5; cursor: pointer; } .cpb label code { font-size: 12px; overflow-wrap: anywhere; } .cpb input { margin-top: 4px; accent-color: var(--accent); width: 17px; height: 17px; flex: none; }
+.plg { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin: 14px 0; } .plc { display: flex; flex-wrap: wrap; gap: 2px 18px; } .plh { margin: 18px 0 8px; font-size: 16px; }
+.gl-q { width: 100%; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); padding: 10px 14px; font: inherit; margin-bottom: 12px; } @media (min-width: 860px) { #gloss { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body data-root="../" data-chapter="design">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 12</div>
+    <h1>함께 쓰기: 고르고, 옮기고, 설계하기</h1>
+    <p class="lead">규약을 많이 아는 것과 잘 쓰는 것은 다르다. 이 장에서는 상대를 보고 규약을 고르고, 바뀌어도 덜 아프게 두는 법을 배운다. 마지막에는 열한 장에서 만든 부품을 모두 얹어 출장 한 건을 처음부터 끝까지 돌려 본다.</p>
+    <ul class="objectives">
+      <li>세 물음으로 규약을 고르거나 쓰지 않기로 할 수 있다.</li>
+      <li>옛 MCP 요청을 새 판으로 옮길 때 고칠 것을 짚을 수 있다.</li>
+      <li>지금 채택할지 기다릴지를 흔드는 값을 말할 수 있다.</li>
+      <li>층마다 규약과 방어를 짝지어 설계서를 쓸 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="choose">
+    <h2>이름이 아니라 상대로 고른다</h2>
+    <p>열한 장을 지나며 규약을 열 가지 넘게 만났다. 이름으로 고르려 들면 길을 잃는다. 물음은 셋이면 된다. <b>누구와 말하나, 이미 되는 길은 없나, 바뀌면 얼마나 아픈가.</b> 첫 물음이 층을 정하고, 나머지 둘이 지금 쓸지를 정한다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 270" role="img" aria-label="규약을 고르는 세 물음. 누구와 말하나가 층을 정한다. 지금 되는 길이 있으면 그대로 둔다. 없으면 바뀔 때 얼마나 아픈지 보고, 얇은 층 뒤에 두고 쓰거나 기다린다.">
+        <defs><marker id="a121-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker><marker id="a121-accent-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent-2)"/></marker><marker id="a121-env" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--env)"/></marker><marker id="a121-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--guard)"/></marker></defs>
+        <g transform="translate(20,30)"><rect width="220" height="88" rx="12" class="f-acc-soft"/><text x="110" y="31" text-anchor="middle" class="t-b">1. 누구와 말하나</text><text x="110" y="49" text-anchor="middle" class="t-dim">화면, 에디터, 도구, 다른</text><text x="110" y="67" text-anchor="middle" class="t-dim">에이전트, 가게, 지갑</text></g><g transform="translate(320,30)"><rect width="220" height="88" rx="12" class="f-acc2-soft"/><text x="110" y="31" text-anchor="middle" class="t-b">2. 지금 되는 길이 있나</text><text x="110" y="49" text-anchor="middle" class="t-dim">API 하나, 함수 하나로</text><text x="110" y="67" text-anchor="middle" class="t-dim">충분하지 않은가</text></g><g transform="translate(620,30)"><rect width="220" height="88" rx="12" class="soft-state"/><text x="110" y="31" text-anchor="middle" class="t-b">3. 바뀌면 얼마나 아픈가</text><text x="110" y="49" text-anchor="middle" class="t-dim">초안인가, 되돌릴 수 있나</text><text x="110" y="67" text-anchor="middle" class="t-dim">내 손님이 쓰나</text></g>
+        <path d="M244 74H316" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a121-accent)"/><path d="M544 74H616" fill="none" stroke="var(--accent-2)" stroke-width="1.8" marker-end="url(#a121-accent-2)"/><text x="580" y="64" text-anchor="middle" class="t-dim">없다</text>
+        <g transform="translate(320,184)"><rect width="220" height="60" rx="12" class="soft-user"/><text x="110" y="26" text-anchor="middle" class="t-b">그대로 둔다</text><text x="110" y="44" text-anchor="middle" class="t-dim">규약은 목적이 아니다</text></g><g transform="translate(620,184)"><rect width="104" height="60" rx="12" class="soft-env"/><text x="52" y="26" text-anchor="middle" class="t-b">쓴다</text><text x="52" y="44" text-anchor="middle" class="t-dim">얇은 층 뒤에</text></g><g transform="translate(736,184)"><rect width="104" height="60" rx="12" class="soft-guard"/><text x="52" y="26" text-anchor="middle" class="t-b">기다린다</text><text x="52" y="44" text-anchor="middle" class="t-dim">날짜를 적고</text></g><path d="M430 122V180" fill="none" stroke="var(--accent-2)" stroke-width="1.8" marker-end="url(#a121-accent-2)"/><text x="440" y="152" text-anchor="start" class="t-dim">있다</text><path d="M690 122V180" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a121-env)"/><path d="M788 122V180" fill="none" stroke="var(--guard)" stroke-width="1.8" marker-end="url(#a121-guard)"/>
+    
+      </svg>
+      <figcaption><b>그림 12-1.</b> 같은 층에 규약이 둘이면 셋째 물음이 판가름한다. 에이전트가 하나뿐이고 도구가 내 함수 셋이라면 둘째 물음에서 끝난다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-log">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>기록만 보고 규약 맞히기</h3></div>
+      <div class="sim-body"><div class="sort-card" id="lg-card"></div><div class="bins"><button class="k-ctx" data-v="mcp">MCP</button><button class="k-tool" data-v="a2a">A2A</button><button class="k-acc2" data-v="ui">화면 규약</button><button class="k-acc" data-v="ed">에디터 규약</button><button class="k-env" data-v="shop">가게 규약</button><button class="k-guard" data-v="pay">지갑 규약</button></div><div class="budget"><i id="lg-bar" style="width:0"></i></div><div class="verdict" id="lg-fb">카드를 읽고 아래에서 골라 보세요.</div></div>
+      <div class="sim-readout"><div class="stat"><span class="k">푼 카드</span><span class="v" id="lg-o1">—</span></div><div class="stat"><span class="k">맞힌 수</span><span class="v" id="lg-o2">—</span></div></div>
+      <div class="sim-note">책 전체를 되짚는 게임이다. 장애가 났을 때 기록 한 줄로 어느 층인지 알면 절반은 풀린 것이다. 헷갈리면 <b>명사</b>를 보자. 도구, 작업, 화면, 세션, 계산대, 서명 가운데 무엇이 나오는가.</div>
+    </div>
+  </section>
+
+  <section id="edge">
+    <h2>규약은 가장자리에만 둔다</h2>
+    <p>규약은 바뀐다. MCP는 2024년 11월부터 2026년 12월까지 판을 네 번 갈았고,<sup class="ref"><a href="#sources">1</a></sup> 상거래 ACP는 2025년 9월부터 같은 때까지 네 번 갈았다.<sup class="ref"><a href="#sources">2</a></sup> 그때마다 온 코드를 고치지 않으려면 규약의 낱말이 안쪽으로 스며들지 않게 해야 한다. 안쪽은 <b>내 말</b>로 쓰고, 가장자리의 얇은 층이 옮겨 적는다. 이 층을 <span class="term">어댑터</span><span class="en">adapter</span>라고 한다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 252" role="img" aria-label="어댑터를 둔 구조. 가운데 내 일의 말로 쓴 안쪽이 있고, 둘레에 MCP, A2A, AG-UI, UCP 어댑터가 있다. 규약이 바뀌면 그 어댑터만 고친다. 어댑터마다 판, 검사, 기록을 맡는다.">
+        <defs><marker id="a122-ctx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ctx)"/></marker><marker id="a122-tool" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--tool)"/></marker><marker id="a122-accent-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent-2)"/></marker><marker id="a122-env" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--env)"/></marker></defs>
+        <g transform="translate(316,76)"><rect width="228" height="100" rx="12" class="f-acc-soft"/><text x="114" y="37" text-anchor="middle" class="t-b">내 일의 말</text><text x="114" y="55" text-anchor="middle" class="t-dim">출장, 일정, 예약, 영수증</text><text x="114" y="73" text-anchor="middle" class="t-dim">규약의 이름이 나오지 않는다</text></g><g transform="translate(128,24)"><rect width="150" height="58" rx="12" class="soft-ctx"/><text x="75" y="25" text-anchor="middle" class="t-b">MCP 어댑터</text><text x="75" y="43" text-anchor="middle" class="t-dim">판, 검사, 기록</text></g><g transform="translate(128,170)"><rect width="150" height="58" rx="12" class="soft-tool"/><text x="75" y="25" text-anchor="middle" class="t-b">A2A 어댑터</text><text x="75" y="43" text-anchor="middle" class="t-dim">판, 검사, 기록</text></g><g transform="translate(582,24)"><rect width="150" height="58" rx="12" class="f-acc2-soft"/><text x="75" y="25" text-anchor="middle" class="t-b">AG-UI 어댑터</text><text x="75" y="43" text-anchor="middle" class="t-dim">판, 검사, 기록</text></g><g transform="translate(582,170)"><rect width="150" height="58" rx="12" class="soft-env"/><text x="75" y="25" text-anchor="middle" class="t-b">UCP 어댑터</text><text x="75" y="43" text-anchor="middle" class="t-dim">판, 검사, 기록</text></g>
+        <path d="M282 60L314 92" fill="none" stroke="var(--ctx)" stroke-width="1.8" marker-end="url(#a122-ctx)"/><path d="M282 194L314 160" fill="none" stroke="var(--tool)" stroke-width="1.8" marker-end="url(#a122-tool)"/><path d="M546 92L578 60" fill="none" stroke="var(--accent-2)" stroke-width="1.8" marker-end="url(#a122-accent-2)"/><path d="M546 160L578 194" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a122-env)"/><text x="20" y="53" text-anchor="start" class="t-dim">2026-07-28</text><text x="20" y="199" text-anchor="start" class="t-dim">1.0</text><text x="840" y="53" text-anchor="end" class="t-dim">1.0</text><text x="840" y="199" text-anchor="end" class="t-dim">2026-08-25</text>
+    
+      </svg>
+      <figcaption><b>그림 12-2.</b> 어댑터는 세 가지만 한다. 말을 옮기고, 들어온 편지를 검사하고, 거래 번호를 달아 기록한다. 11장의 이음매 방어도 여기에 둔다.</figcaption>
+    </figure>
+    <p>실제로 옮겨 보자. 아래는 2025-11-25 판으로 짠 MCP 요청이다. 새 판은 악수와 세션을 없애고, 모든 요청이 판과 능력을 스스로 들고 다니게 했다.<sup class="ref"><a href="#sources">3</a></sup></p>
+    <div class="sim" id="sim-migrate">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>옛 MCP 요청을 새 판으로 고치기</h3></div>
+      <div class="sim-body side">
+        <div><div id="mg-q"></div><div id="mg-r" style="margin-top:12px"></div><div class="verdict" id="mg-v" style="margin-top:12px"></div></div>
+        <div class="sim-controls"><div class="cpb"><b>고칠 것</b><div id="mg-c"></div></div><div class="btns"><button class="btn primary" id="mg-n">서버가 짚은 것 하나 고치기</button><button class="btn" id="mg-z">옛 요청으로</button></div></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">서버의 답</span><span class="v" id="mg-o1">—</span></div><div class="stat"><span class="k">아직 남은 것</span><span class="v" id="mg-o2">—</span></div><div class="stat"><span class="k">도구 한 번에 드는 편지</span><span class="v" id="mg-o3">—</span></div><div class="stat"><span class="k">아무 서버나 받을 수 있나</span><span class="v" id="mg-o4">—</span></div></div>
+      <div class="sim-note">3장에서 만든 서버가 진짜로 답한다. ① 처음 요청은 400이다. 오류의 글을 읽으면 무엇을 고칠지 적혀 있다. ② “서버가 짚은 것 하나 고치기”를 되풀이하면 네 번 만에 200이 된다. ③ 다 고쳤는데 아직 남은 것이 있다. <b>Mcp-Session-Id와 악수</b>는 남겨 둬도 이 서버가 탓하지 않는다. 조용히 남은 옛 버릇이 가장 늦게 발견된다. ④ 편지 수는 셋에서 하나로 준다. initialize와 initialized 알림이 사라졌다.</div>
+    </div>
+  </section>
+
+  <section id="adopt">
+    <h2>지금 쓸까, 기다릴까</h2>
+    <p>일찍 쓰면 바뀔 때마다 고쳐야 한다. 늦게 쓰면 그동안의 이득을 놓친다. 둘을 더한 값이 가장 작은 때가 있다. 처음에는 자주 바뀌다가 점점 잠잠해진다고 하면 그때를 셈할 수 있다.</p>
+    <div class="formula"><div class="eq"><var>m</var>* = <var>τ</var> · ln( <var>c</var> · <var>r</var> ÷ 12<var>b</var> )</div>
+      <div class="where"><var>c</var>는 한 번 바뀔 때 고치는 날수, <var>r</var>은 지금 한 해에 바뀌는 횟수, <var>b</var>는 한 달 늦을 때 놓치는 날수, <var>τ</var>는 변화가 잠잠해지는 빠르기다(여기서는 12달). 괄호 안이 1보다 작으면 <b>지금</b> 쓰는 것이 낫다.</div></div>
+    <div class="sim" id="sim-adopt">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>지금 채택해도 될까</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="ad-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="btns" id="ad-p"></div>
+          <label class="ctrl"><span>한 해에 바뀌는 횟수 <output id="ad-r-out"></output></span><input type="range" id="ad-r" min="0" max="8" step="0.1" value="3.3"></label>
+          <label class="ctrl"><span>한 번 고치는 데 드는 날 <output id="ad-c-out"></output></span><input type="range" id="ad-c" min="1" max="30" step="1" value="10"></label>
+          <label class="ctrl"><span>한 달 늦으면 놓치는 날 <output id="ad-b-out"></output></span><input type="range" id="ad-b" min="0.5" max="10" step="0.5" value="1"></label>
+          <div class="ctrl"><span>어댑터가</span><div class="seg" id="ad-a"><button data-v="no" class="on">없다</button><button data-v="yes">있다</button></div></div>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">가장 나은 때</span><span class="v" id="ad-o1">—</span></div><div class="stat"><span class="k">지금 쓰면 드는 날</span><span class="v" id="ad-o2">—</span></div><div class="stat"><span class="k">그때 쓰면 드는 날</span><span class="v" id="ad-o3">—</span></div><div class="stat"><span class="k">두 해 동안 고칠 횟수</span><span class="v" id="ad-o4">—</span></div></div>
+      <div class="sim-note">결정을 대신해 주는 셈이 아니라 무엇이 결정을 흔드는지 보는 모형이다. 두 해를 내다보고, 변화가 12달마다 약 37%로 줄어든다고 놓았다. 어댑터가 있으면 고치는 날이 30%로 준다고 놓았다. ① “상거래 ACP” 값(한 해 약 3.3번)으로 두면 열두 달쯤 기다리라는 답이 나온다. ② 어댑터를 “있다”로 바꾸면 답이 <b>지금</b>으로 바뀐다. 얇은 층 하나가 시간을 산다. ③ 한 달의 손해를 3으로 올려도 지금이 된다. 손님이 벌써 쓰고 있다면 기다릴 까닭이 없다.</div>
+    </div>
+  </section>
+
+  <section id="play">
+    <h2>규약의 탑 쌓기</h2>
+    <p>이제 모두 얹어 보자. 층마다 규약을 고르면, 이 책에서 만든 부품들이 출장 한 건의 편지를 <b>진짜로 만들고 서로 검사한다.</b> 아래 설계서에는 쓴 규약의 성숙도와 빈틈이 적힌다.</p>
+    <div class="sim" id="sim-play">
+      <div class="sim-head"><span class="sim-tag">PLAYGROUND</span><h3>규약 층 쌓기 플레이그라운드</h3></div>
+      <div class="sim-body">
+        <div class="btns" id="pl-p"></div>
+        <div class="plg"><div class="ctrl"><span>화면</span><div class="seg" id="pl-u"><button data-v="text">그냥 글</button><button data-v="agui" class="on">AG-UI</button><button data-v="a2ui">A2UI</button></div></div><div class="ctrl"><span>도구</span><div class="seg" id="pl-t"><button data-v="none">없음</button><button data-v="mcp" class="on">MCP</button></div></div><div class="ctrl"><span>다른 에이전트</span><div class="seg" id="pl-a"><button data-v="none">없음</button><button data-v="a2a" class="on">A2A</button></div></div><div class="ctrl"><span>가게</span><div class="seg" id="pl-s"><button data-v="none">없음</button><button data-v="ucp" class="on">UCP</button><button data-v="acps">상거래 ACP</button></div></div><div class="ctrl"><span>지갑</span><div class="seg" id="pl-w"><button data-v="none">없음</button><button data-v="token">한도 토큰</button><button data-v="ap2" class="on">AP2</button><button data-v="x402">x402</button></div></div></div>
+        <div class="cpb plc" id="pl-g"></div>
+        <div style="height:6px"></div><div class="stage even"><div><div class="sim-view"><canvas id="pl-cv"></canvas></div></div><div><div class="steps-bar" id="pl-steps"></div><div class="btns" style="margin-bottom:10px"><button class="btn" id="pl-prev">이전</button><button class="btn primary" id="pl-play">▶ 재생</button><button class="btn" id="pl-next">다음</button></div><p class="stepcap" id="pl-cap"></p><pre id="pl-data" class="jsonbox sm"></pre></div></div>
+        <h3 class="plh">설계서</h3><div id="pl-d"></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">오간 편지</span><span class="v" id="pl-o1">—</span></div><div class="stat"><span class="k">검사를 통과한 편지</span><span class="v" id="pl-o2">—</span></div><div class="stat"><span class="k">쓴 규약과 이음매</span><span class="v" id="pl-o3">—</span></div><div class="stat"><span class="k">막지 않은 문</span><span class="v" id="pl-o4">—</span></div></div>
+      <div class="sim-note">① “출장 비서”는 층 다섯을 모두 쓴다. 이음매가 열 곳이다. ② “혼자 쓰는 도우미”로 바꾸면 규약 하나로 끝난다. 이음매가 없다. 많이 얹는 것이 잘 만든 것은 아니다. ③ 방어를 하나씩 켜며 “막지 않은 문”을 0으로 만들어 보자. 쓰는 층에 따라 필요한 방어가 다르다. ④ 편지를 눌러 실제 글을 읽어 보자. 열한 장에서 본 것들이다.</div>
+    </div>
+    <div class="callout"><b class="h">이 책이 남기는 다섯 줄</b>하나, 상대를 먼저 정하고 규약은 나중에 고른다. 둘, 규약의 낱말은 가장자리에 둔다. 셋, 들어온 편지는 모두 검사한다. 넷, 이음매의 주인은 나다. 다섯, 판과 날짜를 적는다. 이 책의 숫자도 2026년 12월 20일의 것이다.</div>
+  </section>
+
+  <section id="next">
+    <h2>다음 장은 아직 쓰이는 중</h2>
+    <p>이 책이 나온 뒤에도 규약은 움직인다. 날짜가 정해진 일과 아직 초안인 일을 갈라 적어 둔다. 확인하러 갈 주소는 장마다 출처에 있다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 222" role="img" aria-label="2026년 말부터 앞으로의 달력. 2026년 10월 IETF에 에이전트 작업반이 생겼고, 11월 ACP v2 미리보기가 나왔다. 2027년 3월 30일 MCP의 다음 판이 예정되어 있고, 2027년 7월 28일 뒤로 폐기 예고한 기능을 뺄 수 있다.">
+        <defs><marker id="a123-axis" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <path d="M40 110H826" stroke="var(--axis)" stroke-width="2"/><path d="M800 110H836" fill="none" stroke="var(--axis)" stroke-width="1.8" marker-end="url(#a123-axis)"/>
+        <circle cx="120" cy="110" r="7" fill="var(--state)"/><circle cx="260" cy="110" r="7" fill="var(--accent)"/><path d="M340 88V132" class="s-dash"/><circle cx="510" cy="110" r="7" fill="var(--ctx)"/><circle cx="720" cy="110" r="7" fill="var(--guard)"/>
+        <text x="120" y="142" text-anchor="middle" class="t-b">2026년 10월</text><text x="120" y="162" text-anchor="middle" class="t-dim">IETF에 에이전트 작업반</text><text x="260" y="62" text-anchor="middle" class="t-b">2026년 11월</text><text x="260" y="82" text-anchor="middle" class="t-dim">에디터 ACP v2 미리보기</text><text x="340" y="152" text-anchor="middle" class="t-dim">지금</text><text x="510" y="62" text-anchor="middle" class="t-b">2027-03-30</text><text x="510" y="82" text-anchor="middle" class="t-dim">MCP 다음 판(예정)</text><text x="720" y="142" text-anchor="middle" class="t-b">2027-07-28 뒤</text><text x="720" y="162" text-anchor="middle" class="t-dim">MCP가 폐기 예고한 기능을</text><text x="720" y="180" text-anchor="middle" class="t-dim">뺄 수 있는 때</text>
+    
+      </svg>
+      <figcaption><b>그림 12-3.</b> MCP는 다음 판의 날짜를 미리 알렸고,<sup class="ref"><a href="#sources">4</a></sup> 폐기를 예고한 기능은 적어도 열두 달 동안 남긴다.<sup class="ref"><a href="#sources">5</a></sup> 에이전트 통신을 다룰 IETF 작업반은 2026년 10월에 승인되었다.<sup class="ref"><a href="#sources">6</a></sup></figcaption>
+    </figure>
+    <p>더 깊이 가고 싶다면 이웃 책이 기다린다. 도구를 잘 만드는 법은 <a href="../../agent-harness/">HarnessBook</a>, 여러 에이전트를 부리는 법은 <a href="../../multi-agent/">ChorusBook</a>, 그 모두를 한 사람을 위해 묶는 법은 <a href="../../personal-assistant/">AideBook</a>에 있다.</p>
+  </section>
+
+  <section id="glossary">
+    <h2>용어집</h2>
+    <p>책에 나온 낱말을 모았다. 낱말을 누르면 그 장으로 간다.</p>
+    <input class="gl-q" id="gl-q" type="search" placeholder="낱말, 영어, 설명으로 찾기" aria-label="용어 찾기">
+    <div class="gloss" id="gloss"></div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>누구와 말하나, 되는 길이 있나, 바뀌면 얼마나 아픈가. 세 물음이면 된다.</li>
+      <li>규약의 낱말은 어댑터 안에 가둔다. 판이 바뀌면 그곳만 고친다.</li>
+      <li>새 판의 MCP에서는 요청 하나가 판과 능력을 스스로 들고 다닌다. 조용히 남은 세션과 악수까지 걷어 낸다.</li>
+      <li>어댑터가 얇고 손해가 클수록 일찍 쓰는 것이 낫다.</li>
+      <li>많이 얹는 것이 목표가 아니다. 쓰는 층마다 방어를 짝짓고, 판과 날짜를 적는다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 내 앱 안의 함수 셋을 내 에이전트 하나가 부른다. 다른 곳에서 쓸 계획은 없다. 알맞은 선택은?</p><div class="opts">
+        <button class="opt" data-correct>함수를 바로 부른다</button>
+        <button class="opt">MCP 서버를 셋 만든다</button>
+        <button class="opt">A2A로 맡긴다</button>
+      </div><div class="quiz-exp">규약은 낯선 상대와 말할 때 값을 한다. 되는 길이 있으면 그대로 둔다. (1, 12장)</div></div>
+      <div class="quiz-q"><p>2. JSON-RPC에서 답이 요청과 뒤섞여 왔다. 짝을 찾는 열쇠는?</p><div class="opts">
+        <button class="opt">온 차례</button>
+        <button class="opt">method의 이름</button>
+        <button class="opt" data-correct>id</button>
+      </div><div class="quiz-exp">id가 같은 것끼리 짝이다. id가 없는 알림에는 답이 없다. (2장)</div></div>
+      <div class="quiz-q"><p>3. 2026-07-28 판 MCP에서 장바구니처럼 여러 번에 걸친 상태는 어디에 두나?</p><div class="opts">
+        <button class="opt">Mcp-Session-Id 머리</button>
+        <button class="opt" data-correct>서버가 만든 손잡이를 도구의 인자로 넘긴다</button>
+        <button class="opt">initialize의 답</button>
+      </div><div class="quiz-exp">세션과 악수가 사라졌다. 손잡이는 평범한 문자열 인자다. (4장)</div></div>
+      <div class="quiz-q"><p>4. A2A로 맡긴 작업이 <code>TASK_STATE_INPUT_REQUIRED</code>가 되었다. 할 일은?</p><div class="opts">
+        <button class="opt">실패로 적고 새로 맡긴다</button>
+        <button class="opt">끝날 때까지 기다리기만 한다</button>
+        <button class="opt" data-correct>같은 작업에 모자란 것을 알려 준다</button>
+      </div><div class="quiz-exp">멈춘 것이지 끝난 것이 아니다. 답을 주면 이어 간다. (5장)</div></div>
+      <div class="quiz-q"><p>5. 명함의 칸 차례만 바뀌었는데 서명이 그대로 맞다. 까닭은?</p><div class="opts">
+        <button class="opt" data-correct>서명하기 전에 정해진 꼴(JCS)로 정리하기 때문</button>
+        <button class="opt">서명은 이름 칸만 보기 때문</button>
+        <button class="opt">차례가 바뀌면 원래 검사하지 않기 때문</button>
+      </div><div class="quiz-exp">차례와 띄어쓰기의 차이는 정리하며 사라진다. 값이 바뀌면 깨진다. (6장)</div></div>
+      <div class="quiz-q"><p>6. A2UI가 HTML 대신 선언을 보내는 가장 큰 까닭은?</p><div class="opts">
+        <button class="opt">글자 수가 늘 적어서</button>
+        <button class="opt" data-correct>화면이 아는 부품만 그려서 낯선 코드가 돌지 않게</button>
+        <button class="opt">색을 더 많이 쓸 수 있어서</button>
+      </div><div class="quiz-exp">목록에 있는 부품만 그린다. 코드는 건너오지 않는다. (7장)</div></div>
+      <div class="quiz-q"><p>7. 에디터에서 허락 창이 뜬 채로 턴을 멈췄다. 에디터가 보낼 답은?</p><div class="opts">
+        <button class="opt">allow_once</button>
+        <button class="opt">reject_once</button>
+        <button class="opt" data-correct>cancelled</button>
+      </div><div class="quiz-exp">사람이 고른 답이 아니라 물음이 거두어진 것이다. (8장)</div></div>
+      <div class="quiz-q"><p>8. 가게와 능력을 맞췄더니 계산대가 빠졌다. 계산대에 기대던 할인은?</p><div class="opts">
+        <button class="opt" data-correct>함께 빠진다</button>
+        <button class="opt">할인만 남는다</button>
+        <button class="opt">가게가 정한다</button>
+      </div><div class="quiz-exp">부모가 없는 확장은 쳐낸다. (9장)</div></div>
+      <div class="quiz-q"><p>9. AP2의 열린 위임장을 주운 다른 에이전트가 쓰지 못하는 까닭은?</p><div class="opts">
+        <button class="opt">금액이 작아서</button>
+        <button class="opt" data-correct>위임장 안에 일할 에이전트의 열쇠가 적혀 있어서</button>
+        <button class="opt">가게가 이름을 외우고 있어서</button>
+      </div><div class="quiz-exp">cnf에 적힌 열쇠로만 닫을 수 있다. (10장)</div></div>
+      <div class="quiz-q"><p>10. 도구, 웹훅, 토큰을 모두 따로 점검해 문제가 없었다. 그래도 남는 일은?</p><div class="opts">
+        <button class="opt">없다</button>
+        <button class="opt">판 번호를 지운다</button>
+        <button class="opt" data-correct>규약과 규약 사이의 이음매를 점검한다</button>
+      </div><div class="quiz-exp">이었을 때만 나타나는 실패가 있고, 맡은 쪽이 정해져 있지 않다. (11장)</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>MCP, <a href="https://modelcontextprotocol.io/specification/versioning">Versioning</a>. 판의 이름은 날짜다</li>
+      <li>Agentic Commerce Protocol, <a href="https://github.com/agentic-commerce-protocol/agentic-commerce-protocol/tree/main/spec">규격 저장소의 판 목록</a>. 2026-12-20에 세었다</li>
+      <li>MCP, <a href="https://modelcontextprotocol.io/specification/2026-07-28/changelog">Key Changes(2026-07-28)</a></li>
+      <li>Model Context Protocol Blog, <a href="https://blog.modelcontextprotocol.io/posts/mcp-release-cycle/">MCP release cycle</a>(2026-11-11)</li>
+      <li>MCP, <a href="https://modelcontextprotocol.io/community/feature-lifecycle">Feature lifecycle</a>. 폐기 예고부터 적어도 열두 달</li>
+      <li>IETF, <a href="https://datatracker.ietf.org/wg/agentproto/about/">AGENTPROTO 작업반</a>(2026-10-08 승인)</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 기록만 보고 규약 맞히기 ---------------- */
+HS.sortGame({ root: "sim-log", prefix: "lg", names: { mcp: "MCP", a2a: "A2A", ui: "화면 규약", ed: "에디터 규약", shop: "가게 규약", pay: "지갑 규약" }, cards: [
+  ["POST /mcp  Mcp-Method: tools/call  Mcp-Name: book_trip", "mcp", "도구의 이름이 머리에 실렸다. 2026-07-28 판의 MCP다. (3장)"],
+  ["GET /.well-known/agent-card.json  200", "a2a", "에이전트의 명함을 읽었다. 첫 만남의 편지다. (5, 6장)"],
+  ["{\"type\": \"STATE_DELTA\", \"delta\": [{\"op\": \"replace\", \"path\": \"/trip/status\"}]}", "ui", "AG-UI가 화면의 상태를 조금 고쳤다. (7장)"],
+  ["{\"method\": \"session/update\", \"params\": {\"update\": {\"sessionUpdate\": \"tool_call\"}}}", "ed", "에이전트가 에디터에 도구를 부르겠다고 알렸다. (8장)"],
+  ["{\"status\": \"requires_escalation\", \"continue_url\": \"https://…\"}", "shop", "계산대가 사람을 불렀다. (9장)"],
+  ["HTTP/1.1 402 Payment Required  PAYMENT-REQUIRED: eyJ4NDAy…", "pay", "서버가 값을 불렀다. x402다. (10장)"],
+  ["{\"resultType\": \"input_required\", \"requestState\": \"…\"}", "mcp", "MCP 서버가 되물었다. 상태는 손님이 들고 다닌다. (4장)"],
+  ["{\"task\": {\"id\": \"task-9\", \"status\": {\"state\": \"TASK_STATE_INPUT_REQUIRED\"}}}", "a2a", "맡긴 작업이 물음을 기다린다. (5장)"],
+  ["{\"createSurface\": {\"surfaceId\": \"trip_1\", \"catalogId\": \"…\"}}", "ui", "A2UI가 화면 하나를 선언으로 열었다. (7장)"],
+  ["{\"vct\": \"mandate.payment.1\", \"transaction_id\": \"3WiK…\"}", "pay", "닫힌 결제 위임장이다. AP2다. (10장)"],
+  ["{\"stopReason\": \"cancelled\"}", "ed", "사람이 턴을 멈췄다. (8장)"],
+  ["UCP-Agent: profile=\"https://agent.example/profile.json\"", "shop", "에이전트가 자기 프로필을 가게에 알렸다. (9장)"],
+] });
+
+/* ---------------- 2. 옛 MCP 요청을 새 판으로 고치기 ---------------- */
+(function () {
+  const NS = HS.mcp.NS, V = HS.mcp.V, FIX = [["ver", "머리의 판을 새것으로", "MCP-Protocol-Version", /MCP-Protocol-Version|Unsupported/], ["meth", "할 일의 이름을 머리에", "Mcp-Method", /Mcp-Method/], ["name", "도구의 이름을 머리에", "Mcp-Name", /Mcp-Name/], ["meta", "판과 능력을 본문에", "params._meta", /_meta/], ["sess", "세션 번호를 뺀다", "Mcp-Session-Id", null], ["init", "악수를 하지 않는다", "initialize", null]], on = new Set();
+  const serve = HS.mcp.server({ name: "calendar", tools: [{ name: "calendar_free", description: "빈 날을 찾는다", inputSchema: { type: "object", properties: { week: { type: "string" } }, required: ["week"] }, run: () => "2027-01-06, 2027-01-07" }] });
+  /** 고친 것들(Set)로 요청을 짠다 */
+  HS.migrate = (f) => {
+    const full = HS.mcp.request(3, "tools/call", { name: "calendar_free", arguments: { week: "2027-W01" } }), h = { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": f.has("ver") ? V : "2025-11-25" }; if (!f.has("sess")) h["Mcp-Session-Id"] = "1868a90c-…"; if (f.has("meth")) h["Mcp-Method"] = "tools/call"; if (f.has("name")) h["Mcp-Name"] = "calendar_free";
+    const body = { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "calendar_free", arguments: { week: "2027-W01" }, ...(f.has("meta") ? { _meta: full.body.params._meta } : {}) } }, req = { line: "POST /mcp HTTP/1.1", headers: h, body }; return { req, res: serve(req) };
+  };
+  HS.migrateNext = (f) => { const { res } = HS.migrate(f); if (!res.body.error) return (FIX.find((x) => !f.has(x[0])) || [])[0]; const m = res.body.error.message, hit = FIX.find((x) => x[3] && !f.has(x[0]) && x[3].test(m)); return hit ? hit[0] : null; };
+  HS.el("mg-c").innerHTML = FIX.map(([k, t, c]) => `<label><input type="checkbox" value="${k}"><span>${t}<br><code>${c}</code></span></label>`).join(""); const boxes = HS.$$("input", HS.el("mg-c"));
+  function run() {
+    const { req, res } = HS.migrate(on), e = res.body.error, left = FIX.filter((x) => !on.has(x[0])); boxes.forEach((b) => (b.checked = on.has(b.value)));
+    HS.el("mg-q").innerHTML = HS.http({ ...req, k: "agent", marks: ["_meta"], hm: { "Mcp-Session-Id": "bad", ...(on.has("ver") ? {} : { "MCP-Protocol-Version": "bad" }), ...(on.has("meth") ? { "Mcp-Method": "chg" } : {}), ...(on.has("name") ? { "Mcp-Name": "chg" } : {}) } }); HS.el("mg-r").innerHTML = HS.http({ line: res.line, body: e ? { error: e } : { result: { resultType: res.body.result.resultType, content: res.body.result.content } }, k: e ? "risk" : "ok", marks: ["message"] });
+    const v = HS.el("mg-v"); v.style.setProperty("--k", `var(--${e ? "guard" : left.length ? "accent-2" : "env"})`); v.innerHTML = e ? "<b>✕ 서버가 받지 않았다.</b> 오류의 글이 다음에 고칠 것을 가리킨다." : left.length ? `<b>! 답은 왔지만 끝이 아니다.</b> ${left.map((x) => x[1]).join(", ")}. 서버는 탓하지 않는다.` : "<b>✓ 다 옮겼다.</b> 이 요청은 어느 서버에 닿아도 된다.";
+    HS.set("mg-o1", String(res.status), e ? "bad" : "good"); HS.set("mg-o2", left.length + "가지", left.length ? "warn" : "good"); HS.set("mg-o3", on.has("init") ? "1통" : "3통", on.has("init") ? "good" : ""); HS.set("mg-o4", on.has("sess") && on.has("init") && !e ? "그렇다" : "아니다", on.has("sess") && on.has("init") && !e ? "good" : "warn");
+  }
+  boxes.forEach((b) => b.addEventListener("change", () => { if (b.checked) on.add(b.value); else on.delete(b.value); run(); })); HS.el("mg-n").addEventListener("click", () => { const k = HS.migrateNext(on); if (k) on.add(k); run(); }); HS.el("mg-z").addEventListener("click", () => { on.clear(); run(); }); run();
+})();
+
+/* ---------------- 3. 지금 채택해도 될까 ---------------- */
+(function () {
+  const TAU = 12, END = 24, yrs = (a) => (Date.parse("2026-12-20") - Date.parse(a)) / 864e5 / 365.25, REAL = HS.realRate = { mcp: 4 / yrs("2024-11-05"), acps: 4 / yrs("2025-09-29") };
+  /** m달 기다렸다 쓸 때 두 해 동안 드는 날: 놓치는 이득 + 고치는 일 */
+  HS.adopt = (r, c, b, a) => { const k = c * (a ? 0.3 : 1) * r / 12, cost = (m) => b * m + k * TAU * (Math.exp(-m / TAU) - Math.exp(-END / TAU)), best = k <= b ? 0 : Math.min(END, TAU * Math.log(k / b)); return { cost, best, n: (m) => (r / 12) * TAU * (Math.exp(-m / TAU) - Math.exp(-END / TAU)) }; };
+  const a = HS.seg("ad-a", () => up()), g = () => HS.adopt(HS.val("ad-r"), HS.val("ad-c"), HS.val("ad-b"), a() === "yes"); HS.el("ad-p").innerHTML = `<button class="btn" data-v="${REAL.mcp.toFixed(1)}">MCP의 값</button><button class="btn" data-v="${REAL.acps.toFixed(1)}">상거래 ACP의 값</button>`;
+  const cv = HS.canvas("ad-cv", { height: 300, draw(c, w, h) {
+    const o = g(), L = 42, R = w - 12, T = 30, B = h - 40, xs = Array.from({ length: 49 }, (_, i) => i / 2), mx = Math.max(...xs.map(o.cost)) * 1.12 || 1, X = (m) => L + (m / END) * (R - L), Y = (v) => B - (v / mx) * (B - T), b = HS.val("ad-b");
+    c.lineWidth = 1; [0, 0.25, 0.5, 0.75, 1].forEach((p) => { c.strokeStyle = HS.alpha(HS.col("axis"), 0.3); c.beginPath(); c.moveTo(L, Y(mx * p)); c.lineTo(R, Y(mx * p)); c.stroke(); HS.text(c, HS.fmt(mx * p, 0), L - 6, Y(mx * p), { size: 11, align: "right", color: HS.col("text-faint") }); }); [0, 6, 12, 18, 24].forEach((m) => HS.text(c, m ? m + "달 뒤" : "지금", X(m), B + 16, { size: 11, align: m === 0 ? "left" : m === END ? "right" : "center", color: HS.col("text-faint") })); HS.text(c, "두 해 동안 드는 날", L, 12, { size: 12, weight: 700 });
+    HS.line(c, xs.map((m) => [X(m), Y(b * m)]), HS.col("accent-2"), 1.8, [5, 4]); HS.line(c, xs.map((m) => [X(m), Y(o.cost(m) - b * m)]), HS.col("state"), 1.8, [5, 4]); HS.line(c, xs.map((m) => [X(m), Y(o.cost(m))]), HS.col("accent"), 2.8); const x = X(o.best), y = Y(o.cost(o.best)); c.fillStyle = HS.col("bg-elev"); c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); c.fillStyle = HS.col("env"); c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill();
+    const q = [["더한 값", "accent"], ["놓치는 이득", "accent-2"], ["고치는 일", "state"]]; let lx = L; q.forEach(([t, k]) => { c.fillStyle = HS.col(k); c.fillRect(lx, h - 10, 12, 4); HS.text(c, t, lx + 16, h - 8, { size: 10.5, color: HS.col("text-dim") }); lx += 22 + HS.textW(c, t, { size: 10.5 }) + 6; });
+  } });
+  function up() { const o = g(), m = o.best; HS.set("ad-o1", m < 0.5 ? "지금" : Math.round(m) + "달 뒤", m < 0.5 ? "good" : m > 15 ? "bad" : "warn"); HS.set("ad-o2", HS.fmt(o.cost(0), 1) + "일"); HS.set("ad-o3", HS.fmt(o.cost(m), 1) + "일", "good"); HS.set("ad-o4", HS.fmt(o.n(0), 1) + "번"); HS.$$("button", HS.el("ad-p")).forEach((b) => b.classList.toggle("primary", +b.dataset.v === HS.val("ad-r"))); cv.redraw(); }
+  HS.$$("button", HS.el("ad-p")).forEach((b) => b.addEventListener("click", () => { const r = HS.el("ad-r"); r.value = b.dataset.v; r.dispatchEvent(new Event("input", { bubbles: true })); })); HS.wire(["ad-r", "ad-c", "ad-b"], up);
+})();
+
+/* ---------------- 4. 규약 층 쌓기 플레이그라운드 ---------------- */
+(function () {
+  const L = [["나", "me", "나"], ["내 에이전트", "agent", "AI"], ["도구 서버", "ctx", "도구"], ["여행사", "peer", "여행"], ["지갑", "risk", "지갑"]], G = [["print", "도구 정의의 지문", (o) => o.t === "mcp"], ["aud", "토큰의 받는 쪽 확인", (o) => o.t === "mcp" || o.a === "a2a" || o.s !== "none"], ["card", "명함의 서명 확인", (o) => o.a === "a2a"], ["hook", "웹훅 주소 검사", (o) => o.a === "a2a"], ["cap", "쓸 돈의 한도", (o) => o.w !== "none"], ["seam", "이음매의 권한과 기록", (o, n) => n > 1]];
+  const TOOLS = [{ name: "calendar_free", description: "그 주의 빈 날을 찾는다", inputSchema: { type: "object", properties: { week: { type: "string", pattern: "^\\d{4}-W\\d{2}$" } }, required: ["week"], additionalProperties: false }, run: () => ({ free: ["2027-01-06", "2027-01-07"] }) }], CARD = { name: "부산여행사 에이전트", description: "국내 열차와 숙소를 예약한다.", version: "2.3.0", supportedInterfaces: [{ url: "https://busan-travel.example/a2a", protocolBinding: "JSONRPC", protocolVersion: "1.0" }], capabilities: { streaming: true, pushNotifications: true }, defaultInputModes: ["text/plain"], defaultOutputModes: ["application/json"], skills: [{ id: "book_trip", name: "출장 잡기", description: "날짜와 도시를 받아 예약한다.", tags: ["출장"] }] };
+  HS.sumFits = (T) => T.filter((x) => x.type !== "total").reduce((a, x) => a + x.amount, 0) === (T.find((x) => x.type === "total") || {}).amount;
+  HS.mandateFits = (o, c) => o.constraints.every((k) => k.type === "payment.amount_range" ? c.payment_amount.currency === k.currency && c.payment_amount.amount >= k.min && c.payment_amount.amount <= k.max : k.type === "payment.allowed_payees" ? k.allowed.some((p) => p.name === c.payee.name) : false);
+  /** 고른 규약으로 출장 한 건의 편지를 만들고, 앞 장의 검사기로 하나씩 확인한다 */
+  HS.tower = (o) => {
+    const S = [], used = [], warn = []; let pass = 0, n = 1; const A = (a, b, lab, k, cap, x, ok) => { S.push({ a, b, lab, k, cap: cap + (ok === undefined ? "" : ok ? " <b>검사 통과.</b>" : " <b>검사에서 걸렸다.</b>"), ...x, checked: ok !== undefined }); if (ok) pass++; }, rpc = (m) => !HS.rpc(m).errs.length;
+    A(0, 1, "출장 잡아 줘", "me", "사람의 말이다. 규약이 없다.", { d: "다음 주 부산 출장 잡아 줘" });
+    if (o.t === "mcp") { used.push("mcp"); const q = HS.mcp.request(n++, "tools/call", { name: "calendar_free", arguments: { week: "2027-W01" } }), r = HS.mcp.server({ name: "calendar", tools: TOOLS })(q); A(1, 2, "빈 날 찾기", "agent", "MCP로 도구를 부른다.", { h: HS.http({ ...q, k: "agent" }) }, !HS.mcp.check(q).bad); A(2, 1, "6일과 7일", "ctx", "도구의 답이다.", { h: HS.http({ line: r.line, body: r.body, k: "ok" }) }, !r.body.error && !r.body.result.isError && rpc(r.body)); }
+    if (o.a === "a2a") { used.push("a2a"); A(1, 3, "명함 읽기", "agent", "처음 만난 상대의 명함을 본다.", { d: CARD, marks: ["supportedInterfaces"] }, HS.a2a.card(CARD).ok); const m = { jsonrpc: "2.0", id: n++, method: "SendMessage", params: { message: { messageId: "m-1", contextId: "ctx-7", role: "ROLE_USER", parts: [{ text: "1월 6일에서 7일, 서울-부산 1박. 25만 원 이하" }] } } }, t = { jsonrpc: "2.0", id: m.id, result: { task: { id: "task-9", contextId: "ctx-7", status: { state: "TASK_STATE_COMPLETED" }, artifacts: [{ artifactId: "a-1", parts: [{ data: { train: "08:00", hotel: "해운대", total: 214000 } }] }] } } }; A(1, 3, "일을 맡긴다", "agent", "A2A로 다른 에이전트에게 맡긴다.", { d: m, marks: ["method"] }, rpc(m)); A(3, 1, "여정 한 벌", "peer", "맡긴 일이 끝났다.", { d: t, marks: ["state"] }, rpc(t) && HS.a2a.end(t.result.task.status.state)); }
+    if (o.s === "ucp") { used.push("ucp"); const C = "dev.ucp.shopping.checkout", v = { v: ["2026-08-25"] }, g = HS.shop.negotiate({ [C]: v, "dev.ucp.shopping.discount": { ...v, ext: C } }, { [C]: v }); A(1, 3, "능력 맞추기", "agent", "UCP 프로필을 읽고 교집합을 구한다.", { d: { line: "GET /.well-known/ucp", active: g.active }, marks: ["active"] }, C in g.active); A(1, 3, "계산대 열기", "agent", "UCP로 계산대를 연다.", { h: HS.http({ line: "POST /checkout-sessions HTTP/1.1", headers: { "UCP-Agent": 'profile="https://agent.example/profile.json"' }, body: { line_items: [{ item: { id: "busan-1n-rail" }, quantity: 1 }], buyer: { email: "jisu@example.com" } }, k: "agent" }) }); const s = { id: "chk_31", status: "ready_for_complete", currency: "KRW", totals: [{ type: "subtotal", amount: 214000 }, { type: "total", amount: 214000 }], messages: [] }; A(3, 1, "준비됨", "peer", "값과 상태가 온다. 합이 맞는지 다시 센다.", { d: s, marks: ["status"] }, HS.sumFits(s.totals) && s.status === "ready_for_complete"); }
+    if (o.s === "acps") { used.push("acps"); A(1, 3, "계산대 열기", "agent", "상거래 ACP로 계산대를 연다.", { h: HS.http({ line: "POST /checkout_sessions HTTP/1.1", headers: { "API-Version": "2026-04-17", "Idempotency-Key": "idem-1" }, body: { items: [{ id: "busan-1n-rail", quantity: 1 }] }, k: "agent" }) }); const s = { id: "chk_31", status: "ready_for_payment", currency: "krw", totals: [{ type: "subtotal", amount: 214000 }, { type: "total", amount: 214000 }] }; A(3, 1, "준비됨", "peer", "값과 상태가 온다. 합이 맞는지 다시 센다.", { d: s, marks: ["status"] }, HS.sumFits(s.totals) && s.status === "ready_for_payment"); }
+    if (o.w === "token") { const V = HS.shop.vault(), T0 = Date.parse("2027-01-04T10:00:00+09:00"), al = { reason: "one_time", max_amount: 214000, currency: "krw", checkout_session_id: "chk_31", merchant_id: "busan-travel", expires_at: T0 + 18e5 }, id = V.issue(al), r = V.charge(id, { amount: 214000, currency: "krw", merchant_id: "busan-travel", checkout_session_id: "chk_31", now: T0 + 6e4 }, "idem-2"); A(1, 4, "한도 걸기", "agent", "한 번, 이 가게에서, 이 금액까지.", { d: { allowance: { ...al, expires_at: "2027-01-04T10:30:00+09:00" } }, marks: ["max_amount"] }); A(4, 1, "토큰", "risk", "카드 대신 토큰이 온다.", { d: { id, status: r.code } }, r.ok); if (o.s !== "acps") warn.push("한도 토큰은 상거래 ACP가 정한 방식이다. 다른 가게 규약과 쓰려면 결제사의 지원을 먼저 본다."); }
+    if (o.w === "ap2") { used.push("ap2"); const O = { vct: "mandate.payment.open.1", constraints: [{ type: "payment.amount_range", currency: "KRW", min: 0, max: 250000 }, { type: "payment.allowed_payees", allowed: [{ name: "부산여행사" }] }] }, C = { vct: "mandate.payment.1", transaction_id: "…계산서의 해시", payment_amount: { amount: 214000, currency: "KRW" }, payee: { name: "부산여행사" } }; A(0, 1, "조건에 서명", "me", "25만 원까지, 이 여행사에서만.", { d: O, marks: ["max"] }); A(1, 4, "닫힌 위임장", "agent", "이번 계산서 하나에 묶는다. 조건을 하나씩 대 본다.", { d: C, marks: ["amount"] }, HS.mandateFits(O, C)); A(4, 1, "결제 영수증", "risk", "받아들였다는 서명이 온다.", { d: { status: "Success", iss: "https://wallet.example", iat: 1798770600, reference: "…닫힌 위임장의 해시", payment_id: "pay_31", psp_confirmation_id: "…", network_confirmation_id: "…" }, marks: ["status", "reference"] }); if (o.s === "none") warn.push("AP2는 가게 규약 안에서 도는 보안 층이다. 계산서를 내줄 가게 규약이 없다."); }
+    if (o.w === "x402") { used.push("x402"); const q = HS.x402.need(10000); A(1, 3, "자료 요청", "agent", "값이 붙은 자료를 부탁한다.", { h: HS.http({ line: "GET /premium-data HTTP/1.1", headers: { Host: "api.example.com" }, k: "agent" }) }); A(3, 1, "402", "me", "0.01달러를 부른다.", { h: HS.http({ line: "HTTP/1.1 402 Payment Required", headers: { "PAYMENT-REQUIRED": HS.x402.b64(q).slice(0, 40) + "…" }, body: { accepts: [{ scheme: q.accepts[0].scheme, amount: q.accepts[0].amount, network: q.accepts[0].network }] }, k: "accent-2" }) }, q.x402Version === 2 && q.accepts.length > 0); A(1, 4, "서명", "agent", "한도 안이면 서명한다.", { d: { value: "10000", validBefore: "60초 뒤", nonce: "0x…" } }, +q.accepts[0].amount <= 20000); A(3, 1, "자료와 영수증", "ok", "자료를 받았다.", { d: { success: true, transaction: "0x…", network: q.accepts[0].network } }); if (o.s !== "none") warn.push("x402는 작은 자료값에 맞는다. 환불과 배송이 있는 거래는 가게 규약의 결제가 낫다."); }
+    const sum = o.a === "a2a" || o.s !== "none" ? "부산 1박, 214,000원" : o.w === "x402" ? "유료 자료를 읽었어요" : o.t === "mcp" ? "6일과 7일이 비었어요" : "언제가 좋으세요?";
+    if (o.u === "agui") { used.push("agui"); const p = HS.patch({ trip: { status: "찾는 중" } }, [{ op: "replace", path: "/trip/status", value: sum }]); A(1, 0, "상태 고치기", "agent", "AG-UI 이벤트로 화면을 바꾼다.", { d: { type: "STATE_DELTA", delta: [{ op: "replace", path: "/trip/status", value: sum }] }, marks: ["delta"] }, p.ok && p.doc.trip.status === sum); } else if (o.u === "a2ui") { used.push("a2ui"); const M = [{ version: "1.0", createSurface: { surfaceId: "trip_1", catalogId: HS.a2ui.CAT } }, { version: "1.0", updateComponents: { surfaceId: "trip_1", components: [{ id: "root", component: "Text", text: sum }] } }], s = HS.a2ui.make(), ok = M.map((m) => s.apply(m).ok).every(Boolean); A(1, 0, "화면 선언", "agent", "A2UI로 보여 줄 것을 적어 보낸다.", { d: M[1], marks: ["components"] }, ok); } else A(1, 0, "답", "agent", "그냥 글로 답한다. 규약이 없다.", { d: sum });
+    return { S, pass, all: S.filter((x) => x.checked).length, used, warn, seams: (used.length * (used.length - 1)) / 2 };
+  };
+  const PRE = [["출장 비서", { u: "agui", t: "mcp", a: "a2a", s: "ucp", w: "ap2" }], ["혼자 쓰는 도우미", { u: "text", t: "mcp", a: "none", s: "none", w: "none" }], ["쇼핑 도우미", { u: "a2ui", t: "none", a: "none", s: "acps", w: "token" }], ["자료 사는 봇", { u: "text", t: "none", a: "none", s: "none", w: "x402" }]]; HS.towerPre = PRE;
+  const K = ["u", "t", "a", "s", "w"], seg = {}; let seq = null, quiet = true; K.forEach((k) => (seg[k] = HS.seg("pl-" + k, () => { if (!quiet) up(); }))); const opt = () => Object.fromEntries(K.map((k) => [k, seg[k]()]));
+  HS.el("pl-p").innerHTML = PRE.map((p, i) => `<button class="btn" data-i="${i}">${p[0]}</button>`).join(""); HS.el("pl-g").innerHTML = G.map(([k, t]) => `<label><input type="checkbox" value="${k}"><span>${t}</span></label>`).join(""); const boxes = HS.$$("input", HS.el("pl-g")); boxes.forEach((b) => b.addEventListener("change", () => up(true)));
+  HS.$$("button", HS.el("pl-p")).forEach((b) => b.addEventListener("click", () => { quiet = true; Object.entries(PRE[+b.dataset.i][1]).forEach(([k, v]) => { const x = HS.$$("button", HS.el("pl-" + k)).find((y) => y.dataset.v === v); if (x) x.click(); }); quiet = false; up(); }));
+  let T = null; function up(keep) {
+    const o = opt(); T = HS.tower(o); const need = G.filter((x) => x[2](o, T.used.length)), on = boxes.filter((b) => b.checked).map((b) => b.value), open = need.filter((x) => !on.includes(x[0])); boxes.forEach((b) => (b.closest("label").style.opacity = need.some((x) => x[0] === b.value) ? 1 : 0.45));
+    const rows = T.used.map((id) => { const s = HS.spec(id); return [s.stage === "stable" ? "ok" : "warn", `${s.name} ${s.ver}`, `${HS.STAGE[s.stage]}. ${s.does}`]; }); T.warn.forEach((x) => rows.push(["warn", "맞물림", x])); open.forEach((x) => rows.push(["no", "막지 않은 문", x[1]])); if (!T.used.length) rows.push(["ok", "규약 없음", "글과 함수만으로 되는 일이다."]); if (!open.length && T.used.length) rows.push(["ok", "문마다 방어가 있다", need.map((x) => x[1]).join(", ")]); HS.el("pl-d").innerHTML = HS.checks(rows);
+    HS.$$("button", HS.el("pl-p")).forEach((b, i) => b.classList.toggle("primary", K.every((k) => PRE[i][1][k] === o[k]))); HS.set("pl-o1", T.S.length + "통"); HS.set("pl-o2", `${T.pass} / ${T.all}`, T.pass === T.all ? "good" : "bad"); HS.set("pl-o3", `${T.used.length}개, ${T.seams}곳`); HS.set("pl-o4", open.length + "곳", open.length ? "bad" : "good"); if (!keep) { if (seq) { seq.load(T.S); seq.go(0); } else seq = HS.sequence({ p: "pl", sim: "sim-play", lanes: L, steps: T.S, rowH: 27, onShow() {} }); }
+  } quiet = false; up();
+})();
+
+/* ---------------- 용어집 ---------------- */
+(function () { const num = Object.fromEntries(HS.CHAPTERS.map((c) => [c.slug, c.num])), q = HS.el("gl-q"); function list() { const v = q.value.trim().toLowerCase(), L = HS.GLOSSARY.filter((g) => !v || (g[0] + " " + g[1] + " " + g[2]).toLowerCase().includes(v)); HS.el("gloss").innerHTML = L.length ? L.map(([t, en, d, s]) => `<div><a href="${s}.html"><b>${HS.esc(t)}</b></a> <small style="color:var(--text-faint)">${HS.esc(en)} · ${+num[s]}장</small><p>${HS.esc(d)}</p></div>`).join("") : "<div><p>찾는 낱말이 없다. 다른 말로 찾아보자.</p></div>"; } q.addEventListener("input", list); list(); })();
+</script>
+</body>
+</html>

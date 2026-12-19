@@ -1,0 +1,14 @@
+{
+  "title": "에이전트 프로토콜 교과서",
+  "topic": "인공지능",
+  "description": "MCP, A2A, AG-UI, ACP, UCP, AP2, x402. 이름도 비슷한 이 규약들은 각각 누구와 말할 때 쓸까요? 출장 예약 한 건이 화면과 도구, 다른 에이전트, 가게와 지갑을 지나는 길을 따라가며, 편지를 직접 조립하고, 서명하고, 일부러 망가뜨려 봅니다. 악수를 없앤 MCP, 작업을 맡기는 A2A, 선언으로 그리는 화면, 위임장과 402 결제, 이음매의 위험과 방어까지 애니메이션 도해와 실험으로 배웁니다.",
+  "published": true,
+  "format": "custom",
+  "cover": "cover.svg",
+  "details": ["12개 장", "48개 실험", "3D 규약의 탑"],
+  "links": [
+    {"label": "출장 한 건, 규약 다섯", "href": "chapters/stack.html#sim-trip", "kind": "첫 실험"},
+    {"label": "브라우저 안의 MCP 서버", "href": "chapters/mcp.html#sim-server", "kind": "실제 계산"},
+    {"label": "규약 층 쌓기 플레이그라운드", "href": "chapters/design.html#sim-play", "kind": "종합"}
+  ]
+}

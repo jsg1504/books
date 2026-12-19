@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>돈을 옮기는 규약: AP2, x402, 카드망 · HandshakeBook</title>
+<meta name="description" content="에이전트가 돈을 내는 규약 AP2와 x402. 402 응답에 서명을 달아 영수증까지 받고, 열린 위임장과 닫힌 위임장을 진짜 서명으로 만들고, 필요한 칸만 보여 주고, 사용량 숫자를 걸러 읽는다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/proto.js"></script>
+<style>
+.mdj b { font-size: 13.5px; color: var(--text-dim); } .mdj .jsonbox, .mdj .ckl { margin-top: 6px; }
+.sdl { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px; margin-top: 14px; } .sdl button { text-align: left; border: 1px solid var(--border); border-left: 4px solid var(--user); background: var(--bg); color: var(--text); border-radius: 10px; padding: 9px 12px; cursor: pointer; font: inherit; min-width: 0; } .sdl button[aria-pressed="true"] { border-left-color: var(--env); background: color-mix(in srgb, var(--env) 8%, var(--bg-elev)); }
+.sdl b { font-size: 14.5px; } .sdl small { display: block; font-size: 12px; color: var(--text-dim); } .sdl code { display: block; font-size: 11px; color: var(--text-faint); background: none; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
+</head>
+<body data-root="../" data-chapter="pay">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 10</div>
+    <h1>돈을 옮기는 규약: AP2, x402, 카드망</h1>
+    <p class="lead">에이전트가 낸 돈을 나중에 “나는 시킨 적 없다”고 하면 무엇이 증거가 될까? 이 장에서는 서버가 “돈 내세요”라고 답하는 규약과, 맡기고 떠난 사람의 뜻을 종이로 남기는 규약을 실제 서명으로 만들어 본다. 돈은 한 푼도 움직이지 않는다.</p>
+    <ul class="objectives">
+      <li>결제 규약의 세 갈래가 각각 무엇을 증명하는지 말할 수 있다.</li>
+      <li>x402의 요구서, 서명, 영수증의 흐름과 막히는 까닭을 설명할 수 있다.</li>
+      <li>열린 위임장과 닫힌 위임장의 사슬을 확인할 수 있다.</li>
+      <li>사용량 숫자를 보고 무엇을 셌고 무엇을 뺐는지 물을 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="paths">
+    <h2>돈 앞에서 증명할 세 가지</h2>
+    <p>사람이 물건을 살 때는 얼굴과 카드와 “확인” 단추가 증거다. 에이전트가 사면 세 가지가 흐려진다. <b>누가</b> 왔나, <b>무엇을 허락받았나</b>, <b>돈은 어떻게 건너가나</b>. 2025년과 2026년에 나온 결제 규약들은 저마다 이 가운데 하나를 붙잡았다. 그래서 서로 대신하기보다 겹쳐 쓴다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 262" role="img" aria-label="결제 규약의 세 갈래. 누가 왔나에 답하는 카드사의 신원 규약, 무엇을 허락받았나에 답하는 AP2 위임장, 돈이 어떻게 건너가나에 답하는 x402와 MPP. 세 갈래는 한 거래에 함께 쓸 수 있다.">
+        
+        <g transform="translate(20,24)"><rect width="262" height="150" rx="12" class="soft-tool"/><text x="131" y="53" text-anchor="middle" class="t-b">누가 왔나</text><text x="131" y="71" text-anchor="middle" class="t-dim">이 손님은 등록된 에이전트다</text><text x="131" y="89" text-anchor="middle" class="t-dim">Visa Trusted Agent Protocol</text><text x="131" y="107" text-anchor="middle" class="t-dim">Mastercard Agent Pay</text></g><g transform="translate(299,24)"><rect width="262" height="150" rx="12" class="f-acc2-soft"/><text x="131" y="62" text-anchor="middle" class="t-b">무엇을 허락받았나</text><text x="131" y="80" text-anchor="middle" class="t-dim">사람이 여기까지 허락했다</text><text x="131" y="98" text-anchor="middle" class="t-dim">AP2: 구매 위임장, 결제 위임장</text></g><g transform="translate(578,24)"><rect width="262" height="150" rx="12" class="soft-env"/><text x="131" y="62" text-anchor="middle" class="t-b">어떻게 건너가나</text><text x="131" y="80" text-anchor="middle" class="t-dim">요청에 돈을 붙여 보낸다</text><text x="131" y="98" text-anchor="middle" class="t-dim">x402, MPP</text></g><path d="M151 190V214H709V190M430 190V214" fill="none" stroke="var(--axis)" stroke-width="1.6"/><text x="430" y="238" text-anchor="middle" class="t-dim">한 거래에 함께 쓸 수 있다</text>
+    
+      </svg>
+      <figcaption><b>그림 10-1.</b> Visa의 규약은 에이전트가 서명을 달아 가게에 자기를 밝히는 틀이고,<sup class="ref"><a href="#sources">1</a></sup> AP2는 사람의 허락을 증거로 남기는 틀이며,<sup class="ref"><a href="#sources">2</a></sup> x402는 웹 요청 한 번에 돈을 싣는 틀이다.<sup class="ref"><a href="#sources">3</a></sup></figcaption>
+    </figure>
+    <div class="twrap"><table class="tbl"><thead><tr><th>규약</th><th>나온 때와 지금</th><th>돈의 종류</th></tr></thead><tbody>
+      <tr><td><b>AP2</b></td><td>2025년 9월 구글 발표. v0.2는 2026-04-28, 같은 날 FIDO 얼라이언스에 기부한다고 밝혔다<sup class="ref"><a href="#sources">4</a></sup></td><td>가리지 않는다</td></tr>
+      <tr><td><b>x402</b></td><td>2025년 5월 시작. 판 2는 2025년 12월. 재단은 2026년 7월 조직 40곳으로 문을 열었다<sup class="ref"><a href="#sources">5</a></sup></td><td>주로 스테이블코인</td></tr>
+      <tr><td><b>MPP</b></td><td>2026년 3월 Stripe와 Tempo. 402를 같이 쓰지만 편지는 다르다<sup class="ref"><a href="#sources">6</a></sup></td><td>스테이블코인과 카드</td></tr>
+    </tbody></table></div>
+    <p>한국에서는 2026년 3월 Mastercard가 인천공항에서 서울 호텔까지 차를 예약하고 결제하는 첫 실거래를 알렸다.<sup class="ref"><a href="#sources">7</a></sup> 시범과 기술 검증 소식은 여럿이지만, 2026년 12월 20일까지 찾아본 바로는 누구나 쓰는 정식 서비스를 확인하지 못했다.</p>
+  </section>
+
+  <section id="pay402">
+    <h2>서버가 “돈 내세요”라고 답한다</h2>
+    <p>웹에는 1990년대부터 비어 있던 번호가 하나 있다. <code>402 Payment Required</code>. <span class="term">x402</span><span class="en">HTTP 402 payments</span>는 그 자리를 쓴다. 돈 없이 물으면 서버가 402와 값을 돌려주고, 에이전트가 서명을 달아 다시 묻는다.<sup class="ref"><a href="#sources">3</a></sup> 계정을 만들 필요도, 카드를 등록할 필요도 없다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 250" role="img" aria-label="x402의 흐름. 에이전트가 요청하면 서버가 402와 요구서를 준다. 에이전트가 서명을 달아 다시 요청하면 서버가 퍼실리테이터에게 확인을 맡기고, 자료를 준비한 뒤 결산을 맡기고, 자료와 영수증을 함께 돌려준다.">
+        <defs><marker id="a102-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker><marker id="a102-accent-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent-2)"/></marker><marker id="a102-tool" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--tool)"/></marker><marker id="a102-env" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--env)"/></marker></defs>
+        <g transform="translate(20,20)"><rect width="150" height="44" rx="12" class="f-acc-soft"/><text x="75" y="27" text-anchor="middle" class="t-b">에이전트</text></g><g transform="translate(355,20)"><rect width="150" height="44" rx="12" class="soft-tool"/><text x="75" y="27" text-anchor="middle" class="t-b">자료 서버</text></g><g transform="translate(690,20)"><rect width="150" height="44" rx="12" class="soft-env"/><text x="75" y="27" text-anchor="middle" class="t-b">퍼실리테이터</text></g><path d="M95 68V240M430 68V240M765 68V240" class="s-dash"/>
+        <path d="M99 92H426" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a102-accent)"/><text x="262" y="84" text-anchor="middle" class="t-dim">1. 자료 주세요</text><path d="M426 118H99" fill="none" stroke="var(--accent-2)" stroke-width="1.8" marker-end="url(#a102-accent-2)"/><text x="262" y="110" text-anchor="middle" class="t-dim">2. 402, 값은 이만큼(PAYMENT-REQUIRED)</text><path d="M99 148H426" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a102-accent)"/><text x="262" y="140" text-anchor="middle" class="t-dim">3. 서명을 달아 다시(PAYMENT-SIGNATURE)</text>
+        <path d="M434 166H761" fill="none" stroke="var(--tool)" stroke-width="1.8" marker-end="url(#a102-tool)"/><text x="598" y="158" text-anchor="middle" class="t-dim">4. 이 서명 맞나(/verify)</text><path d="M434 204H761" fill="none" stroke="var(--tool)" stroke-width="1.8" marker-end="url(#a102-tool)"/><text x="598" y="196" text-anchor="middle" class="t-dim">5. 돈을 옮겨 달라(/settle)</text><path d="M426 230H99" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a102-env)"/><text x="262" y="222" text-anchor="middle" class="t-dim">6. 자료와 영수증(PAYMENT-RESPONSE)</text>
+    
+      </svg>
+      <figcaption><b>그림 10-2.</b> <span class="term">퍼실리테이터</span><span class="en">facilitator</span>는 서명을 확인하고 블록체인에 올리는 일을 대신한다. 서버가 직접 해도 된다.</figcaption>
+    </figure>
+    <div class="formula"><div class="eq">수수료의 몫 = ( <var>고정액</var> + <var>비율</var> × 값 ) ÷ 값</div>
+      <div class="where">Stripe가 공개한 미국 카드 요금은 2.9%에 0.30달러를 더한다.<sup class="ref"><a href="#sources">8</a></sup> 0.01달러짜리 자료라면 수수료가 값의 약 30배다. 값이 100달러면 3.2%다. 아주 작은 돈이 카드로 다니기 어려운 까닭이 여기에 있다.</div></div>
+    <div class="sim" id="sim-402">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>402에서 영수증까지</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row"><label class="ctrl"><span>자료 한 건의 값(백만분의 1 USDC) <output id="xf-p-out"></output></span><input type="range" id="xf-p" min="1000" max="100000" step="1000" value="10000"></label><label class="ctrl"><span>내가 정한 한 건의 한도 <output id="xf-c-out"></output></span><input type="range" id="xf-c" min="1000" max="100000" step="1000" value="20000"></label></div>
+        <div class="btns" id="xf-b" style="margin:12px 0"></div>
+        <div class="verdict" id="xf-v" style="margin-bottom:12px"></div>
+        <div class="stage even"><div id="xf-q"></div><div id="xf-r"></div></div><div id="xf-l" style="margin-top:10px"></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">지갑에 남은 돈</span><span class="v" id="xf-o1">—</span></div><div class="stat"><span class="k">받은 자료</span><span class="v" id="xf-o2">—</span></div><div class="stat"><span class="k">막힌 시도</span><span class="v" id="xf-o3">—</span></div><div class="stat"><span class="k">이 값을 카드로 낸다면 수수료는</span><span class="v" id="xf-o4">—</span></div></div>
+      <div class="sim-note">브라우저가 열쇠를 만들어 진짜로 서명하고 확인한다. 다만 실제 망에는 닿지 않고, 이더리움의 서명 방식 대신 P-256을 쓴다. ① “자료 요청”, “서명해서 다시”의 차례로 눌러 보자. 머리에 실린 긴 글자는 JSON을 base64로 바꾼 것이다. ② “같은 서명 또 쓰기”는 일회용 번호에서 막힌다. ③ “값을 깎아 보내기”는 서명이 맞아도 금액에서 막힌다. ④ 값을 한도보다 올리면 에이전트가 <b>서명하지 않는다.</b> 규격은 쓸 돈의 관리를 다루지 않으므로<sup class="ref"><a href="#sources">3</a></sup> 이 한도는 만드는 사람의 몫이다.</div>
+    </div>
+  </section>
+
+  <section id="mandate">
+    <h2>맡기고 떠날 때 남기는 종이</h2>
+    <p>“표가 나오면 25만 원 안에서 사 줘.” 이렇게 맡기고 자리를 뜨면, 나중에 무엇이 증거일까? AP2는 <span class="term">위임장</span><span class="en">mandate</span>을 두 종류 쓴다. 무엇을 사는지 적은 <b>구매 위임장</b>은 가게가 보고, 얼마를 누구에게 내는지 적은 <b>결제 위임장</b>은 카드 쪽이 본다. 둘 다 두 상태가 있다.<sup class="ref"><a href="#sources">9</a></sup></p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 262" role="img" aria-label="열린 위임장과 닫힌 위임장의 사슬. 사람이 믿는 화면에서 조건에 서명하면 열린 위임장이 되고, 그 안에 에이전트의 열쇠가 적힌다. 가게가 계산서에 서명하면 에이전트가 그 계산서의 해시를 담은 닫힌 위임장에 서명한다. 받는 쪽은 사슬 전체를 확인하고 영수증을 준다.">
+        <defs><marker id="a103-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker><marker id="a103-env" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--env)"/></marker><marker id="a103-tool" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--tool)"/></marker></defs>
+        <g transform="translate(20,32)"><rect width="236" height="118" rx="12" class="f-acc2-soft"/><text x="118" y="37" text-anchor="middle" class="t-b">열린 위임장</text><text x="118" y="55" text-anchor="middle" class="t-dim">조건: 가게, 물건, 25만 원까지</text><text x="118" y="73" text-anchor="middle" class="t-dim">일할 에이전트의 열쇠</text><text x="118" y="91" text-anchor="middle" class="t-dim">사람이 서명</text></g><g transform="translate(312,32)"><rect width="236" height="118" rx="12" class="f-acc-soft"/><text x="118" y="46" text-anchor="middle" class="t-b">닫힌 위임장</text><text x="118" y="64" text-anchor="middle" class="t-dim">계산서의 해시, 214,000원</text><text x="118" y="82" text-anchor="middle" class="t-dim">에이전트가 서명</text></g><g transform="translate(604,32)"><rect width="236" height="118" rx="12" class="soft-env"/><text x="118" y="46" text-anchor="middle" class="t-b">영수증</text><text x="118" y="64" text-anchor="middle" class="t-dim">받아들였나, 거절했나</text><text x="118" y="82" text-anchor="middle" class="t-dim">받은 쪽이 서명</text></g>
+        <path d="M260 91H308" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#a103-accent)"/><text x="284" y="80" text-anchor="middle" class="t-dim">cnf</text><path d="M552 91H600" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a103-env)"/><g transform="translate(312,194)"><rect width="236" height="48" rx="12" class="soft-tool"/><text x="118" y="20" text-anchor="middle" class="t-b">계산서(checkout_jwt)</text><text x="118" y="38" text-anchor="middle" class="t-dim">가게가 서명</text></g><path d="M430 190V154" fill="none" stroke="var(--tool)" stroke-width="1.8" marker-end="url(#a103-tool)"/><text x="138" y="176" text-anchor="middle" class="t-dim">떠나기 전에</text><text x="722" y="176" text-anchor="middle" class="t-dim">나중에 다툴 때의 증거</text>
+    
+      </svg>
+      <figcaption><b>그림 10-3.</b> 사람이 화면 앞에 있으면 열린 위임장 없이 닫힌 위임장에 바로 서명한다. 떠나 있으면 에이전트가 대신 닫되, 사람이 적은 조건을 벗어날 수 없다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-mandate">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>열린 위임장과 닫힌 위임장</h3></div>
+      <div class="sim-body side">
+        <div><div class="verdict" id="md-v" style="margin-bottom:12px"></div>
+          <div class="stage even mdj"><div><b>사람이 서명한 조건</b><div class="jsonbox sm" id="md-a"></div></div><div><b>이번 거래에 묶은 것</b><div class="jsonbox sm" id="md-b"></div></div></div>
+          <div class="stage even mdj" style="margin-top:12px"><div><b>가게의 확인</b><div id="md-s"></div></div><div><b>카드 쪽의 확인</b><div id="md-p"></div></div></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>사람은</span><div class="seg" id="md-w"><button data-v="away" class="on">맡기고 떠났다</button><button data-v="here">화면 앞에 있다</button></div></div>
+          <label class="ctrl"><span>허락한 금액(원) <output id="md-m-out"></output></span><input type="range" id="md-m" min="150000" max="350000" step="1000" value="250000"></label>
+          <label class="ctrl"><span>계산서의 금액(원) <output id="md-t-out"></output></span><input type="range" id="md-t" min="150000" max="350000" step="1000" value="214000"></label>
+          <div class="ctrl"><span>어디서 사나</span><div class="seg" id="md-g"><button data-v="right" class="on">부산여행사</button><button data-v="other">다른 여행사</button></div></div>
+          <div class="ctrl"><span>누가 닫나</span><div class="seg" id="md-k"><button data-v="agent" class="on">맡긴 에이전트</button><button data-v="bad">엉뚱한 에이전트</button></div></div>
+          <div class="btns"><button class="btn primary" id="md-go">내고 확인받기</button><button class="btn" id="md-x">서명한 뒤 금액 고치기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">통과한 확인</span><span class="v" id="md-o1">—</span></div><div class="stat"><span class="k">받아들인 거래</span><span class="v" id="md-o2">—</span></div><div class="stat"><span class="k">서명한 사람</span><span class="v" id="md-o3">—</span></div><div class="stat"><span class="k">조건을 정한 사람</span><span class="v" id="md-o4">—</span></div></div>
+      <div class="sim-note">서명과 해시는 진짜다. 실제 규격은 이 글을 SD-JWT라는 봉투에 담는데, 그것은 다음 실험에서 다룬다. ① 기본값으로 “내고 확인받기”를 누르면 모두 통과한다. ② 한 번 더 누르면 카드 쪽이 막는다. 규격은 거절을 받기 전에는 같은 열린 위임장을 또 내지 말라고 에이전트에게 정하는데,<sup class="ref"><a href="#sources">2</a></sup> 이 실험의 카드 쪽은 본 위임장을 기억해 스스로도 막는다. ③ 금액을 30만 원으로 올리면 서명은 다 맞는데 <b>금액 범위</b>에서 막힌다. ④ “엉뚱한 에이전트”가 닫으면 열린 위임장에 적힌 열쇠와 맞지 않는다. 위임장을 주워도 쓸 수 없는 까닭이다.</div>
+    </div>
+    <div class="callout"><b class="h">옛 이름에 속지 말자</b>2025년의 글에는 Intent, Cart, Payment라는 세 위임장이 나온다. v0.2는 이를 Checkout과 Payment 둘로 정리하고 각각 열림과 닫힘을 두었다.<sup class="ref"><a href="#sources">2</a></sup> 예제를 베끼기 전에 <code>vct</code>의 값을 보자. <code>mandate.checkout.1</code>처럼 판까지 붙은 글자가 정확히 같아야 한다.</div>
+  </section>
+
+  <section id="sd">
+    <h2>필요한 칸만 보여 준다</h2>
+    <p>열린 위임장에는 허락한 가게의 목록이 들어간다. 가게 A에 낼 때 “B와 C도 생각하고 있다”까지 보여 줄 까닭은 없다. 그런데 칸을 지우면 사람의 서명이 깨진다. <span class="term">선택 공개</span><span class="en">SD-JWT, RFC 9901</span>는 이 둘을 함께 푼다. 값이 아니라 <b>값의 해시</b>에 서명하고, 보여 줄 값만 따로 건넨다.<sup class="ref"><a href="#sources">10</a></sup></p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 232" role="img" aria-label="선택 공개의 원리. 값에 임의의 소금을 붙여 조각을 만들고, 조각의 해시만 서명한 글에 넣는다. 보여 줄 조각만 건네면 받는 쪽이 해시를 다시 구해 맞춰 본다. 건네지 않은 칸은 해시로만 남는다.">
+        <defs><marker id="a104-accent-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent-2)"/></marker><marker id="a104-env" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--env)"/></marker><marker id="a104-user" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--user)"/></marker></defs>
+        <g transform="translate(20,34)"><rect width="200" height="66" rx="12" class="f-acc2-soft"/><text x="100" y="29" text-anchor="middle" class="t-b">조각</text><text x="100" y="47" text-anchor="middle" class="t-mono">[소금, “부산여행사”]</text></g><g transform="translate(20,132)"><rect width="200" height="66" rx="12" class="f-acc2-soft"/><text x="100" y="29" text-anchor="middle" class="t-b">조각</text><text x="100" y="47" text-anchor="middle" class="t-mono">[소금, “바다여행”]</text></g><g transform="translate(300,34)"><rect width="200" height="66" rx="12" class="soft-state"/><text x="100" y="29" text-anchor="middle" class="t-b">해시</text><text x="100" y="47" text-anchor="middle" class="t-mono">wH9k…</text></g><g transform="translate(300,132)"><rect width="200" height="66" rx="12" class="soft-state"/><text x="100" y="29" text-anchor="middle" class="t-b">해시</text><text x="100" y="47" text-anchor="middle" class="t-mono">Qz3r…</text></g><path d="M224 67H296" fill="none" stroke="var(--accent-2)" stroke-width="1.8" marker-end="url(#a104-accent-2)"/><path d="M224 165H296" fill="none" stroke="var(--accent-2)" stroke-width="1.8" marker-end="url(#a104-accent-2)"/>
+        <rect x="284" y="16" width="232" height="200" rx="16" fill="none" stroke="var(--accent-2)" stroke-width="1.6" stroke-dasharray="6 5"/><text x="400" y="116" text-anchor="middle" class="t-dim">사람이 서명하는 글</text>
+        <g transform="translate(600,34)"><rect width="240" height="66" rx="12" class="soft-env"/><text x="120" y="29" text-anchor="middle" class="t-b">보여 준 칸</text><text x="120" y="47" text-anchor="middle" class="t-dim">조각을 받아 해시를 맞춰 본다</text></g><g transform="translate(600,132)"><rect width="240" height="66" rx="12" class="soft-user"/><text x="120" y="29" text-anchor="middle" class="t-b">숨긴 칸</text><text x="120" y="47" text-anchor="middle" class="t-dim">해시만 보인다</text></g><path d="M520 67H596" fill="none" stroke="var(--env)" stroke-width="1.8" marker-end="url(#a104-env)"/><path d="M520 165H596" fill="none" stroke="var(--user)" stroke-width="1.8" marker-end="url(#a104-user)"/>
+    
+      </svg>
+      <figcaption><b>그림 10-4.</b> 소금은 칸마다 다른 임의의 글자다. 없으면 “부산여행사의 해시”를 미리 구해 두고 맞춰 볼 수 있다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-sd">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>필요한 칸만 보여 주기</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row"><div class="ctrl"><span>소금</span><div class="seg" id="sd-z"><button data-v="yes" class="on">칸마다 다르게</button><button data-v="no">넣지 않는다</button></div></div><div class="ctrl"><span>건네는 조각을</span><div class="seg" id="sd-e"><button data-v="as" class="on">그대로</button><button data-v="mod">몰래 고친다</button></div></div></div>
+        <div class="sdl" id="sd-l"></div>
+        <div class="stage even mdj" style="margin-top:12px"><div><b>가게가 받은 글</b><div class="jsonbox sm" id="sd-a"></div></div><div><b>조각을 끼운 뒤</b><div class="jsonbox sm" id="sd-b"></div></div></div>
+        <div class="verdict" id="sd-v" style="margin-top:12px"></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">보여 준 칸</span><span class="v" id="sd-o1">—</span></div><div class="stat"><span class="k">가게가 모르는 칸</span><span class="v" id="sd-o2">—</span></div><div class="stat"><span class="k">사람의 서명</span><span class="v" id="sd-o3">—</span></div><div class="stat"><span class="k">가게가 짐작으로 알아낸 칸</span><span class="v" id="sd-o4">—</span></div></div>
+      <div class="sim-note">RFC 9901의 계산 그대로다. ① 칸을 켜고 꺼도 사람의 서명은 늘 맞는다. 서명한 글은 바뀌지 않았다. ② “몰래 고친다”를 고르면 고친 조각의 해시가 목록에 없어 버려진다. ③ 모두 끄고 “소금을 넣지 않는다”를 골라 보자. 가게가 아는 이름 여섯을 해시해 보는 것만으로 숨긴 칸을 모두 알아낸다. 소금이 비밀을 지킨다. ④ 숨긴 칸이 <b>몇 개</b>인지는 그래도 보인다. RFC는 가짜 해시를 섞는 방법도 적어 두었다.</div>
+    </div>
+  </section>
+
+  <section id="volume">
+    <h2>숫자를 걸러 읽는다</h2>
+    <p>“에이전트가 이미 1억 번 결제했다.” 이런 제목을 보면 세 가지를 묻자. <b>무엇을 셌나, 무엇을 뺐나, 누가 셌나.</b> x402는 블록체인에 기록이 남아 누구나 셀 수 있지만, 기록에는 사람이 돌린 스크립트와 에이전트가 똑같이 찍힌다.</p>
+    <div class="sim" id="sim-volume">
+      <div class="sim-head"><span class="sim-tag">EXPLORER</span><h3>사용량 숫자 걸러 읽기</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="vo-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>무엇을 볼까</span><div class="seg" id="vo-m"><button data-v="rep" class="on">세 보고서</button><button data-v="fun">한 보고서의 거름망</button></div></div>
+          <label class="ctrl"><span>거름망 몇 겹 <output id="vo-k-out"></output></span><input type="range" id="vo-k" min="0" max="3" step="1" value="3"></label>
+          <div class="verdict" id="vo-v"></div>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">남은 금액</span><span class="v" id="vo-o1">—</span></div><div class="stat"><span class="k">처음에서 남은 몫</span><span class="v" id="vo-o2">—</span></div><div class="stat"><span class="k">한 건의 평균</span><span class="v" id="vo-o3">—</span></div><div class="stat"><span class="k">센 곳</span><span class="v" id="vo-o4">—</span></div></div>
+      <div class="sim-note">모두 보고서의 값이고, 평균과 몫만 이 책이 나누었다. ① 세 보고서는 기간도 거르는 법도 달라 줄 세울 수 없다. Chainalysis는 늘어난 거래의 많은 부분이 밈 코인 채굴이었다고 적었다.<sup class="ref"><a href="#sources">11</a></sup> Visa의 글은 Visa가 돈을 댄 연구다.<sup class="ref"><a href="#sources">12</a></sup> ② TRM의 거름망을 한 겹씩 씌워 보자. 5,270만 달러가 절반으로 줄고, 에이전트로 보이는 것은 많아야 7.5%, 엄하게 보면 0.6%다.<sup class="ref"><a href="#sources">13</a></sup> ③ 엄한 기준은 한 가지 값만 되풀이해 내는 에이전트를 놓칠 수 있다고 TRM도 밝힌다. 진짜 값은 아무도 모른다.</div>
+    </div>
+    <p>그렇다고 쓸모없다는 뜻은 아니다. 규약은 먼저 서고 쓰임은 나중에 온다. 다만 지금 채택을 정하는 사람이라면 “얼마나 많이 쓰나”보다 “내 손님이 쓰나”를 먼저 봐야 한다. 이 물음은 12장에서 다시 다룬다.</p>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>결제 규약은 세 물음에 답한다. 누가 왔나(카드사의 신원), 무엇을 허락받았나(AP2), 돈은 어떻게 건너가나(x402, MPP).</li>
+      <li>x402는 402와 요구서를 받고 서명을 달아 다시 묻는다. 일회용 번호와 유효 시간이 되풀이를 막는다.</li>
+      <li>AP2의 열린 위임장에는 사람의 조건과 에이전트의 열쇠가, 닫힌 위임장에는 정해진 계산서의 해시가 담긴다.</li>
+      <li>선택 공개는 값이 아니라 소금 친 해시에 서명한다. 보여 줄 칸만 건네도 서명은 그대로다.</li>
+      <li>거래 수는 에이전트 수가 아니다. 무엇을 셌고, 무엇을 뺐고, 누가 셌는지 묻는다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. x402에서 서명을 주운 사람이 똑같이 다시 보냈다. 무엇이 막나?</p><div class="opts">
+        <button class="opt">받는 주소</button>
+        <button class="opt" data-correct>일회용 번호(nonce)</button>
+        <button class="opt">서버의 비밀번호</button>
+      </div><div class="quiz-exp">한 번 쓴 번호는 다시 쓸 수 없다. 유효 시간도 겹으로 지킨다.</div></div>
+      <div class="quiz-q"><p>2. AP2에서 사람이 자리를 떠났을 때 닫힌 위임장에 서명하는 쪽은?</p><div class="opts">
+        <button class="opt" data-correct>열린 위임장에 열쇠가 적힌 에이전트</button>
+        <button class="opt">가게</button>
+        <button class="opt">아무나 먼저 온 에이전트</button>
+      </div><div class="quiz-exp">열린 위임장의 cnf에 적힌 열쇠로만 닫을 수 있다.</div></div>
+      <div class="quiz-q"><p>3. 구매 위임장과 결제 위임장이 같은 거래의 것인지 무엇으로 아나?</p><div class="opts">
+        <button class="opt">보낸 시각이 같아서</button>
+        <button class="opt">가게의 이름이 같아서</button>
+        <button class="opt" data-correct>계산서의 해시가 같아서</button>
+      </div><div class="quiz-exp">transaction_id와 checkout_hash는 같은 checkout_jwt의 해시다.</div></div>
+      <div class="quiz-q"><p>4. 선택 공개에서 소금을 빼면 생기는 문제는?</p><div class="opts">
+        <button class="opt">서명이 깨진다</button>
+        <button class="opt" data-correct>숨긴 값을 짐작해서 맞춰 볼 수 있다</button>
+        <button class="opt">글이 너무 길어진다</button>
+      </div><div class="quiz-exp">가능한 값이 몇 개뿐이면 모두 해시해 견줘 보면 된다.</div></div>
+      <div class="quiz-q"><p>5. “x402 누적 결제 1억 건”이라는 기사를 봤다. 바로 말할 수 있는 것은?</p><div class="opts">
+        <button class="opt">에이전트가 1억 번 샀다</button>
+        <button class="opt">한 달에 1억 건씩 늘고 있다</button>
+        <button class="opt" data-correct>무엇을 걸렀는지 모르면 에이전트의 몫은 알 수 없다</button>
+      </div><div class="quiz-exp">기록에는 스크립트, 시험, 투기가 똑같이 찍힌다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>Visa, <a href="https://corporate.visa.com/en/sites/visa-perspectives/newsroom/visa-unveils-trusted-agent-protocol-for-ai-commerce.html">Trusted Agent Protocol 발표</a>(2025-10-14)</li>
+      <li>AP2, <a href="https://github.com/google-agentic-commerce/AP2/blob/main/docs/ap2/specification.md">Specification v0.2</a>. 역할, 두 위임장, 확인 규칙</li>
+      <li>x402 Foundation, <a href="https://github.com/x402-foundation/x402/blob/main/specs/x402-specification-v2.md">x402 Specification v2</a>와 <a href="https://github.com/x402-foundation/x402/blob/main/specs/transports-v2/http.md">HTTP 전송</a>. 지갑 예산 관리는 범위 밖이라고 적는다</li>
+      <li>Google, <a href="https://blog.google/products-and-platforms/platforms/google-pay/agent-payments-protocol-fido-alliance/">AP2를 FIDO 얼라이언스에 기부</a>(2026-04-28)</li>
+      <li>Linux Foundation, <a href="https://www.linuxfoundation.org/press/linux-foundation-announces-operational-launch-of-x402-foundation-to-standardize-internet-native-payments-for-ai-agents-and-applications">x402 Foundation 출범</a>(2026-07-14)</li>
+      <li>Stripe, <a href="https://stripe.com/blog/machine-payments-protocol">Introducing the Machine Payments Protocol</a>(2026-03-18). 만든 쪽의 글이다</li>
+      <li>The Paypers, <a href="https://thepaypers.com/payments/news/mastercard-finalises-live-authenticated-agentic-transaction-in-south-korea">Mastercard의 한국 첫 에이전트 실거래</a>(2026-03-25)</li>
+      <li>Stripe, <a href="https://stripe.com/pricing">Pricing</a>. 2026-12-20에 본 미국 카드 요금</li>
+      <li>AP2, <a href="https://github.com/google-agentic-commerce/AP2/blob/main/docs/ap2/agent_authorization.md">Agent Authorization</a>과 <a href="https://github.com/google-agentic-commerce/AP2/blob/main/docs/ap2/payment_mandate.md">Payment Mandate</a></li>
+      <li>D. Fett 외, <a href="https://www.rfc-editor.org/rfc/rfc9901">RFC 9901: Selective Disclosure for JSON Web Tokens</a>(2025-11)</li>
+      <li>Chainalysis, <a href="https://www.chainalysis.com/blog/x402-agentic-payments-adoption/">Inside x402’s Path to Meaningful Adoption</a>(2026-06-03)</li>
+      <li>Visa, <a href="https://www.visa.com/en-us/thought-leadership/innovation/agentic-payments-from-the-ground-up">Agentic Payments from the Ground Up</a>. Artemis와 함께, Visa가 비용을 댄 연구</li>
+      <li>TRM Labs, <a href="https://www.trmlabs.com/trm-tech-blog/whos-actually-paying-measuring-ai-agent-payments-onchain">Who’s Actually Paying?</a>(2026-09-09)</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 402에서 영수증까지 ---------------- */
+(function () {
+  const X = HS.x402, NOW = 1798765200, say = (k, t) => { const v = HS.el("xf-v"); v.style.setProperty("--k", `var(--${k})`); v.innerHTML = t; }, cut = (s, n = 46) => (s.length > n ? s.slice(0, n) + "…" : s), usd = (a) => "$" + (a / 1e6).toFixed(a % 10000 ? 3 : 2);
+  const B = [["ask", "자료 요청"], ["pay", "서명해서 다시"], ["again", "같은 서명 또 쓰기"], ["less", "값을 깎아 보내기"], ["late", "2분 뒤에 보내기"], ["reset", "처음부터"]]; HS.el("xf-b").innerHTML = B.map(([k, t]) => `<button class="btn" data-k="${k}">${t}</button>`).join("");
+  let w = null, fac = null, need = null, last = null, got = 0, stop = 0, tick = 0; HS.cardFee = (p) => (0.3 + 0.029 * p) / p;
+  function stats() { const p = HS.val("xf-p") / 1e6, f = HS.cardFee(p); HS.set("xf-o1", w ? usd(w.bal) : "—"); HS.set("xf-o2", got + "건"); HS.set("xf-o3", stop + "번", stop ? "warn" : ""); HS.set("xf-o4", f > 1 ? `값의 ${HS.fmt(f, 0)}배` : HS.pct(f, 0), f > 0.2 ? "bad" : ""); }
+  const mark = (k) => HS.$$("button", HS.el("xf-b")).forEach((b) => b.classList.toggle("primary", b.dataset.k === k));
+  const req = (p) => { HS.el("xf-q").innerHTML = HS.http({ line: "GET /premium-data HTTP/1.1", headers: { Host: "api.example.com", ...(p ? { "PAYMENT-SIGNATURE": cut(X.b64(p)) } : {}) }, body: p ? { accepted: { scheme: "exact", amount: p.accepted.amount }, payload: { signature: cut(p.payload.signature, 30), authorization: { ...p.payload.authorization, from: cut(p.payload.authorization.from, 12), to: cut(p.payload.authorization.to, 12), nonce: cut(p.payload.authorization.nonce, 14) } } } : undefined, k: "agent", marks: ["value", "nonce"], hm: { "PAYMENT-SIGNATURE": "chg" } }); };
+  const res = (line, h, body, k, marks) => { HS.el("xf-r").innerHTML = HS.http({ line, headers: Object.fromEntries(Object.entries(h).map(([n, o]) => [n, cut(X.b64(o))])), body, k, marks, hm: { "PAYMENT-REQUIRED": "chg", "PAYMENT-RESPONSE": "chg" } }); };
+  const short = (n) => ({ ...n.accepts[0], asset: cut(n.accepts[0].asset, 12), payTo: cut(n.accepts[0].payTo, 12) });
+  function ask() { need = X.need(HS.val("xf-p")); req(null); res("HTTP/1.1 402 Payment Required", { "PAYMENT-REQUIRED": need }, { x402Version: 2, accepts: [short(need)] }, "accent-2", ["amount", "maxTimeoutSeconds"]); HS.el("xf-l").innerHTML = ""; say("accent-2", `<b>402. 값은 ${usd(HS.val("xf-p"))}다.</b> 요구서가 머리에 실려 왔다. 아래는 그것을 푼 것이다.`); mark("pay"); stats(); }
+  async function send(p, now, label) {
+    const my = ++tick, q = need.accepts[0], v = await fac.verify(p, q, now); if (my !== tick) return; req(p); HS.el("xf-l").innerHTML = HS.checks(v.rows);
+    if (!v.isValid) { stop++; res("HTTP/1.1 402 Payment Required", { "PAYMENT-REQUIRED": need }, { isValid: false, invalidReason: v.invalidReason }, "risk", ["invalidReason"]); say("guard", `<b>✕ ${label}</b> 퍼실리테이터가 걸러 냈고 돈은 움직이지 않았다.`); stats(); mark("reset"); return; }
+    const s = await fac.settle(p, q, now); if (my !== tick) return; got++; res("HTTP/1.1 200 OK", { "PAYMENT-RESPONSE": s }, { receipt: { ...s, transaction: cut(s.transaction, 18), payer: cut(s.payer, 12) }, data: "시장 자료…" }, "ok", ["transaction"]); say("env", `<b>✓ ${usd(+q.amount)}를 내고 자료를 받았다.</b> 확인하고, 자료를 준비하고, 결산하는 차례였다.`); stats(); mark("again");
+  }
+  async function act(k) {
+    if (!HS.hasCrypto) { say("accent-2", "<b>! 이 브라우저에서는 서명 기능을 쓸 수 없다.</b> https 주소에서 열어 보자."); return; }
+    if (k === "reset" || !w) { const my = ++tick, nw = await X.wallet(1000000); if (my !== tick) return; w = nw; fac = X.facilitator({ [w.addr]: w }); last = null; got = stop = 0; ask(); HS.el("xf-r").innerHTML = ""; say("accent", "<b>지갑을 새로 만들었다.</b> 1달러가 들어 있다. 먼저 자료를 요청해 보자."); mark("ask"); if (k === "reset") return; }
+    if (k === "ask") { ask(); return; } if (!need) ask(); const cap = HS.val("xf-c");
+    if (k === "again") { if (!last) { say("accent-2", "<b>! 아직 보낸 서명이 없다.</b> 먼저 서명해서 보내 보자."); return; } return send(last, NOW + 3, "벌써 쓴 일회용 번호다."); }
+    if (+need.accepts[0].amount !== HS.val("xf-p")) need = X.need(HS.val("xf-p")); const nd = k === "less" ? { ...need, accepts: [{ ...need.accepts[0], amount: String(Math.round(+need.accepts[0].amount / 2)) }] } : need, p = await X.pay(w, nd, NOW, cap);
+    if (p.refused) { tick++; stop++; req(null); HS.el("xf-l").innerHTML = ""; say("guard", `<b>✕ 에이전트가 서명하지 않았다.</b> 값 ${usd(HS.val("xf-p"))}가 한도 ${usd(cap)}보다 비싸다. 사람에게 물어볼 차례다.`); stats(); return; }
+    if (k === "pay") last = p.payload; return send(p.payload, k === "late" ? NOW + 120 : NOW + 2, k === "less" ? "절반만 내겠다는 서명이다." : k === "late" ? "서명의 유효 시간 60초가 지났다." : "받을 수 없는 서명이다.");
+  }
+  HS.x402act = act; HS.$$("button", HS.el("xf-b")).forEach((b) => b.addEventListener("click", () => act(b.dataset.k))); HS.wire(["xf-p", "xf-c"], (x) => { if (w) stats(); }); act("reset");
+})();
+
+/* ---------------- 2. 열린 위임장과 닫힌 위임장 ---------------- */
+(function () {
+  const A = HS.ap2, NOW = 1798765200, M = { right: { id: "m_busan", name: "부산여행사", website: "https://busan-travel.example" }, other: { id: "m_other", name: "다른 여행사", website: "https://other.example" } }, IT = { id: "busan-1n-rail", title: "부산 1박 + 열차" }, say = (k, t) => { const v = HS.el("md-v"); v.style.setProperty("--k", `var(--${k})`); v.innerHTML = t; };
+  let K = null, op = null, seen = new Set(), cnt = 0, sig = "", tick = 0, tm = 0, ready = false; const segs = {};
+  /** 조건 하나로 위임장을 만들고 확인까지 한다. 본문의 숫자 검산에도 쓴다 */
+  HS.mandateRun = async (o, st) => {
+    const now = NOW + 60, shop = K.shop, jwt = await A.checkout(shop, { merchant: M[o.g], item: IT.id, title: IT.title, total: o.t }), open = o.w === "away" ? st.open || (st.open = await A.open(K.user, K.agent, { merchants: [M.right], items: [IT], max: o.m, now: NOW, ttl: 86400 })) : null, key = o.w === "here" ? K.user : o.k === "bad" ? K.bad : K.agent, closed = await A.close(key, jwt, { merchant: M[o.g], total: o.t });
+    if (o.x) { const [h, p, s] = closed.p.split("."), b = JSON.parse(HS.unb64(p)); b.payment_amount.amount = o.t - 50000; closed.p = h + "." + HS.b64u(JSON.stringify(b)) + "." + s; }
+    return { open, closed, r: await A.verify({ open, closed, user: K.user, keys: [K.agent, K.bad], shop, now, seen: st.seen }) };
+  };
+  const opt = (x) => ({ w: segs.w(), m: HS.val("md-m"), t: HS.val("md-t"), g: segs.g(), k: segs.k(), x });
+  async function go(x, real) {
+    if (!HS.hasCrypto) { say("accent-2", "<b>! 이 브라우저에서는 서명 기능을 쓸 수 없다.</b> https 주소에서 열어 보자."); return; } const my = ++tick; if (!K) K = { user: await HS.keys(), agent: await HS.keys(), bad: await HS.keys(), shop: await HS.keys() }; if (my !== tick) return;
+    const o = opt(x), s = o.w + o.m; if (s !== sig) { sig = s; op = null; } if (!real) seen = new Set(); const st = { open: op, seen }, { open, closed, r } = await HS.mandateRun(o, st); if (my !== tick) return; op = st.open; if (!real) seen = new Set(); else if (r.ok) cnt++;
+    const C = (j) => { const b = A.body(j); if (b.checkout_jwt) b.checkout_jwt = "eyJ… (가게가 서명)"; if (b.cnf) b.cnf = { jwk: { kty: "EC", x: b.cnf.jwk.x.slice(0, 10) + "…" } }; ["checkout_hash", "transaction_id"].forEach((q) => b[q] && (b[q] = b[q].slice(0, 16) + "…")); (b.constraints || []).forEach((q) => q.conditional_transaction_id && (q.conditional_transaction_id = q.conditional_transaction_id.slice(0, 12) + "…")); return b; };
+    HS.el("md-a").innerHTML = open ? HS.json(C(open.p), ["max", "cnf"]) : "없다. 사람이 이번 거래를\n직접 보고 서명한다."; HS.el("md-b").innerHTML = HS.json(C(closed.p), ["amount", "transaction_id"]); HS.el("md-s").innerHTML = HS.checks(r.shop); HS.el("md-p").innerHTML = HS.checks(r.pay);
+    const all = [...r.shop, ...r.pay], bad = all.filter((q) => q[0] !== "ok"); HS.set("md-o1", `${all.length - bad.length} / ${all.length}`, bad.length ? "bad" : "good"); HS.set("md-o2", cnt + "건"); HS.set("md-o3", o.w === "here" ? "나" : o.k === "bad" ? "엉뚱한 에이전트" : "에이전트", o.w === "away" && o.k === "bad" ? "bad" : ""); HS.set("md-o4", "나");
+    say(bad.length ? "guard" : "env", bad.length ? `<b>✕ ${real ? "받아들이지 않았다" : "이대로 내면 막힌다"}.</b> ${HS.esc(bad[0][1])}: ${HS.esc(bad[0][2])}` : real ? "<b>✓ 가게와 카드 쪽이 모두 받아들였다.</b> 영수증이 나온다." : "<b>이대로 내면 통과한다.</b> “내고 확인받기”를 눌러 보자.");
+  }
+  segs.w = HS.seg("md-w", () => ready && go()); segs.g = HS.seg("md-g", () => ready && go()); segs.k = HS.seg("md-k", () => ready && go()); ready = true;
+  HS.el("md-go").addEventListener("click", () => go(false, true)); HS.el("md-x").addEventListener("click", () => go(true, true)); HS.wire(["md-m", "md-t"], () => { clearTimeout(tm); tm = setTimeout(() => go(), 60); }); HS.mandateReady = async () => { if (!K) K = { user: await HS.keys(), agent: await HS.keys(), bad: await HS.keys(), shop: await HS.keys() }; };
+})();
+
+/* ---------------- 3. 필요한 칸만 보여 주기 ---------------- */
+(function () {
+  const MS = [["부산여행사", "지금 사려는 곳"], ["바다여행", "값을 견주는 곳"], ["별빛투어", "지난달 다툰 곳"], ["산들여행", "친구의 가게"]], GUESS = ["부산여행사", "바다여행", "하늘투어", "별빛투어", "산들여행", "구름여행"], on = [true, false, false, false], say = (k, t) => { const v = HS.el("sd-v"); v.style.setProperty("--k", `var(--${k})`); v.innerHTML = t; };
+  let kp = null, salts = null, tick = 0; const z = HS.seg("sd-z", () => run()), e = HS.seg("sd-e", () => run());
+  HS.el("sd-l").innerHTML = MS.map(([n, t], i) => `<button data-i="${i}" aria-pressed="${on[i]}"><b>${n}</b><small>${t}</small><code></code></button>`).join("");
+  HS.$$("button", HS.el("sd-l")).forEach((b) => b.addEventListener("click", () => { const i = +b.dataset.i; on[i] = !on[i]; b.setAttribute("aria-pressed", on[i]); run(); }));
+  HS.sdRun = async (show, salted, mod) => {
+    if (!kp) { kp = await HS.keys(); salts = MS.map(() => HS.sd.salt()); } const its = []; for (let i = 0; i < MS.length; i++) its.push(await HS.sd.item({ name: MS[i][0] }, salted ? salts[i] : ""));
+    const body = { vct: "mandate.checkout.open.1", constraints: [{ type: "checkout.allowed_merchants", allowed: its.map((x) => ({ "...": x.dig })) }], _sd_alg: "sha-256" }, jws = await HS.jws.sign(kp, JSON.stringify(body)), ds = []; for (let i = 0; i < its.length; i++) if (show[i]) ds.push(mod && !ds.length ? HS.b64u(JSON.stringify([its[i].salt, { name: "내 가게" }])) : its[i].d);
+    const sig = await HS.jws.verify(kp, jws), r = await HS.sd.open(body, ds), known = []; for (const g of GUESS) { const d = (await HS.sd.item({ name: g }, "")).dig; its.forEach((x, i) => { if (x.dig === d && !show[i]) known.push(g); }); } return { its, body, ds, sig, r, known };
+  };
+  async function run() {
+    if (!HS.hasCrypto) { say("accent-2", "<b>! 이 브라우저에서는 서명 기능을 쓸 수 없다.</b> https 주소에서 열어 보자."); return; } const my = ++tick, x = await HS.sdRun(on, z() === "yes", e() === "mod"); if (my !== tick) return;
+    HS.$$("code", HS.el("sd-l")).forEach((c, i) => (c.textContent = (on[i] ? "보여 준다 " : "해시만 ") + x.its[i].dig.slice(0, 18) + "…")); const sh = JSON.parse(JSON.stringify(x.body)); sh.constraints[0].allowed.forEach((q) => (q["..."] = q["..."].slice(0, 22) + "…"));
+    HS.el("sd-a").innerHTML = HS.json(sh) + `\n\n조각 ${x.ds.length}개\n` + x.ds.map((d) => HS.esc(HS.unb64(d))).join("\n"); HS.el("sd-b").innerHTML = HS.json(x.r.doc, ["allowed"]);
+    const shown = x.r.doc.constraints[0].allowed.length; HS.set("sd-o1", shown + " / " + MS.length); HS.set("sd-o2", x.r.hidden - x.known.length + "개", x.r.hidden - x.known.length ? "good" : ""); HS.set("sd-o3", x.sig ? "맞다" : "틀리다", x.sig ? "good" : "bad"); HS.set("sd-o4", x.known.length + "개", x.known.length ? "bad" : "good");
+    if (x.r.stray) say("guard", "<b>✕ 고친 조각을 버렸다.</b> 그 조각의 해시는 사람이 서명한 글에 없다."); else if (x.known.length) say("guard", `<b>! 숨겼는데 들켰다.</b> 가게가 아는 이름을 하나씩 해시해 보고 ${x.known.join(", ")}를 알아냈다.`); else if (!shown) say("accent-2", "<b>보여 준 칸이 없다.</b> 규격은 드러난 가게가 하나도 없으면 조건을 채우지 못한 것으로 본다."); else say("env", `<b>✓ ${shown}칸을 확인했다.</b> 나머지 ${x.r.hidden}칸은 있다는 것만 안다.`);
+  } run();
+})();
+
+/* ---------------- 4. 사용량 숫자 걸러 읽기 ---------------- */
+(function () {
+  const R = [["Chainalysis", "2026년 1분기까지, Base만", 100, null, "거르지 않음"], ["Visa·Artemis", "2026-04-21까지", 109.6, 15.0, "짜고 한 거래와 시험을 뺌"], ["TRM Labs", "2026-09-09 글", 198.9, 52.7, "거르기 전"]], F = [["지나간 돈 모두", 52.7], ["스스로에게, 한두 곳의 대량, 손님 열 미만을 뺌", 25.62], ["에이전트로 볼 수도 있는 것(7.5%)", 25.62 * 0.075], ["에이전트로 보이는 것(0.6%)", 25.62 * 0.006]]; HS.volF = F.map((x) => x[1]); const m = HS.seg("vo-m", () => up()), T = (v) => (v >= 10 ? HS.fmt(v * 100, 0) + "만" : HS.fmt(v * 100, v < 1 ? 1 : 0) + "만") + " 달러";
+  const cv = HS.canvas("vo-cv", { height: 320, draw(c, w, h) {
+    const L = 12, W = w - 24; if (m() === "rep") { HS.text(c, "거래 수(백만 건)", L, 14, { size: 12, weight: 700 }); R.forEach(([n, t, q, d, f], i) => { const y = 34 + i * 92, k = ["user", "tool", "accent"][i], ww = (q / 210) * (W - 70); HS.text(c, n, L, y + 8, { size: 13, weight: 700 }); HS.text(c, t, w - L, y + 8, { size: 11, align: "right", color: HS.col("text-faint") }); c.fillStyle = HS.col(k); HS.rrect(c, L, y + 20, ww, 24, 5); c.fill(); HS.text(c, (i ? "" : ">") + HS.fmt(q, q % 1 ? 1 : 0), L + ww + 8, y + 32, { size: 12.5, mono: true, weight: 700 }); HS.text(c, d ? `${HS.fmt(d * 100, 0)}만 달러. ${f}` : `금액은 적지 않았다. ${f}`, L, y + 58, { size: 11.5, color: HS.col("text-dim") }); }); return; }
+    const n = HS.val("vo-k"); HS.text(c, "TRM Labs의 거름망(금액, 막대 길이는 로그)", L, 14, { size: 12, weight: 700 }); F.forEach(([t, v], i) => { const y = 34 + i * 70, on = i <= n, ww = Math.max(8, (Math.log10(v / 0.05) / Math.log10(52.7 / 0.05)) * (W - 100)); HS.text(c, t, L, y + 6, { size: 12, weight: i === n ? 700 : 400, color: HS.col(on ? "text" : "text-faint") }); c.fillStyle = HS.alpha(HS.col(i === n ? "accent" : "user"), on ? (i === n ? 1 : 0.45) : 0.12); HS.rrect(c, L, y + 18, ww, 24, 5); c.fill(); if (on) HS.text(c, T(v), L + ww + 8, y + 30, { size: 12, mono: true, weight: 700 }); });
+  } });
+  function up() { const f = m() === "fun", n = HS.val("vo-k"), v = F[n][1]; HS.el("vo-k").disabled = !f; HS.set("vo-o1", f ? T(v) : "견줄 수 없다"); HS.set("vo-o2", f ? HS.pct(v / 52.7, n > 1 ? 1 : 0) : "—"); HS.set("vo-o3", f ? (n ? "알 수 없다" : HS.fmt((52.7 / 198.9) * 100, 0) + "센트") : "14~26센트"); HS.set("vo-o4", f ? "TRM Labs" : "세 곳"); HS.el("vo-v").style.setProperty("--k", `var(--${f && n > 1 ? "accent-2" : "accent"})`); HS.el("vo-v").innerHTML = f ? ["<b>제목에 나오는 숫자다.</b> 누가 왜 냈는지는 모른다.", "<b>절반쯤이 사라졌다.</b> 장사로 보이는 것만 남겼다.", "<b>너그러운 기준.</b> 작은 돈을 여러 값으로 낸 손님을 센다.", "<b>엄한 기준.</b> 여러 달 이어졌고 등록됐거나 여러 가게에 낸 손님만 센다."][n] : "<b>같은 규약, 다른 숫자.</b> 기간, 망, 거르는 법이 다르다."; cv.redraw(); }
+  HS.wire(["vo-k"], up);
+})();
+</script>
+</body>
+</html>
