@@ -61,7 +61,10 @@ export async function page(b, { inject = "", keepTheme = !!process.env.KEEP_THEM
     async go(url) {
       const p = new Promise((r) => (loaded = r));
       await s("Page.navigate", { url });
-      await Promise.race([p, new Promise((r) => setTimeout(r, 15000))]);
+      // 쪽이 열리면 타이머를 치운다. 남겨 두면 일을 마친 스크립트가 15초 동안 끝나지 않는다
+      let t;
+      await Promise.race([p, new Promise((r) => (t = setTimeout(r, 15000)))]);
+      clearTimeout(t);
       await ev("document.fonts.ready.then(()=>1)");
       await new Promise((r) => setTimeout(r, 350));
     },
