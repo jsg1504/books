@@ -149,6 +149,8 @@ a:hover {
 }
 .blurb {
   align-self: center;
+  min-width: 0;
+  overflow-wrap: break-word;
   padding: clamp(23px, 4vw, 52px);
 }
 .topic {
