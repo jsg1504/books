@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>반응에서 배우기 · NudgeBook</title>
+<meta name="description" content="받아들임과 물리침에서 배우는 법. 헛말이 믿음을 깎는 과정, 톰슨 샘플링으로 말 걸 때 찾기, 침묵을 거절로 셀 때의 함정, 말로 고친 규칙의 범위를 실험한다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/week.js"></script>
+<style>
+  .rb { display: grid; gap: 8px; }
+  .rb button { font: inherit; font-size: 13.5px; text-align: left; padding: 10px 13px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); cursor: pointer; line-height: 1.5; }
+  .rb button.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+  .mut { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; font-size: 12.5px; }
+  .mut div { border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; line-height: 1.45; }
+  .mut div.m { border-style: dashed; color: var(--text-faint); text-decoration: line-through; }
+  .mut div.x { border: 2px solid var(--guard); color: var(--guard); text-decoration: line-through; }
+</style>
+</head>
+<body data-root="../" data-chapter="learn">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 09</div>
+    <h1>반응에서 배우기</h1>
+    <p class="lead">월요일의 하린은 알림이 뜰 때마다 들여다보았다. 수요일이 되자 보지도 않고 닫는다. 그사이 헛말이 많았기 때문이다. 목요일 14시 30분에 온 알림은 낯선 나라의 카드 결제였다. 하린은 그것도 닫았다. 에이전트는 이 “닫음”에서 무엇을 배워야 할까? 카드 알림이 필요 없다는 뜻은 아니다.</p>
+    <ul class="objectives">
+      <li>제안의 정확도가 사람의 반응률을 어떻게 끌고 가는지 설명할 수 있다.</li>
+      <li>탐험과 활용을 맞바꾸며 말 걸 때를 배우는 방법을 실험으로 보일 수 있다.</li>
+      <li>무응답과 말로 준 지시를 잘못 읽는 두 가지 길을 피할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="cry">
+    <h2>양치기 소년</h2>
+    <p>경보가 자주 틀리면 사람은 점점 덜 믿는다. 1995년의 실험에서 학생 138명에게 25%, 50%, 75%만 맞는 경보를 들려주었더니, 약 90%가 경보가 맞는 비율과 비슷한 비율로 반응했다.<sup class="ref"><a href="#sources">1</a></sup> 이것을 <span class="term">확률 맞추기</span><span class="en">probability matching</span>라고 한다. 절반만 맞는 에이전트의 말은 절반만 듣는다. 진짜 급한 말도 절반은 흘려듣는다.</p>
+    <p>자동화가 얼마나 맞아야 없는 것보다 나을까? 스무 편의 연구에서 서른다섯 점을 모은 2007년의 분석은 맞는 비율이 약 0.70 아래로 내려가면 자동화의 도움을 받는 쪽이 아예 없는 쪽보다 못했다고 정리했다.<sup class="ref"><a href="#sources">2</a></sup> 3장에서 본 모델들의 정밀도는 0.35에서 0.50이었다. 재는 방법이 달라 바로 견줄 수는 없지만 넉넉한 숫자는 아니다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 250" role="img" aria-label="헛말의 고리. 헛말이 늘면 믿음이 줄고, 덜 읽게 되고, 진짜 신호를 놓치고, 에이전트는 닫힘만 보고 필요를 잘못 배우고, 다시 헛말이 는다. 고리를 끊는 두 자리는 말하는 양을 줄이는 곳과 닫은 까닭을 묻는 곳이다.">
+        <defs><marker id="a91" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g text-anchor="middle"><g transform="translate(40,30)"><rect width="160" height="58" rx="10" class="soft-guard"/><text x="80" y="34" class="t-b">헛말이 는다</text></g><g transform="translate(290,30)"><rect width="160" height="58" rx="10" class="f-acc2-soft"/><text x="80" y="34" class="t-b">믿음이 준다</text></g><g transform="translate(540,30)"><rect width="180" height="58" rx="10" class="f-acc2-soft"/><text x="90" y="34" class="t-b">읽지 않고 닫는다</text></g>
+        <g transform="translate(540,150)"><rect width="180" height="58" rx="10" class="soft-guard"/><text x="90" y="34" class="t-b">진짜도 놓친다</text></g><g transform="translate(200,150)"><rect width="230" height="58" rx="10" class="soft-tool"/><text x="115" y="34" class="t-b">닫힘만 보고 잘못 배운다</text></g></g>
+      <g stroke="var(--axis)" stroke-width="1.6" fill="none"><path d="M202 59H284" marker-end="url(#a91)"/><path d="M452 59H534" marker-end="url(#a91)"/><path d="M630 90V144" marker-end="url(#a91)"/><path d="M538 179H436" marker-end="url(#a91)"/><path d="M198 179C130 176 118 140 119 94" marker-end="url(#a91)"/></g>
+      <text x="243" y="46" text-anchor="middle" class="t-dim">덜 말한다</text><text x="486" y="200" text-anchor="middle" class="t-dim">까닭을 묻는다</text><g stroke="var(--env)" stroke-width="3"><path d="M236 52L250 68M250 52L236 68"/><path d="M480 172L494 188M494 172L480 188"/></g>
+      </svg>
+      <figcaption><b>그림 9-1.</b> 헛말의 고리. 초록 가위표가 고리를 끊을 수 있는 자리다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-cry">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>믿음이 깎이고 돌아오는 시간</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="cr-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>처음 60번의 정밀도 <output id="cr-a-out"></output></span><input type="range" id="cr-a" min="0.1" max="1" step="0.05" value="0.4"></label>
+          <label class="ctrl"><span>고친 뒤의 정밀도 <output id="cr-b-out"></output></span><input type="range" id="cr-b" min="0.1" max="1" step="0.05" value="0.9"></label>
+          <label class="ctrl"><span>사람이 기억하는 횟수 <output id="cr-m-out"></output></span><input type="range" id="cr-m" min="3" max="40" step="1" value="12"></label>
+          <label class="ctrl"><span>닫은 알림을 돌아볼 확률 <output id="cr-w-out"></output></span><input type="range" id="cr-w" min="0" max="1" step="0.05" value="0.3"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">60번째의 반응률</span><span class="v" id="cr-o1">—</span></div>
+        <div class="stat"><span class="k">고치기 전에 흘려들은 진짜</span><span class="v" id="cr-o2">—</span></div>
+        <div class="stat"><span class="k">80%로 회복되기까지</span><span class="v" id="cr-o3">—</span></div>
+        <div class="stat"><span class="k">120번째의 반응률</span><span class="v" id="cr-o4">—</span></div>
+      </div>
+      <div class="sim-note">사람은 지금까지 겪은 정밀도만큼만 반응한다고 두었다. 앞 실험의 확률 맞추기를 빌린 모형이다. ① 기본값에서 60번째 반응률은 41%이고, 진짜 신호의 49%를 흘려듣는다. ② 60번째에 정밀도를 90%로 고쳐도 믿음은 25번이 지나야 80%로 돌아온다. ③ “돌아볼 확률”을 0으로 두어 보자. 닫은 알림이 맞았는지 영영 모르므로 회복이 29번으로 늦어진다. 고쳤다고 알려 주고, 닫은 것 가운데 맞았던 것을 나중에 보여 주는 일이 그래서 필요하다.</div>
+    </div>
+  </section>
+
+  <section id="bandit">
+    <h2>말 걸 때를 배우기</h2>
+    <p>하린이 언제 제안을 잘 받아 줄지 처음에는 모른다. 하루에 한 번 말할 수 있다면 어느 시간대를 고를까? 지금까지 가장 좋았던 때만 고르면 더 좋은 때를 영영 모르고, 골고루 시험만 하면 하린이 괴롭다. 이 줄다리기를 <span class="term">밴딧</span><span class="en">multi-armed bandit</span> 문제라고 한다.</p>
+    <p><span class="term">톰슨 샘플링</span><span class="en">Thompson sampling</span>은 시간대마다 “받아 줄 확률이 이쯤일 것”이라는 믿음을 분포로 들고 있다. 날마다 분포에서 하나씩 뽑아 가장 큰 쪽을 고른다. 잘 모르는 시간대는 분포가 넓어서 가끔 크게 뽑힌다. 그래서 저절로 시험해 보게 된다. 반응이 쌓이면 분포가 좁아지고 시험도 줄어든다.</p>
+    <div class="formula"><div class="eq">받아 줌: <var>a</var> ← <var>a</var> + 1 &nbsp;&nbsp; 물리침: <var>b</var> ← <var>b</var> + 1 &nbsp;&nbsp; 믿음은 Beta(<var>a</var>, <var>b</var>)</div>
+      <div class="where">처음에는 a = b = 1로 둔다. 0%부터 100%까지 고르게 열어 둔 셈이다. 분포의 가운데는 a ∕ (a + b)다.</div></div>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 226" role="img" aria-label="두 시간대의 믿음. 점심 뒤는 많이 물어보아 좁고 높은 봉우리가 60%쯤에 있다. 퇴근 전은 몇 번 안 물어보아 넓고 낮은 언덕이 40%쯤에 있다. 언덕의 오른쪽 끝이 봉우리보다 더 오른쪽까지 뻗어 있어 가끔 더 큰 값이 뽑힌다.">
+        <g transform="translate(80,14)"><path d="M0 160H700" stroke="var(--axis)" stroke-width="1.6"/><path d="M300 160C370 158 380 18 430 18S490 158 560 160Z" class="f-acc-soft"/><path d="M40 160C130 158 180 100 290 98S470 150 640 160Z" class="soft-tool"/>
+        <circle cx="436" cy="160" r="6" fill="var(--accent)"/><circle cx="530" cy="160" r="6" fill="var(--tool)"/><text x="478" y="40" class="t-b">점심 뒤, 40번 물어봄</text><text x="150" y="84" class="t-b">퇴근 전, 4번 물어봄</text><text x="546" y="146" class="t">이번에는 이쪽이 뽑혔다</text>
+        <g text-anchor="middle" class="t-mono"><text y="182">0%</text><text x="350" y="182">50%</text><text x="700" y="182">100%</text></g><text x="350" y="204" text-anchor="middle" class="t-dim">받아 줄 확률의 믿음</text></g>
+      </svg>
+      <figcaption><b>그림 9-2.</b> 잘 모르는 쪽은 언덕이 넓다. 점은 오늘 뽑힌 값이다. 모르는 만큼 가끔 이긴다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-bandit">
+      <div class="sim-head"><span class="sim-tag">실제 계산</span><h3>말 걸 때를 배우는 톰슨 샘플링</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="ba-cv"></canvas></div><div class="sim-view" style="margin-top:10px"><canvas id="ba-cv2"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>방법</span><div class="seg" id="ba-p"><button data-v="ts" class="on">톰슨 샘플링</button><button data-v="gr">지금까지 최고만</button><button data-v="rd">아무 때나</button></div></div>
+          <div class="btns"><button class="btn primary" id="ba-1">하루</button><button class="btn" id="ba-10">10일</button><button class="btn" id="ba-100">100일</button><button class="btn" id="ba-r">처음부터</button></div>
+          <label class="check"><input type="checkbox" id="ba-s"> 진짜 확률 보기</label>
+          <label class="ctrl"><span>옛 기억을 잊는 정도 <output id="ba-f-out"></output></span><input type="range" id="ba-f" min="0" max="0.1" step="0.01" value="0"></label>
+          <div class="btns"><button class="btn" id="ba-c">하린의 습관이 바뀐다</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">지난 날</span><span class="v" id="ba-o1">—</span></div>
+        <div class="stat"><span class="k">받아 준 비율</span><span class="v" id="ba-o2">—</span></div>
+        <div class="stat"><span class="k">가장 자주 고른 때</span><span class="v" id="ba-o3">—</span></div>
+        <div class="stat"><span class="k">놓친 받아 줌(후회)</span><span class="v" id="ba-o4">—</span></div>
+      </div>
+      <div class="sim-note">확률은 이 책이 정했고 배우는 과정은 실제 계산이다. ① 100일을 돌리면 막대가 점심 뒤로 몰린다. ② 뜻밖의 결과가 있다. 200번을 되풀이한 평균으로 100일 동안의 후회는 “최고만”이 8.2로 톰슨 샘플링의 12.4보다 작다(“아무 때나”는 28.2). 시험을 덜 하니 짧은 동안은 이득이다. 1,000일로 늘리면 54.2 대 24.8로 뒤집힌다. 첫인상이 나빠 엉뚱한 때에 눌러앉은 경우가 쌓이기 때문이다. 운이 나쁜 쪽 10%는 172까지 간다. ③ 300일을 배운 뒤 “하린의 습관이 바뀐다”를 누르자. 좋은 때가 퇴근 전으로 옮겨 갔는데도 옛 믿음에 붙들려, 다음 100일의 후회가 평균 35다. ④ 하루에 1%씩 잊게 두면 21로 준다.</div>
+    </div>
+    <p>사람을 두고 시험한다는 것을 잊으면 안 된다. 결제나 건강처럼 틀린 값이 큰 일은 시험의 대상에서 뺀다. 확률이 비슷해 보여도 규칙으로 못 박아 두는 편이 낫다.</p>
+  </section>
+
+  <section id="silence">
+    <h2>침묵은 거절일까</h2>
+    <p>하린이 알림을 누르지도 닫지도 않았다. 싫다는 뜻일까, 못 봤다는 뜻일까? 무응답을 모두 거절로 세면 바쁜 시간대는 늘 나쁜 시간대로 보인다. 정말 나쁜 때일 수도 있지만, 그때 온 소식이 나쁜 소식이었다고 배우면 엉뚱해진다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 220" role="img" aria-label="알림 백 개의 갈래. 본 것은 마흔 개, 못 본 것은 예순 개다. 본 것 가운데 스물여덟 개를 받아 주고 열두 개를 닫았다. 거절로 세면 받아 준 비율이 28퍼센트이고, 본 것만 세면 70퍼센트다.">
+        <g transform="translate(24,22)"><rect width="800" height="44" rx="8" class="soft-user"/><rect width="224" height="44" rx="8" class="soft-env"/><rect x="224" width="96" height="44" class="soft-guard"/><g text-anchor="middle" class="t-b"><text x="112" y="27">받아 줌 28</text><text x="272" y="27">닫음 12</text><text x="560" y="27">무응답 60</text></g>
+        <path d="M0 74V84H800V74" stroke="var(--guard)" fill="none" stroke-width="1.8"/><text x="560" y="106" text-anchor="middle" class="t">무응답도 거절로 세면 28 ∕ 100 = 28%</text><path d="M0 74V130H320V74" stroke="var(--env)" fill="none" stroke-width="1.8"/><text x="160" y="152" text-anchor="middle" class="t">본 것만 세면 28 ∕ 40 = 70%</text></g>
+      <text x="430" y="206" text-anchor="middle" class="t-dim">같은 기록에서 두 배 반 차이가 난다. 배우는 것도 그만큼 달라진다</text>
+      </svg>
+      <figcaption><b>그림 9-3.</b> 발표가 있던 오후에 온 알림 백 개라고 상상해 보자.</figcaption>
+    </figure>
+    <div class="sim" id="sim-silence">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>무응답을 어떻게 셀까</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="si-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>무응답은</span><div class="seg" id="si-m"><button data-v="rej" class="on">거절로 센다</button><button data-v="drop">세지 않는다</button><button data-v="weigh">본 확률로 무게를 준다</button></div></div>
+          <label class="ctrl"><span>바쁜 때 알림을 볼 확률 <output id="si-b-out"></output></span><input type="range" id="si-b" min="0.05" max="1" step="0.05" value="0.3"></label>
+          <label class="ctrl"><span>싫을 때 그냥 두는 비율 <output id="si-r-out"></output></span><input type="range" id="si-r" min="0" max="0.9" step="0.1" value="0.3"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">고른 종류</span><span class="v" id="si-o1">—</span></div>
+        <div class="stat"><span class="k">정말 가장 나은 종류</span><span class="v" id="si-o2">—</span></div>
+        <div class="stat"><span class="k">추정의 평균 오차</span><span class="v" id="si-o3">—</span></div>
+        <div class="stat"><span class="k">순서가 뒤집힌 짝</span><span class="v" id="si-o4">—</span></div>
+      </div>
+      <div class="sim-note">소식 다섯 종류의 참값(점선)과 에이전트의 추정(막대)이다. 카드 이상 알림은 주로 바쁜 때 온다고 두었다. ① “거절로 센다”에서는 가장 필요한 카드 알림이 33%로 보여 4등까지 밀린다. ② “세지 않는다”로 바꾸면 순서는 바로잡히지만 모두 실제보다 좋아 보인다. 싫어서 그냥 둔 것까지 빼 버렸기 때문이다. ③ 싫을 때 그냥 두는 비율을 0.9로 올리면 “세지 않는다”의 오차가 29%p로 커진다. 할인 소식마저 절반이 넘게 좋아하는 것으로 보인다. ④ “본 확률로 무게를 준다”는 그때도 오차가 6%p에 머문다. 다만 볼 확률을 12%p 후하게 어림한다고 두었기 때문에 카드 알림이 2등으로 밀린다. 닫기를 한 번에 되게 만들면 이런 어림이 덜 필요하다.</div>
+    </div>
+  </section>
+
+  <section id="rule">
+    <h2>말로 고치는 규칙</h2>
+    <p>가장 값진 반응은 말이다. “택배 알림은 보내지 마.” 클릭 천 번보다 뜻이 뚜렷하다. 요즘 비서들은 이런 말을 받아 적는다. 구글의 Gemini 도움말은 대화창에 “택배 소식은 보내지 마”나 “업무 메일에 관한 먼저 알림을 멈춰 줘”처럼 쓰라고 안내한다.<sup class="ref"><a href="#sources">3</a></sup> 문제는 범위다. 화요일에 들은 “그런 메일은 됐어”가 채용 홍보만 가리킬까, 모든 홍보 메일일까, 메일 전부일까?</p>
+    <div class="sim" id="sim-rule">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>말 한마디의 범위</h3></div>
+      <div class="sim-body">
+        <div class="two"><div class="rb" id="ru-a"></div><div class="rb" id="ru-b"></div></div>
+        <div class="verdict" id="ru-v"></div>
+        <div class="mut" id="ru-m"></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">조용해진 신호</span><span class="v" id="ru-o1">—</span></div>
+        <div class="stat"><span class="k">잘 막은 헛신호</span><span class="v" id="ru-o2">—</span></div>
+        <div class="stat"><span class="k">함께 막힌 필요</span><span class="v" id="ru-o3">—</span></div>
+        <div class="stat"><span class="k">아직 남은 헛신호</span><span class="v" id="ru-o4">—</span></div>
+      </div>
+      <div class="sim-note">하린의 한 주에 규칙을 실제로 걸어 본다. ① 첫 말을 넓게 읽어도 다행히 필요한 신호가 막히지 않는다. ② 둘째 말을 가장 넓게 읽으면 필요한 신호가 일곱 개나 사라진다. ③ 셋째 말은 좁게 읽으면 거의 쓸모가 없고, 넓게 읽으면 정말 깨진 빌드까지 막는다. 가운데가 맞는 때가 많지만 늘 그렇지는 않다. 그래서 규칙을 적은 뒤에는 이렇게 되묻는다. “택배 도착과 지연 소식을 모두 멈출게요. 반품 소식은 계속 알릴까요?” 그리고 규칙 목록을 하린이 언제든 보고 지울 수 있게 둔다.</div>
+    </div>
+    <p>조심스러운 숫자도 하나 적어 둔다. 사용자의 반응으로 스스로 바뀌는 비서 Coco를 열 명이 한 주 동안 써 본 연구에서, 나설 때를 맞히는 점수는 0.199에서 0.515로 올랐다. 비교할 대조군은 없었다. 같은 논문이 따로 돌린 시험에서는 배운 뒤의 오경보율이 0.047에서 0.249로 함께 올랐다.<sup class="ref"><a href="#sources">4</a></sup> 배울수록 더 자주 나서는 치우침은 따로 지켜보아야 한다.</p>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>사람은 겪은 정확도만큼 반응한다. 깎인 믿음은 고친 뒤에도 천천히 돌아온다.</li>
+      <li>말 걸 때를 배우려면 시험이 필요하다. 톰슨 샘플링은 모르는 만큼만 시험한다. 틀린 값이 큰 일은 시험에서 뺀다.</li>
+      <li>무응답을 거절로 세면 바쁜 때 온 중요한 소식이 나쁜 소식으로 보인다. 봤는지를 따로 기록한다.</li>
+      <li>말로 준 지시는 범위를 되묻고, 적은 규칙은 보고 지울 수 있게 둔다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 맞는 비율이 40%인 에이전트가 정말 급한 소식을 전했다. 확률 맞추기를 따르는 사람은 어떻게 할까?</p><div class="opts">
+        <button class="opt">급하니 꼭 읽는다</button>
+        <button class="opt" data-correct>열 번에 네 번쯤 반응한다</button>
+        <button class="opt">절대 읽지 않는다</button>
+      </div><div class="quiz-exp">급한지 읽기 전에는 모른다. 지금까지의 경험만큼만 반응하므로 진짜도 자주 흘려듣는다.</div></div>
+      <div class="quiz-q"><p>2. 톰슨 샘플링이 잘 모르는 시간대를 가끔 고르는 까닭은?</p><div class="opts">
+        <button class="opt">모든 때를 똑같이 고르도록 정해서</button>
+        <button class="opt" data-correct>믿음의 분포가 넓어 이따금 큰 값이 뽑혀서</button>
+        <button class="opt">사람이 시켜서</button>
+      </div><div class="quiz-exp">시험할 비율을 따로 정하지 않아도, 모르는 만큼 저절로 시험한다.</div></div>
+      <div class="quiz-q"><p>3. 발표가 있던 오후에 보낸 알림에 답이 없었다. 가장 나은 처리는?</p><div class="opts">
+        <button class="opt">거절로 센다</button>
+        <button class="opt">받아 준 것으로 센다</button>
+        <button class="opt" data-correct>봤는지 모른다고 적고 무게를 줄인다</button>
+      </div><div class="quiz-exp">무응답에는 싫다와 못 봤다가 섞여 있다. 볼 확률이 낮은 때의 침묵은 말해 주는 것이 적다.</div></div>
+      <div class="quiz-q"><p>4. 하린이 “택배 알림은 보내지 마”라고 했다. 규칙을 적은 다음에 할 일은?</p><div class="opts">
+        <button class="opt" data-correct>무엇을 멈추는지 풀어 말하고 애매한 것을 되묻는다</button>
+        <button class="opt">배송에 관한 모든 기능을 끈다</button>
+        <button class="opt">사흘 뒤에 다시 보내 본다</button>
+      </div><div class="quiz-exp">범위를 말로 확인하면 잘못 읽은 것을 바로 고칠 수 있다. 몰래 다시 시험하면 지시를 무시한 것이 된다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>J. Bliss 외, <a href="https://stars.library.ucf.edu/scopus1990/1980">Human probability matching behaviour in response to alarms of varying reliability</a>(1995). 초록을 확인했다.</li>
+      <li>C. Wickens, S. Dixon, <a href="https://doi.org/10.1080/14639220500370105">The benefits of imperfect diagnostic automation</a>(2007). 초록을 확인했다.</li>
+      <li>Google, <a href="https://support.google.com/gemini/answer/19051148">Gemini 에이전트 도움말</a>(2026-12-25 확인). 예문은 영어 안내를 옮긴 것이다.</li>
+      <li>Coco, <a href="https://arxiv.org/abs/2611.13457">arXiv:2611.13457</a>(2026-11). 열 명, 한 주, 대조군 없음. 점수는 대리 지표의 매크로 F1이다.</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 믿음 ---------------- */
+(function () {
+  const N = 120, CUT = 60, BASE = 0.4;
+  /* 사람은 겪은 정밀도의 지수평균만큼 반응한다. 반응하면 참인지 알고, 닫으면 w의 확률로만 알게 된다. 기대값으로 푼다 */
+  function run(a, b, m, w) { const al = 1 / m, R = []; let t = 0.8, lostN = 0, realN = 0; for (let i = 0; i < N; i++) { const p = i < CUT ? a : b; R.push(t); if (i < CUT) { realN += p; lostN += p * (1 - t); } t += al * (t + (1 - t) * w) * (p - t); } let rec = R.findIndex((v, i) => i >= CUT && v >= 0.8); return { R, lost: lostN / realN, rec: rec < 0 ? null : rec - CUT }; }
+  NB.cry = run;
+  const g = () => ["a", "b", "m", "w"].map((k) => NB.val("cr-" + k));
+  const cv = NB.canvas("cr-cv", { height: 300, draw });
+  function draw(c, w, h) {
+    const [a, b] = g(), r = run(...g()), A = NB.axes(c, { box: { l: 48, t: 30, r: w - 14, b: h - 42 }, x: [0, N], y: [0, 1], xt: [0, 30, 60, 90, 120], yt: [0, 0.5, 1], yf: (v) => NB.pct(v), xl: "알림 번째" });
+    NB.text(c, "점선 정밀도, 굵은 선 반응률", 48, 13, { size: 12, weight: 700 }); c.fillStyle = NB.alpha(NB.col("env"), 0.09); c.fillRect(A.X(CUT), A.box.t, A.X(N) - A.X(CUT), A.box.b - A.box.t); NB.text(c, "고친 뒤", A.X(CUT) + 8, A.box.b - 14, { size: 11.5, color: NB.col("env"), weight: 700 });
+    NB.line(c, [[A.X(0), A.Y(a)], [A.X(CUT), A.Y(a)], [A.X(CUT), A.Y(b)], [A.X(N), A.Y(b)]], NB.col("tool"), 2, [6, 4]); NB.line(c, r.R.map((v, i) => [A.X(i), A.Y(v)]), NB.col("accent-2"), 3.2);
+    if (r.rec != null) { c.fillStyle = NB.col("env"); c.beginPath(); c.arc(A.X(CUT + r.rec), A.Y(r.R[CUT + r.rec]), 7, 0, 7); c.fill(); }
+  }
+  NB.wire(["cr-a", "cr-b", "cr-m", "cr-w"], () => { const r = run(...g()); NB.set("cr-o1", NB.pct(r.R[59]), r.R[59] < 0.5 ? "bad" : ""); NB.set("cr-o2", NB.pct(r.lost), r.lost > 0.4 ? "bad" : ""); NB.set("cr-o3", r.rec == null ? "60번 안에 못 돌아옴" : r.rec + "번", r.rec == null ? "bad" : ""); NB.set("cr-o4", NB.pct(r.R[119])); cv.redraw(); }, { "cr-a": (v) => NB.pct(v), "cr-b": (v) => NB.pct(v), "cr-m": (v) => v + "번", "cr-w": (v) => NB.pct(v) });
+})();
+
+/* ---------------- 2. 밴딧 ---------------- */
+(function () {
+  const SL = ["출근 직후", "오전 몰입", "점심 뒤", "오후 몰입", "퇴근 전"], P0 = [0.35, 0.12, 0.62, 0.15, 0.45], P1 = [0.35, 0.12, 0.25, 0.15, 0.7], K = 5;
+  const fresh = (sd) => ({ r: NB.rng(sd), a: Array(K).fill(1), b: Array(K).fill(1), n: Array(K).fill(0), ok: 0, day: 0, reg: 0, P: P0, h: [] });
+  function step(s, how, f) {
+    let k = 0; if (how === "rd") k = Math.floor(s.r() * K); else if (how === "gr") { const m = s.a.map((a, i) => a / (a + s.b[i])), mx = Math.max(...m), T = m.map((v, i) => (v > mx - 1e-9 ? i : -1)).filter((i) => i >= 0); k = T[Math.floor(s.r() * T.length)]; } else { let best = -1; for (let i = 0; i < K; i++) { const v = NB.beta(s.r, s.a[i], s.b[i]); if (v > best) { best = v; k = i; } } }
+    if (f) for (let i = 0; i < K; i++) { s.a[i] = 1 + (s.a[i] - 1) * (1 - f); s.b[i] = 1 + (s.b[i] - 1) * (1 - f); }
+    const y = s.r() < s.P[k]; y ? s.a[k]++ : s.b[k]++; s.n[k]++; s.ok += y; s.day++; s.reg += Math.max(...s.P) - s.P[k]; s.h.push(s.reg);
+  }
+  NB.bandit = (how, days, f = 0, reps = 200, change = 0) => { const R = []; let last = 0; for (let j = 0; j < reps; j++) { const s = fresh(1000 + j * 7); for (let d = 0; d < days; d++) step(s, how, f); const r0 = s.reg; if (change) { s.P = P1; for (let d = 0; d < change; d++) step(s, how, f); last += (s.reg - r0) / reps; } R.push(r0); } return { reg: NB.mean(R), after: last, p90: NB.quant(R, 0.9), bad: R.filter((x) => x > days * 0.2).length / reps }; };
+  let seed = 11, s = fresh(seed); const how = NB.seg("ba-p", () => reset());
+  const cv = NB.canvas("ba-cv", { height: 220, draw: d1 }), cv2 = NB.canvas("ba-cv2", { height: 130, draw: d2 });
+  const lgam = (z) => { const g = [676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7]; z -= 1; let x = 0.99999999999980993; g.forEach((v, i) => (x += v / (z + i + 1))); const t = z + 7.5; return 0.9189385332046727 + (z + 0.5) * Math.log(t) - t + Math.log(x); };
+  function d1(c, w, h) {
+    const cw = (w - 20) / K, show = NB.el("ba-s").checked, base = h - 46; NB.text(c, "시간대마다 받아 줄 확률의 믿음", 12, 13, { size: 12.5, weight: 700 });
+    for (let k = 0; k < K; k++) { const x0 = 10 + k * cw, X = (v) => x0 + 5 + v * (cw - 10), a = s.a[k], b = s.b[k], C = lgam(a + b) - lgam(a) - lgam(b), f = (v) => Math.exp(C + (a - 1) * Math.log(v) + (b - 1) * Math.log(1 - v)), pk = a > 1 || b > 1 ? NB.clamp((a - 1) / (a + b - 2), 0.004, 0.996) : 0.5, mx = Math.max(f(pk), 2.2), H = base - 38;
+      c.beginPath(); c.moveTo(X(0), base); for (let i = 0; i <= 60; i++) { const v = NB.clamp(i / 60, 0.003, 0.997); c.lineTo(X(i / 60), base - (f(v) / mx) * H); } c.lineTo(X(1), base); c.closePath(); c.fillStyle = NB.alpha(NB.col("accent"), 0.3); c.fill(); c.strokeStyle = NB.col("accent"); c.lineWidth = 1.8; c.stroke(); c.strokeStyle = NB.col("axis"); c.beginPath(); c.moveTo(X(0), base); c.lineTo(X(1), base); c.stroke();
+      if (show) { c.strokeStyle = NB.col("accent-2"); c.lineWidth = 2; c.setLineDash([4, 3]); c.beginPath(); c.moveTo(X(s.P[k]), 32); c.lineTo(X(s.P[k]), base); c.stroke(); c.setLineDash([]); }
+      const sm = cw < 74, lb = sm ? ["출근", "오전", "점심 뒤", "오후", "퇴근"][k] : SL[k]; NB.text(c, lb, x0 + cw / 2, h - 30, { size: 11.5, weight: 700, align: "center" }); NB.text(c, s.n[k] + "번", x0 + cw / 2, h - 13, { size: 11, mono: true, align: "center", color: NB.col("text-dim") }); }
+  }
+  function d2(c, w, h) { const T = Math.max(20, s.day), mx = Math.max(5, s.reg * 1.15), A = NB.axes(c, { box: { l: 40, t: 24, r: w - 12, b: h - 20 }, x: [0, T], y: [0, mx], xt: [0, Math.round(T / 2), T], yt: [0, Math.round(mx)] }); NB.text(c, "쌓인 후회", 12, 11, { size: 12, weight: 700 }); if (s.h.length > 1) NB.line(c, s.h.map((v, i) => [A.X(i + 1), A.Y(v)]), NB.col("guard"), 2.4); }
+  const up = () => { const m = Math.max(...s.n), k = s.n.indexOf(m); NB.set("ba-o1", s.day + "일"); NB.set("ba-o2", s.day ? NB.pct(s.ok / s.day) : "—"); NB.set("ba-o3", s.day ? SL[k] : "—"); NB.set("ba-o4", s.reg.toFixed(1) + "번"); cv.redraw(); cv2.redraw(); };
+  const go = (n) => { for (let i = 0; i < n && s.day < 2000; i++) step(s, how(), NB.val("ba-f")); up(); }, reset = () => { s = fresh(seed); up(); };
+  NB.el("ba-1").addEventListener("click", () => go(1)); NB.el("ba-10").addEventListener("click", () => go(10)); NB.el("ba-100").addEventListener("click", () => go(100)); NB.el("ba-r").addEventListener("click", () => { seed += 1; reset(); }); NB.el("ba-s").addEventListener("change", up); NB.el("ba-c").addEventListener("click", () => { s.P = s.P === P0 ? P1 : P0; up(); });
+  NB.wire(["ba-f"], () => up(), { "ba-f": (v) => (v ? NB.pct(v) : "안 잊음") }); go(20);
+})();
+
+/* ---------------- 3. 무응답 ---------------- */
+(function () {
+  /* [종류, 참 받아 줄 확률, 바쁜 때 오는 비율] */
+  const D = [["카드 이상", 0.9, 0.9], ["일정 변경", 0.8, 0.5], ["댓글 모음", 0.6, 0.3], ["회의록 요약", 0.5, 0.2], ["할인 소식", 0.1, 0.3]], FREE = 0.95;
+  function model(how, b, r) { const E = D.map(([n, p, q]) => { const see = q * b + (1 - q) * FREE, acc = see * p, dis = see * (1 - p) * (1 - r), no = 1 - acc - dis; let e = how === "rej" ? acc : how === "drop" ? acc / (acc + dis) : Math.min(1, acc / see); return { n, p, e, acc, dis, no }; }); let inv = 0; for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) if ((E[i].p - E[j].p) * (E[i].e - E[j].e) < 0) inv++; return { E, inv, err: NB.mean(E.map((x) => Math.abs(x.e - x.p))), top: E.reduce((m, x) => (x.e > m.e ? x : m)).n }; }
+  /* 볼 확률을 어림할 때 0.12만큼 후하게 본다: 무게를 주는 방법도 완벽하지 않다 */
+  const real = (how, b, r) => { const m = model(how, b, r); if (how === "weigh") { m.E.forEach((x, i) => { const q = D[i][2], see = q * Math.min(1, b + 0.12) + (1 - q) * FREE; x.e = Math.min(1, x.acc / see); }); m.err = NB.mean(m.E.map((x) => Math.abs(x.e - x.p))); m.inv = 0; for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) if ((m.E[i].p - m.E[j].p) * (m.E[i].e - m.E[j].e) < 0) m.inv++; m.top = m.E.reduce((a, x) => (x.e > a.e ? x : a)).n; } return m; };
+  NB.silence = real;
+  const how = NB.seg("si-m", () => up()), g = () => [how(), NB.val("si-b"), NB.val("si-r")];
+  const cv = NB.canvas("si-cv", { height: 260, draw });
+  function draw(c, w, h) { const m = real(...g()), l = 92, W = w - l - 56; NB.text(c, "막대는 추정, 점선은 참값", 14, 14, { size: 12.5, weight: 700 }); m.E.forEach((x, i) => { const y = 44 + i * 42; NB.text(c, x.n, 14, y, { size: 12.5 }); c.fillStyle = NB.col("surface-2"); NB.rrect(c, l, y - 11, W, 22, 5); c.fill(); c.fillStyle = NB.col(Math.abs(x.e - x.p) > 0.15 ? "guard" : "env"); NB.rrect(c, l, y - 11, Math.max(3, W * x.e), 22, 5); c.fill(); c.strokeStyle = NB.col("text"); c.lineWidth = 2; c.setLineDash([4, 3]); c.beginPath(); c.moveTo(l + W * x.p, y - 16); c.lineTo(l + W * x.p, y + 16); c.stroke(); c.setLineDash([]); NB.text(c, NB.pct(x.e), w - 12, y, { size: 12.5, mono: true, weight: 700, align: "right" }); }); }
+  const up = NB.wire(["si-b", "si-r"], () => { const m = real(...g()); NB.set("si-o1", m.top, m.top === "카드 이상" ? "good" : "bad"); NB.set("si-o2", "카드 이상"); NB.set("si-o3", NB.pct(m.err) + "p", m.err < 0.08 ? "good" : m.err > 0.2 ? "bad" : ""); NB.set("si-o4", `${m.inv} / 10`, m.inv ? "bad" : "good"); cv.redraw(); }, { "si-b": (v) => NB.pct(v), "si-r": (v) => NB.pct(v) });
+})();
+
+/* ---------------- 4. 말 한마디의 범위 ---------------- */
+(function () {
+  const S = NB.WEEK.sig, has = (s, ...w) => w.some((x) => s.s.includes(x));
+  const R = [
+    ["“택배 알림은 보내지 마.”", [["도착 소식만", (s) => s.kind === "ship" && has(s, "도착")], ["배송 소식 모두", (s) => s.kind === "ship"], ["배송과 광고 모두", (s) => s.kind === "ship" || s.kind === "promo"]]],
+    ["“그런 메일은 됐어.” (채용 홍보 메일을 닫으며)", [["채용 홍보만", (s) => has(s, "채용")], ["홍보와 초대 메일", (s) => s.kind === "mail" && has(s, "홍보", "초대", "공지")], ["메일 전부", (s) => s.kind === "mail"]]],
+    ["“빌드 얘기 좀 그만해.”", [["방금 그 빌드만", (s) => s.kind === "build" && s.d === 0], ["저절로 풀린 실패", (s) => s.kind === "build" && has(s, "다시 성공")], ["빌드 전부", (s) => s.kind === "build"]]],
+  ];
+  const model = (i, j) => { const m = S.filter(R[i][1][j][1]); return { m, n: m.length, good: m.filter((s) => !s.need).length, lost: m.filter((s) => s.need).length, left: S.filter((s) => !s.need && !m.includes(s)).length }; };
+  NB.rule = model; let i = 0, j = 1;
+  function up() {
+    NB.el("ru-a").innerHTML = R.map((r, k) => `<button data-k="${k}" class="${k === i ? "on" : ""}">${r[0]}</button>`).join(""); NB.el("ru-b").innerHTML = R[i][1].map((r, k) => `<button data-k="${k}" class="${k === j ? "on" : ""}">${["좁게", "가운데", "넓게"][k]}: ${r[0]}</button>`).join("");
+    NB.$$("#ru-a button").forEach((b) => b.addEventListener("click", () => { i = +b.dataset.k; j = 1; up(); })); NB.$$("#ru-b button").forEach((b) => b.addEventListener("click", () => { j = +b.dataset.k; up(); }));
+    const r = model(i, j), v = NB.el("ru-v"); v.style.setProperty("--k", r.lost ? "var(--guard)" : r.good < 2 ? "var(--tool)" : "var(--env)"); v.innerHTML = r.lost ? `<b>너무 넓다</b> 필요한 신호 ${r.lost}개가 함께 막혔다.` : r.good < 2 ? "<b>너무 좁다</b> 다음에 비슷한 것이 또 온다." : "<b>알맞다</b> 필요한 신호는 그대로다.";
+    const K = [["ship", "promo"], ["mail"], ["build"]][i]; NB.el("ru-m").innerHTML = S.filter((s) => K.includes(s.kind)).map((s) => `<div class="${r.m.includes(s) ? (s.need ? "x" : "m") : ""}">${NB.WEEK.DAYS[s.d]} ${NB.esc(s.s)}</div>`).join("");
+    NB.set("ru-o1", r.n + "개"); NB.set("ru-o2", r.good + "개", r.good > 1 ? "good" : ""); NB.set("ru-o3", r.lost + "개", r.lost ? "bad" : "good"); NB.set("ru-o4", r.left + "개");
+  }
+  up();
+})();
+</script>
+</body>
+</html>

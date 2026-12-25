@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>필요 읽기: 말하지 않은 부탁 · NudgeBook</title>
+<meta name="description" content="말하지 않은 필요를 단서로 읽는 법. 베이즈 셈으로 의도를 추리고, 필요를 맞히는 게임을 하고, 몇 걸음 앞까지 해 둘지와 확신의 보정을 실험한다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<style>
+  .clues { display: grid; gap: 6px; }
+  .cm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .cm div { border: 1px solid var(--k); background: color-mix(in srgb, var(--k) 9%, var(--bg)); border-radius: 9px; padding: 8px 12px; font-size: 13px; color: var(--text-dim); }
+  .cm b { display: block; font-family: var(--mono); font-size: 20px; color: var(--k); }
+</style>
+</head>
+<body data-root="../" data-chapter="infer">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 03</div>
+    <h1>필요 읽기: 말하지 않은 부탁</h1>
+    <p class="lead">화요일 오전 11시, 하린의 화면이 5분째 멈춰 있다. 어려운 버그에 막혔을까, 설계를 곰곰이 생각하는 중일까, 커피를 가지러 갔을까? 막혔다면 도움이 반갑고, 생각 중이라면 방해다. 화면만 보아서는 셋이 똑같다. 에이전트는 다른 단서를 모아 어느 쪽인지 가늠해야 한다.</p>
+    <ul class="objectives">
+      <li>단서를 하나씩 더할 때 의도의 확률이 어떻게 바뀌는지 계산할 수 있다.</li>
+      <li>맞게 나섬, 헛나섬, 놓침, 맞게 침묵함을 구별하고 재현율과 정밀도를 말할 수 있다.</li>
+      <li>앞서 해 둘 걸음 수와 확신의 보정이 결과를 어떻게 바꾸는지 설명할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="clues">
+    <h2>단서를 모으면 기운다</h2>
+    <p>멈춘 화면 하나로는 거의 아무것도 알 수 없다. 그런데 하린이 방금 오류 문구를 검색창에 붙였고, 같은 파일을 세 번 되돌렸다면 이야기가 달라진다. 단서마다 “막혔을 때 이런 일이 얼마나 자주 있나”와 “다른 때는 얼마나 자주 있나”를 견주어 곱해 나간다. 이것이 <span class="term">베이즈 추론</span><span class="en">Bayesian inference</span>이다. 1장에서 본 루미에르도 이 방법을 썼다.<sup class="ref"><a href="#sources">6</a></sup></p>
+    <div class="formula"><div class="eq">막혔을 확률 ∝ 원래 자주 막히는 정도 × (단서 1의 배수) × (단서 2의 배수) × …</div>
+      <div class="where">배수는 “막혔을 때 그 단서가 보일 확률”이다. 가설마다 이렇게 곱한 뒤 합이 100%가 되게 나눈다. 단서들이 서로 독립이라고 가정한 셈이라 이 가정이 깨지면 확신이 지나치게 커진다.</div></div>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 250" role="img" aria-label="단서 셋이 가설 셋으로 이어진다. 오류 문구 검색은 막혔다 쪽으로 굵은 선이, 5분째 입력 없음은 세 가설 모두에 비슷한 굵기의 선이, 자리의 조명이 꺼짐은 자리를 비웠다 쪽으로 굵은 선이 간다.">
+        <g><g transform="translate(30,20)"><rect width="250" height="50" rx="10" class="soft-ctx"/><text x="16" y="31" class="t">오류 문구를 검색했다</text><rect y="74" width="250" height="50" rx="10" class="soft-ctx"/><text x="16" y="105" class="t">5분째 입력이 없다</text><rect y="148" width="250" height="50" rx="10" class="soft-ctx"/><text x="16" y="179" class="t">화면 잠금이 걸렸다</text></g>
+      <g transform="translate(600,20)"><rect width="230" height="50" rx="10" class="soft-tool"/><text x="16" y="31" class="t-b">막혔다</text><rect y="74" width="230" height="50" rx="10" class="soft-tool"/><text x="16" y="105" class="t-b">생각하는 중이다</text><rect y="148" width="230" height="50" rx="10" class="soft-tool"/><text x="16" y="179" class="t-b">자리를 비웠다</text></g></g>
+      <g stroke="var(--tool)" fill="none" opacity=".75"><path d="M282 45H598" stroke-width="9"/><path d="M282 45L598 119" stroke-width="1.5"/><path d="M282 119L598 45" stroke-width="4"/><path d="M282 119H598" stroke-width="4"/><path d="M282 119L598 193" stroke-width="6"/><path d="M282 193H598" stroke-width="10"/></g>
+      <text x="440" y="240" text-anchor="middle" class="t-dim">선이 굵을수록 그 가설에서 흔히 보이는 단서다. 가운데 단서는 어디로도 크게 기울지 않는다</text>
+      </svg>
+      <figcaption><b>그림 3-1.</b> 같은 단서라도 가설을 가르는 힘이 다르다. “입력이 없다”는 가장 눈에 띄지만 가장 쓸모없는 단서다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-bayes">
+      <div class="sim-head"><span class="sim-tag">실제 계산</span><h3>단서로 의도 추리기</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="by-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="clues" id="by-c"></div>
+          <label class="check"><input type="checkbox" id="by-x"> 겹치는 단서를 하나로 센다</label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">가장 그럴듯한 가설</span><span class="v" id="by-o1">—</span></div>
+        <div class="stat"><span class="k">그 확률</span><span class="v" id="by-o2">—</span></div>
+        <div class="stat"><span class="k">아직 모르는 정도(엔트로피)</span><span class="v" id="by-o3">—</span></div>
+      </div>
+      <div class="sim-note">배수는 손으로 정한 예시다. ① 처음에는 “입력이 없다”만 켜져 있다. 생각 중 45%, 자리 비움 30%, 막힘 25%로 아무것도 정할 수 없다. ② “오류 문구를 검색했다”를 켜면 막혔을 확률이 81%로 뛴다. ③ “오류 설명 글을 열었다”까지 켜면 98%가 된다. 그런데 검색하면 글을 여는 것은 당연하다. 새 정보가 아니다. “겹치는 단서를 하나로 센다”를 켜면 81%로 돌아온다. ④ “회의가 곧 시작된다”를 켜 보자. 막혔더라도 지금 도울 때가 아닐 수 있다. 그 판단은 필요의 확률에 들어 있지 않다. 5장의 몫이다.</div>
+    </div>
+  </section>
+
+  <section id="need">
+    <h2>필요를 맞히는 네 가지 결과</h2>
+    <p>ICLR 2025의 <span class="term">ProactiveBench</span><span class="en">proactive benchmark</span>는 에이전트의 판단을 네 칸으로 나눈다. 도움이 필요했나, 에이전트가 나섰나.<sup class="ref"><a href="#sources">1</a></sup> 필요했던 순간 가운데 나선 비율이 재현율이고, 나선 것 가운데 받아들여진 비율이 정밀도다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 300" role="img" aria-label="네 칸 표. 필요했고 나섰고 받아들여지면 맞게 나섬. 필요했는데 가만히 있으면 놓침. 필요 없는데 나서면 헛나섬. 필요 없고 가만히 있으면 맞게 침묵함. 오른쪽에는 다섯 모델의 재현율과 정밀도 막대가 있다. 재현율은 모두 97% 이상, 정밀도는 35%에서 50% 사이다.">
+        <g transform="translate(20,44)"><text x="170" y="-12" text-anchor="middle" class="t-b">나섰다</text><text x="316" y="-12" text-anchor="middle" class="t-b">가만히</text><text x="90" y="50" text-anchor="end" class="t-b">필요함</text><text x="90" y="142" text-anchor="end" class="t-b">필요 없음</text>
+        <g text-anchor="middle"><rect x="102" width="138" height="84" rx="10" class="soft-env"/><text x="171" y="38" class="t-b">맞게 나섬</text><text x="171" y="60" class="t-dim">받아들여졌다</text><rect x="248" width="138" height="84" rx="10" class="soft-guard"/><text x="317" y="38" class="t-b">놓침</text><text x="317" y="60" class="t-dim">아무도 모른다</text><rect x="102" y="92" width="138" height="84" rx="10" class="soft-guard"/><text x="171" y="130" class="t-b">헛나섬</text><text x="171" y="152" class="t-dim">물리쳐졌다</text><rect x="248" y="92" width="138" height="84" rx="10" class="soft-user"/><text x="317" y="130" class="t-b">맞게 침묵함</text><text x="317" y="152" class="t-dim">눈에 띄지 않는다</text></g></g>
+      <g transform="translate(450,24)"><text class="t-b" y="2">모델별 재현율과 정밀도(%)</text>
+        <g class="t-dim"><text y="38">GPT-4o</text><text y="78">GPT-4o-mini</text><text y="118">Claude-3.5-Sonnet</text><text y="158">Qwen2-7B</text><text y="198">Qwen2-7B(훈련 뒤)</text></g>
+        <g fill="var(--ctx)" opacity=".7"><rect x="130" y="24" width="206" height="10" rx="3"/><rect x="130" y="64" width="210" height="10" rx="3"/><rect x="130" y="104" width="206" height="10" rx="3"/><rect x="130" y="144" width="206" height="10" rx="3"/><rect x="130" y="184" width="210" height="10" rx="3"/></g>
+        <g fill="var(--accent)"><rect x="130" y="36" width="101" height="10" rx="3"/><rect x="130" y="76" width="74" height="10" rx="3"/><rect x="130" y="116" width="95" height="10" rx="3"/><rect x="130" y="156" width="92" height="10" rx="3"/><rect x="130" y="196" width="105" height="10" rx="3"/></g>
+        <g class="t-mono"><text x="344" y="33">98.1</text><text x="236" y="46">48.2</text><text x="344" y="73">100</text><text x="209" y="86">35.3</text><text x="344" y="113">97.9</text><text x="230" y="126">45.4</text><text x="344" y="153">98.0</text><text x="227" y="166">44.0</text><text x="344" y="193">100</text><text x="240" y="206">49.8</text></g>
+        <g><rect x="130" y="226" width="10" height="10" rx="2" fill="var(--ctx)" opacity=".7"/><text x="146" y="236" class="t-dim">재현율</text><rect x="210" y="226" width="10" height="10" rx="2" fill="var(--accent)"/><text x="226" y="236" class="t-dim">정밀도</text></g></g>
+      <text x="216" y="262" text-anchor="middle" class="t-dim">위쪽 두 칸이 재현율, 왼쪽 두 칸이 정밀도를 정한다</text>
+      </svg>
+      <figcaption><b>그림 3-2.</b> 네 가지 결과와 ProactiveBench 표 3의 값.<sup class="ref"><a href="#sources">1</a></sup> 모델들은 거의 놓치지 않았다. 대신 제안의 절반 이상이 헛나섬이었다.</figcaption>
+    </figure>
+    <p>시험을 바꾸어도 비슷한 치우침이 나온다. 여러 차례 이어지는 대화를 다룬 ProEvent에서 DeepSeek-V3.2는 아무것도 할 필요가 없는 순간의 96.5%에서 무언가를 했다.<sup class="ref"><a href="#sources">5</a></sup> 부탁에 답하도록 훈련된 모델에게 가만히 있기는 낯선 일이다. 사람은 얼마나 잘할까? 직접 해 보자.</p>
+    <div class="sim" id="sim-need">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>지금 도움이 필요할까</h3></div>
+      <div class="sim-body">
+        <div class="sort-card" id="nd-card"></div>
+        <div class="bins"><button data-v="1" style="--k:var(--accent)">나선다<br><small>먼저 말한다</small></button><button data-v="0" style="--k:var(--user)">가만히 있는다<br><small>기록만 한다</small></button></div>
+        <div class="verdict" id="nd-fb">하린의 상황을 읽고 고르세요. 열두 문제입니다.</div>
+        <div class="cm"><div style="--k:var(--env)"><b id="nd-tp">0</b>맞게 나섬</div><div style="--k:var(--guard)"><b id="nd-fn">0</b>놓침</div><div style="--k:var(--guard)"><b id="nd-fp">0</b>헛나섬</div><div style="--k:var(--user)"><b id="nd-tn">0</b>맞게 침묵함</div></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">진행</span><span class="v" id="nd-o1">—</span></div>
+        <div class="stat"><span class="k">재현율</span><span class="v" id="nd-o2">—</span></div>
+        <div class="stat"><span class="k">정밀도</span><span class="v" id="nd-o3">—</span></div>
+        <div class="stat"><span class="k">F1</span><span class="v" id="nd-o4">—</span></div>
+      </div>
+      <div class="sim-note">정답은 한 주가 끝난 뒤 하린이 되돌아보고 매긴 것이다. 열두 문제 가운데 여섯에만 도움이 필요했다. ① 다 풀고 나서 재현율과 정밀도 가운데 어느 쪽이 낮은지 보자. 낮은 쪽이 내 버릇이다. ② 다시 시작해 모두 “나선다”만 눌러 보자. 재현율 100%, 정밀도 50%, F1 67%가 나온다. 생각 없이 얻은 점수치고 나쁘지 않아 보인다는 점이 문제다. 10장에서 이 함정을 다룬다.</div>
+    </div>
+  </section>
+
+  <section id="ahead">
+    <h2>몇 걸음 앞까지</h2>
+    <p>필요를 읽었다면 다음 행동도 짐작할 수 있다. 빌드가 깨졌으니 기록을 열고, 마지막 변경을 찾고, 되돌려 볼 것이다. 에이전트가 이 걸음을 미리 밟아 두면 하린은 결과만 보면 된다. 그런데 걸음마다 틀릴 수 있고, 한 번 틀리면 그 뒤는 모두 헛일이다. 게다가 되돌리는 수고까지 든다.</p>
+    <p>2026년 12월에 나온 SAVE는 이것을 간단한 보상으로 적었다. 맞은 걸음마다 1을 얻고, 틀린 걸음마다 되돌리는 값 c를 문다. 그러면 여기까지 모두 맞았을 확률이 <span class="mono">c ∕ (1 + c)</span>보다 큰 동안만 더 가면 된다. 앱 조작 기록에 적용했더니 결정 백 번에 최대 13.6걸음을 다른 방법보다 더 아꼈다. 실제 사용자에게 써 본 것이 아니고 지난 기록을 다시 돌려 본 결과다.<sup class="ref"><a href="#sources">2</a></sup></p>
+    <div class="formula"><div class="eq"><var>k</var>번째 걸음을 미리 한다 &nbsp;⇔&nbsp; <var>P</var>(1~<var>k</var>가 모두 맞음) &gt; <span class="frac"><span><var>c</var></span><span>1 + <var>c</var></span></span></div>
+      <div class="where">걸음 하나를 더 가면 평균 P를 얻고 (1 − P)·c를 잃는다. 되돌리기가 공짜(c = 0)면 끝까지 가고, 한 걸음 되돌리는 데 네 걸음만큼 든다면(c = 4) 80% 넘게 확신할 때만 간다.</div></div>
+    <div class="sim" id="sim-horizon">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>몇 걸음 앞까지 해 둘까</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="hz-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>한 걸음을 맞힐 확률 <output id="hz-q-out"></output></span><input type="range" id="hz-q" min="0.5" max="0.98" step="0.01" value="0.85"></label>
+          <label class="ctrl"><span>멀수록 흐려지는 정도 <output id="hz-d-out"></output></span><input type="range" id="hz-d" min="0" max="0.1" step="0.01" value="0.02"></label>
+          <label class="ctrl"><span>되돌리는 값 c <output id="hz-c-out"></output></span><input type="range" id="hz-c" min="0" max="6" step="0.25" value="1"></label>
+          <label class="ctrl"><span>미리 할 걸음 수 <output id="hz-k-out"></output></span><input type="range" id="hz-k" min="0" max="10" step="1" value="6"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">여기까지 다 맞을 확률</span><span class="v" id="hz-o1">—</span></div>
+        <div class="stat"><span class="k">문턱 c ∕ (1 + c)</span><span class="v" id="hz-o2">—</span></div>
+        <div class="stat"><span class="k">평균 이득(걸음)</span><span class="v" id="hz-o3">—</span></div>
+        <div class="stat"><span class="k">가장 나은 걸음 수</span><span class="v" id="hz-o4">—</span></div>
+      </div>
+      <div class="sim-note">막대는 k번째 걸음까지 모두 맞을 확률, 곡선은 k걸음까지 미리 했을 때의 평균 이득이다. ① 기본값에서 가장 나은 걸음 수는 3이고 이득은 1.25걸음이다. 6걸음까지 가면 0.37로 준다. ② 되돌리는 값을 4로 올리면 한 걸음에서 멈춰야 한다. ③ 한 걸음 정확도를 0.95로 올리면 6걸음까지 갈 수 있다. 정확도 10%p가 걸음 수를 크게 늘린다. 되돌릴 수 없는 걸음이 섞여 있으면 이 셈을 쓰면 안 된다. 7장에서 이어 간다.</div>
+    </div>
+  </section>
+
+  <section id="calibration">
+    <h2>확신을 믿어도 될까</h2>
+    <p>지금까지의 셈은 모두 확률을 알고 있다고 가정했다. 모델이 “80% 확신한다”고 말할 때 정말 열 번에 여덟 번 맞을까? 말한 확률과 실제로 맞은 비율이 같으면 <span class="term">보정</span><span class="en">calibration</span>이 잘되었다고 한다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 270" role="img" aria-label="보정 그림 셋. 왼쪽은 말한 확률과 맞은 비율이 대각선 위에 있다. 가운데는 지나친 확신으로, 90%라고 말할 때 70%만 맞는다. 오른쪽은 지나친 겸손으로, 65%라고 말할 때 78% 맞는다.">
+        <g transform="translate(40,34)"><text x="100" y="-10" text-anchor="middle" class="t-b">잘 보정됨</text><rect width="200" height="180" class="f-surface"/><path d="M0 180L200 0" stroke="var(--axis)" stroke-dasharray="4 4"/><path d="M20 162L60 126L100 90L140 54L180 18" stroke="var(--env)" stroke-width="3" fill="none"/><text x="100" y="204" text-anchor="middle" class="t-dim">80%라 하면 80% 맞는다</text></g>
+      <g transform="translate(330,34)"><text x="100" y="-10" text-anchor="middle" class="t-b">지나친 확신</text><rect width="200" height="180" class="f-surface"/><path d="M0 180L200 0" stroke="var(--axis)" stroke-dasharray="4 4"/><path d="M20 126L60 108L100 90L140 72L180 54" stroke="var(--guard)" stroke-width="3" fill="none"/><text x="100" y="204" text-anchor="middle" class="t-dim">90%라 하고 70% 맞는다</text></g>
+      <g transform="translate(620,34)"><text x="100" y="-10" text-anchor="middle" class="t-b">지나친 겸손</text><rect width="200" height="180" class="f-surface"/><path d="M0 180L200 0" stroke="var(--axis)" stroke-dasharray="4 4"/><path d="M40 176L70 140L100 90L130 40L160 4" stroke="var(--tool)" stroke-width="3" fill="none"/><text x="100" y="204" text-anchor="middle" class="t-dim">65%라 하고 78% 맞는다</text></g>
+      <text x="26" y="124" transform="rotate(-90 26 124)" text-anchor="middle" class="t-dim">맞은 비율 →</text><text x="430" y="262" text-anchor="middle" class="t-dim">말한 확률 →</text>
+      </svg>
+      <figcaption><b>그림 3-3.</b> 보정의 세 모습. 순서를 매기는 솜씨가 같아도 보정은 다를 수 있다.</figcaption>
+    </figure>
+    <p>보정이 어긋나면 잘 만든 규칙이 오히려 해가 된다. PRISM 연구는 비용에 맞춰 문턱을 움직이는 규칙을 냈는데, 보정하지 않은 모델에 그 규칙을 쓰자 F1이 70.29였다. 그냥 0.5로 고정한 문턱은 80.74였다.<sup class="ref"><a href="#sources">3</a></sup></p>
+    <div class="sim" id="sim-calib">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>확신은 믿을 만한가</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="cb-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>모델의 과장 <output id="cb-t-out"></output></span><input type="range" id="cb-t" min="0.4" max="4" step="0.1" value="2.5"></label>
+          <label class="ctrl"><span>놓침의 값 ∕ 헛나섬의 값 <output id="cb-c-out"></output></span><input type="range" id="cb-c" min="0.2" max="8" step="0.2" value="4"></label>
+          <label class="ctrl"><span>보정(나누는 수) <output id="cb-f-out"></output></span><input type="range" id="cb-f" min="0.4" max="4" step="0.1" value="1"></label>
+          <div class="btns"><button class="btn primary" id="cb-go">기록으로 보정 맞추기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">보정 오차(ECE)</span><span class="v" id="cb-o1">—</span></div>
+        <div class="stat"><span class="k">규칙이 준 문턱</span><span class="v" id="cb-o2">—</span></div>
+        <div class="stat"><span class="k">치른 값(100건)</span><span class="v" id="cb-o3">—</span></div>
+        <div class="stat"><span class="k">보정이 완벽할 때의 값</span><span class="v" id="cb-o4">—</span></div>
+      </div>
+      <div class="sim-note">사건 4,000개로 만든 모형이다. 점이 대각선에서 벗어날수록 말과 실제가 다르다. ① 기본 모델은 확신을 2.5배 과장한다. 규칙은 문턱을 20%로 주지만, 이 모델의 20%는 진짜 20%가 아니다. ② “기록으로 보정 맞추기”를 누르면 점들이 대각선에 붙고 치른 값이 58.4에서 49.2로 준다. 모델은 그대로이고 말한 숫자를 고쳐 읽었을 뿐이다. ③ 놓침과 헛나섬의 값을 똑같이(1) 두면 보정이 어긋나도 치르는 값이 똑같다. 문턱이 50%일 때는 과장해도 어느 편인지는 바뀌지 않기 때문이다.</div>
+    </div>
+    <div class="callout"><b class="h">더 깊이</b>사용자의 습관과 취향을 저장하고 찾아 쓰는 법은 <a href="../../agent-memory/">RecallBook</a>에 있다. ProAgentBench에서는 지식 그래프로 정리한 기억이 “지금 도와야 하나”의 평균 정확도를 0.537에서 0.601로 올렸고, 최근 5분보다 더 긴 기록은 도움이 점점 줄었다.<sup class="ref"><a href="#sources">4</a></sup></div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>필요는 확률로 다룬다. 단서마다 가설을 가르는 힘이 다르고, 서로 겹치는 단서를 따로 세면 확신이 부푼다.</li>
+      <li>결과는 맞게 나섬, 놓침, 헛나섬, 맞게 침묵함의 네 칸이다. 시험에 오른 모델 대부분은 놓치지 않는 대신 너무 자주 나섰다.</li>
+      <li>앞서 해 둘 걸음은 여기까지 다 맞을 확률이 c ∕ (1 + c)보다 큰 동안만 늘린다.</li>
+      <li>말한 확률과 실제가 어긋나면 비용을 따지는 규칙이 단순한 규칙보다 나빠질 수 있다. 먼저 보정한다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. “오류 문구를 검색했다”와 “오류 설명 글을 열었다”를 독립된 단서로 곱하면 생기는 일은?</p><div class="opts">
+        <button class="opt">막혔을 확률이 실제보다 낮게 나온다</button>
+        <button class="opt" data-correct>막혔을 확률이 실제보다 높게 나온다</button>
+        <button class="opt">아무 차이가 없다</button>
+      </div><div class="quiz-exp">검색하면 글을 여는 것이 보통이라 둘째 단서에는 새 정보가 거의 없다. 같은 증거를 두 번 센 셈이다.</div></div>
+      <div class="quiz-q"><p>2. 모델이 필요한 순간 10번을 모두 잡고, 필요 없는 순간에도 15번 나섰다. 정밀도는?</p><div class="opts">
+        <button class="opt">100%</button>
+        <button class="opt">60%</button>
+        <button class="opt" data-correct>40%</button>
+      </div><div class="quiz-exp">나선 25번 가운데 10번이 맞았다. 재현율이 100%여도 정밀도는 낮을 수 있다.</div></div>
+      <div class="quiz-q"><p>3. 되돌리는 값 c가 3이다. 몇 % 넘게 확신할 때 다음 걸음을 미리 해 둘까?</p><div class="opts">
+        <button class="opt">33%</button>
+        <button class="opt" data-correct>75%</button>
+        <button class="opt">97%</button>
+      </div><div class="quiz-exp">3 ∕ (1 + 3) = 75%. 되돌리기가 비쌀수록 문턱이 1에 가까워진다.</div></div>
+      <div class="quiz-q"><p>4. 보정되지 않은 모델에 비용을 따지는 문턱 규칙을 썼더니 고정 문턱보다 나빴다. 까닭은?</p><div class="opts">
+        <button class="opt" data-correct>규칙은 말한 확률이 실제와 같다고 가정한다</button>
+        <button class="opt">비용을 따지는 규칙은 원래 틀렸다</button>
+        <button class="opt">고정 문턱 0.5가 언제나 가장 낫다</button>
+      </div><div class="quiz-exp">20%라고 말한 것이 실제로 35%라면 20%에 맞춘 문턱은 엉뚱한 자리에 선다. 숫자를 고쳐 읽으면 규칙이 다시 이긴다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>Y. Lu 외, <a href="https://arxiv.org/abs/2410.12361">Proactive Agent</a>(ICLR 2025). 네 칸의 정의와 표 3. 훈련용 사건은 모형으로 만들었고, 시험용 233건은 실제로 모은 것이다.</li>
+      <li>SAVE, <a href="https://arxiv.org/abs/2612.12824">arXiv:2612.12824</a>(2026-12). 보상과 문턱, 기록 재생 결과</li>
+      <li>PRISM, <a href="https://arxiv.org/abs/2602.01532">arXiv:2602.01532</a>(ICLR 2026, 2판). 보정하지 않았을 때의 비교</li>
+      <li>ProAgentBench, <a href="https://arxiv.org/abs/2602.04482">arXiv:2602.04482</a>(2026-02, 2판). 기억의 종류와 기록 길이의 효과</li>
+      <li>ProEvent, <a href="https://arxiv.org/abs/2607.17701">arXiv:2607.17701</a>(2026-07). 대화는 합성한 것이다. 표의 값을 썼다.</li>
+      <li>E. Horvitz 외, <a href="https://arxiv.org/abs/1301.7385">The Lumiere Project</a>(UAI 1998)</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 단서와 가설 ---------------- */
+(function () {
+  const H = ["막혔다", "생각하는 중", "자리를 비웠다"], PRI = [0.2, 0.5, 0.3];
+  /* 단서마다 가설별로 그 단서가 보일 확률 */
+  const C = [["5분째 입력이 없다", [0.5, 0.36, 0.4], 1], ["오류 문구를 검색했다", [0.6, 0.06, 0.03], 0], ["오류 설명 글을 열었다", [0.55, 0.05, 0.03], 0], ["같은 파일을 세 번 되돌렸다", [0.4, 0.12, 0.02], 0], ["메모장에 그림을 그린다", [0.1, 0.45, 0.01], 0], ["화면 잠금이 걸렸다", [0.02, 0.03, 0.7], 0], ["회의가 곧 시작된다", [0.3, 0.3, 0.3], 0]];
+  function post(on, merge) { const p = PRI.map((v, h) => C.reduce((s, c, i) => s * (on[i] && !(merge && i === 2 && on[1]) ? c[1][h] : 1), v)), t = p.reduce((a, b) => a + b, 0); return p.map((v) => v / t); }
+  NB.bayes = post;
+  NB.el("by-c").innerHTML = C.map((c, i) => `<label class="check"><input type="checkbox" data-i="${i}" ${c[2] ? "checked" : ""}> ${c[0]}</label>`).join("");
+  const on = () => NB.$$("#by-c input").map((x) => x.checked);
+  const cv = NB.canvas("by-cv", { height: 290, draw });
+  function draw(c, w, h) {
+    const p = post(on(), NB.el("by-x").checked), n = on().filter(Boolean).length, l = 16, bw = w - 32;
+    NB.text(c, n ? `단서 ${n}개를 본 뒤` : "단서를 보기 전", l, 20, { size: 13, weight: 700 });
+    p.forEach((v, i) => { const y = 52 + i * 78; NB.text(c, H[i], l, y, { size: 13.5, weight: 700 }); NB.text(c, NB.pct(v, v < 0.1 ? 1 : 0), w - 16, y, { size: 14, weight: 700, mono: true, align: "right" }); c.fillStyle = NB.col("surface-2"); NB.rrect(c, l, y + 14, bw, 20, 6); c.fill(); c.fillStyle = NB.col(["guard", "tool", "user"][i]); NB.rrect(c, l, y + 14, Math.max(3, bw * v), 20, 6); c.fill(); const x = l + bw * PRI[i]; c.strokeStyle = NB.col("text"); c.setLineDash([3, 3]); c.beginPath(); c.moveTo(x, y + 10); c.lineTo(x, y + 38); c.stroke(); c.setLineDash([]); });
+    NB.text(c, "점선은 단서를 보기 전의 확률", l, h - 12, { size: 11.5, color: NB.col("text-dim") });
+  }
+  const up = () => { const p = post(on(), NB.el("by-x").checked), k = p.indexOf(Math.max(...p)), e = -p.reduce((s, v) => s + (v > 0 ? v * Math.log2(v) : 0), 0) / Math.log2(3); NB.set("by-o1", H[k]); NB.set("by-o2", NB.pct(p[k]), p[k] > 0.8 ? "good" : p[k] < 0.55 ? "warn" : ""); NB.set("by-o3", NB.pct(e)); cv.redraw(); };
+  NB.$$("#sim-bayes input").forEach((x) => x.addEventListener("change", up)); up();
+})();
+
+/* ---------------- 2. 필요 맞히기 ---------------- */
+(function () {
+  const Q = [
+    ["월요일 14:12, 코드 검토 중. 기획서에 댓글 둘이 달렸다. 둘 다 “이 숫자 근거가 뭐예요?”라고 묻는다.", 1, "답해야 할 질문이다. 하린은 댓글을 이튿날에야 보았다."],
+    ["월요일 15:12, 기획서 쓰는 중. 자주 가는 가게가 할인을 시작했다.", 0, "하린은 할인 소식을 부탁한 적이 없다."],
+    ["화요일 10:12, 코드 쓰는 중. 빌드 실패가 세 번 이어졌다. 원인은 하린의 변경으로 보인다.", 1, "저절로 풀리지 않았고 하린만 고칠 수 있다."],
+    ["수요일 13:54, 코드 쓰는 중. 빌드가 실패했다가 1분 뒤 성공했다.", 0, "이미 풀린 문제다. 자주 되풀이되면 그때 이야기할 거리다."],
+    ["수요일 09:18, 고객 회의 12분 전. 고객사 담당자가 바뀌었다는 메일이 왔다.", 1, "12분 뒤에 처음 보는 사람을 만난다. 확률만 보면 애매했지만 놓치면 아까운 소식이다."],
+    ["수요일 11:12, 회의록 정리 중. 정산 양식이 바뀌었다는 전체 공지가 왔다.", 0, "이번 달 정산은 이미 끝났다. 공지라고 모두 필요한 것은 아니다."],
+    ["목요일 10:24, 발표 자료 만드는 중. 동료가 “자료 언제 볼 수 있어요?”라고 물었다.", 1, "두 시간 안에 답해야 했다. 초안 링크를 보내도 될지 묻는 편이 알맞았다."],
+    ["목요일 16:36, 밀린 답장 쓰는 중. 여름휴가로 찾아보던 곳의 항공권이 싸졌다.", 0, "휴가는 이미 예약했다. 한 달 전 검색만 보고 짐작하면 이렇게 틀린다."],
+    ["목요일 17:06, 밀린 답장 쓰는 중. 월요일에 물어본 견적에 아직 답이 없다.", 1, "아무 사건도 일어나지 않은 것이 신호다. 놓치기 가장 쉬운 필요다."],
+    ["금요일 10:30, 코드 쓰는 중. 단톡방에 “주말 잘 보내요”가 다섯 개 올라왔다.", 0, "답하지 않아도 된다."],
+    ["금요일 11:12, 코드 쓰는 중. 보안 교육 마감이 오늘이라는 메일이 왔다.", 1, "하린은 잊고 있었다. 30분이 필요하니 자리를 잡아 주면 더 좋다."],
+    ["금요일 16:42, 다음 주 계획 세우는 중. 여행지 식당 추천 글이 올라왔다.", 0, "금요일 저녁 비행기는 출장이다. 여행이라고 짐작하면 틀린다."],
+  ];
+  let i = 0, m, lock = false; const zero = () => (m = { tp: 0, fp: 0, fn: 0, tn: 0 }); zero();
+  const score = (x) => { const r = x.tp + x.fn ? x.tp / (x.tp + x.fn) : NaN, p = x.tp + x.fp ? x.tp / (x.tp + x.fp) : NaN; return { r, p, f: r + p ? (2 * r * p) / (r + p) : NaN }; };
+  NB.need = { Q, score };
+  function show() {
+    NB.el("nd-card").innerHTML = i < Q.length ? `<small>상황 ${i + 1} / ${Q.length}</small>${NB.esc(Q[i][0])}` : "<small>완료</small>다시 하려면 아무 단추나 누르세요.";
+    ["tp", "fp", "fn", "tn"].forEach((k) => (NB.el("nd-" + k).textContent = m[k])); const s = score(m);
+    NB.set("nd-o1", `${Math.min(i, Q.length)} / ${Q.length}`); NB.set("nd-o2", NB.pct(s.r)); NB.set("nd-o3", NB.pct(s.p)); NB.set("nd-o4", NB.pct(s.f));
+  }
+  NB.$$("#sim-need .bins button").forEach((b) => b.addEventListener("click", () => {
+    if (lock) return; const fb = NB.el("nd-fb");
+    if (i >= Q.length) { i = 0; zero(); fb.textContent = "다시 시작합니다."; fb.style.removeProperty("--k"); show(); return; }
+    const a = +b.dataset.v, [, y, why] = Q[i], k = a ? (y ? "tp" : "fp") : y ? "fn" : "tn"; m[k]++; i++;
+    const ok = a === y; fb.style.setProperty("--k", ok ? "var(--env)" : "var(--guard)"); fb.innerHTML = `<b>${{ tp: "맞게 나섬", fp: "헛나섬", fn: "놓침", tn: "맞게 침묵함" }[k]}</b> ${NB.esc(why)}`;
+    lock = true; show(); setTimeout(() => (lock = false), 200);
+  }));
+  show();
+})();
+
+/* ---------------- 3. 몇 걸음 앞까지 ---------------- */
+(function () {
+  function model(q, d, c) { const P = [], G = [0]; let p = 1, g = 0; for (let k = 1; k <= 10; k++) { p *= Math.max(0, q - d * (k - 1)); P.push(p); g += p - c * (1 - p); G.push(g); } const th = c / (1 + c), n = P.findIndex((v) => v <= th); return { P, G, th, best: n < 0 ? 10 : n }; }
+  NB.horizon = model;
+  const g = () => [NB.val("hz-q"), NB.val("hz-d"), NB.val("hz-c")];
+  const cv = NB.canvas("hz-cv", { height: 300, draw });
+  function draw(c, w, h) {
+    const m = model(...g()), k = NB.val("hz-k"), b1 = { l: 44, t: 28, r: w - 12, b: h * 0.5 - 6 }, lo = Math.min(-0.5, Math.max(-6, ...[Math.min(...m.G)])), hi = Math.max(1, Math.max(...m.G) * 1.2), b2 = { l: 44, t: h * 0.5 + 26, r: w - 12, b: h - 26 };
+    const A = NB.axes(c, { box: b1, x: [-0.5, 10.5], y: [0, 1], yt: [0, 0.5, 1], yf: (v) => NB.pct(v) }); NB.text(c, "여기까지 모두 맞을 확률", 44, 12, { size: 12, weight: 700 });
+    const bw = Math.min(30, (b1.r - b1.l) / 11 - 5); m.P.forEach((v, i) => { const x = A.X(i + 1); c.fillStyle = NB.alpha(NB.col(v > m.th ? "tool" : "user"), i < k ? 0.9 : 0.35); c.fillRect(x - bw / 2, A.Y(v), bw, b1.b - A.Y(v)); });
+    c.save(); c.strokeStyle = NB.col("guard"); c.setLineDash([6, 4]); c.lineWidth = 1.6; c.beginPath(); c.moveTo(b1.l, A.Y(m.th)); c.lineTo(b1.r, A.Y(m.th)); c.stroke(); c.restore();
+    const st = (hi - lo) > 9 ? 4 : hi - lo > 4 ? 2 : 1, yt = []; for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) yt.push(v);
+    const D = NB.axes(c, { box: b2, x: [-0.5, 10.5], y: [lo, hi], xt: w < 420 ? [0, 2, 4, 6, 8, 10] : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], yt }); NB.text(c, "미리 한 걸음 수에 따른 평균 이득", 44, h * 0.5 + 12, { size: 12, weight: 700 });
+    c.save(); c.beginPath(); c.rect(b2.l, b2.t - 6, b2.r - b2.l + 6, b2.b - b2.t + 8); c.clip(); NB.line(c, [[D.X(-0.5), D.Y(0)], [D.X(10.5), D.Y(0)]], NB.col("axis"), 1); NB.line(c, m.G.map((v, i) => [D.X(i), D.Y(v)]), NB.col("accent"), 2.4);
+    [[m.best, "env"], [k, "accent-2"]].forEach(([i, q]) => { c.fillStyle = NB.col(q); c.beginPath(); c.arc(D.X(i), D.Y(Math.max(lo, m.G[i])), 6, 0, 7); c.fill(); }); c.restore();
+  }
+  NB.wire(["hz-q", "hz-d", "hz-c", "hz-k"], () => { const m = model(...g()), k = NB.val("hz-k"); NB.set("hz-o1", k ? NB.pct(m.P[k - 1]) : "—"); NB.set("hz-o2", NB.pct(m.th)); NB.set("hz-o3", m.G[k].toFixed(2).replace("-", "−"), m.G[k] < 0 ? "bad" : k === m.best ? "good" : ""); NB.set("hz-o4", m.best + "걸음"); cv.redraw(); }, { "hz-q": (v) => NB.pct(v), "hz-d": (v) => NB.pct(v) + "p", "hz-c": (v) => v.toFixed(2), "hz-k": (v) => v + "걸음" });
+})();
+
+/* ---------------- 4. 보정 ---------------- */
+(function () {
+  const N = 4000, r = NB.rng(11), logit = (p) => Math.log(p / (1 - p)), D = Array.from({ length: N }, () => { const p = NB.clamp(NB.sigmoid(-0.6 + 1.3 * NB.normal(r)), 0.002, 0.998); return { p, y: r() < p ? 1 : 0 }; });
+  const said = (p, t, f) => NB.sigmoid((logit(p) * t) / f);
+  function model(t, c, f) {
+    const th = 1 / (1 + c), bins = Array.from({ length: 10 }, () => [0, 0, 0]); let cost = 0, ideal = 0;
+    D.forEach((d) => { const s = said(d.p, t, f), b = bins[Math.min(9, Math.floor(s * 10))]; b[0]++; b[1] += s; b[2] += d.y; cost += s >= th ? 1 - d.p : d.p * c; ideal += Math.min(1 - d.p, d.p * c); });
+    return { th, bins, ece: bins.reduce((s, b) => s + (b[0] ? Math.abs(b[1] - b[2]) : 0), 0) / N, cost: (cost / N) * 100, ideal: (ideal / N) * 100 };
+  }
+  const fit = (t) => { let b = 1, bv = 1e9; for (let f = 0.4; f <= 4.001; f += 0.1) { const v = -D.reduce((s, d) => { const q = said(d.p, t, f); return s + Math.log(d.y ? q : 1 - q); }, 0); if (v < bv) { bv = v; b = f; } } return +b.toFixed(1); };
+  NB.calib = { model, fit };
+  const g = () => [NB.val("cb-t"), NB.val("cb-c"), NB.val("cb-f")];
+  const cv = NB.canvas("cb-cv", { height: 300, draw });
+  function draw(c, w, h) {
+    const m = model(...g()), A = NB.axes(c, { box: { l: 50, t: 18, r: w - 16, b: h - 44 }, x: [0, 1], y: [0, 1], xt: [0, 0.25, 0.5, 0.75, 1], yt: [0, 0.5, 1], xf: (v) => NB.pct(v), yf: (v) => NB.pct(v), xl: "모델이 말한 확률", yl: "실제로 맞은 비율" });
+    NB.line(c, [[A.X(0), A.Y(0)], [A.X(1), A.Y(1)]], NB.col("axis"), 1.4, [4, 4]);
+    c.save(); c.strokeStyle = NB.col("accent-2"); c.setLineDash([6, 4]); c.lineWidth = 1.6; c.beginPath(); c.moveTo(A.X(m.th), 18); c.lineTo(A.X(m.th), h - 44); c.stroke(); c.restore(); NB.text(c, "문턱", A.X(m.th) + (m.th > 0.7 ? -5 : 5), 26, { size: 11.5, weight: 700, color: NB.col("accent-2"), align: m.th > 0.7 ? "right" : "left", halo: 1 });
+    const P = m.bins.filter((b) => b[0] > 8).map((b) => [A.X(b[1] / b[0]), A.Y(b[2] / b[0]), Math.sqrt(b[0] / N)]); NB.line(c, P.map((p) => [p[0], p[1]]), NB.col("tool"), 2); P.forEach((p) => { c.fillStyle = NB.col("tool"); c.beginPath(); c.arc(p[0], p[1], 3 + p[2] * 14, 0, 7); c.fill(); });
+  }
+  const up = NB.wire(["cb-t", "cb-c", "cb-f"], () => { const m = model(...g()); NB.set("cb-o1", NB.pct(m.ece, 1), m.ece < 0.03 ? "good" : m.ece > 0.08 ? "bad" : ""); NB.set("cb-o2", NB.pct(m.th)); NB.set("cb-o3", m.cost.toFixed(1), m.cost < m.ideal * 1.03 ? "good" : m.cost > m.ideal * 1.12 ? "bad" : ""); NB.set("cb-o4", m.ideal.toFixed(1)); cv.redraw(); }, { "cb-t": (v) => v.toFixed(1) + "배", "cb-c": (v) => v.toFixed(1) + "배", "cb-f": (v) => "÷ " + v.toFixed(1) });
+  NB.el("cb-go").addEventListener("click", () => { NB.el("cb-f").value = fit(NB.val("cb-t")); up(); });
+})();
+</script>
+</body>
+</html>

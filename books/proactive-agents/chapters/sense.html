@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>신호: 무엇을 듣고 있나 · NudgeBook</title>
+<meta name="description" content="쏟아지는 사건을 볼 만한 신호로 바꾸는 법. 겹친 사건 묶기, 누적합으로 작은 변화 잡기, 드문 사건의 함정, 몰려오는 하루를 실험한다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/week.js"></script>
+</head>
+<body data-root="../" data-chapter="sense">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 02</div>
+    <h1>신호: 무엇을 듣고 있나</h1>
+    <p class="lead">하린의 월요일에는 신호가 열 건 있었다. 그런데 실제로 도착한 사건은 그보다 훨씬 많다. 단톡방 메시지만 서른한 개이고, 빌드는 실패했다가 2분 만에 저절로 살아났다. 에이전트가 사건마다 깨어나 생각한다면 비용도 비용이지만 하린이 먼저 지친다. 무엇을 하나로 묶고, 무엇이 달라졌다고 볼까?</p>
+    <ul class="objectives">
+      <li>같은 일에서 나온 사건을 묶을 때 지연과 소음이 어떻게 맞바뀌는지 설명할 수 있다.</li>
+      <li>눈에 띄지 않는 작은 변화를 누적합으로 잡아낼 수 있다.</li>
+      <li>드문 사건을 찾는 경보가 왜 자주 틀리는지 셈으로 보일 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="stream">
+    <h2>사건과 신호</h2>
+    <p><span class="term">사건</span><span class="en">event</span>은 시스템이 보낸 알림 하나다. 메시지 한 줄, 빌드 결과 한 번, 일정 수정 한 번이 모두 사건이다. <span class="term">신호</span><span class="en">signal</span>는 그 가운데 에이전트가 생각해 볼 만한 것이다. 사건을 신호로 바꾸는 일에는 세 가지가 있다. 같은 일을 하나로 묶고, 잠잠해질 때까지 기다리고, 처음부터 볼 필요 없는 것을 거른다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 262" role="img" aria-label="사건이 신호가 되는 과정. 왼쪽에 단톡방 메시지 서른한 개, 빌드 실패와 성공, 택배 소식 세 개가 있다. 같은 일끼리 묶고, 잠잠해질 때까지 기다리고, 걸러 내면 오른쪽에 신호 두 개만 남는다. 빌드는 저절로 풀려서 사라진다.">
+        <defs><marker id="a21" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g transform="translate(24,28)"><text class="t-b" y="6">들어온 사건</text>
+        <g class="soft-ctx"><circle cx="8" cy="36" r="6"/><circle cx="26" cy="36" r="6"/><circle cx="44" cy="36" r="6"/><circle cx="62" cy="36" r="6"/><circle cx="80" cy="36" r="6"/><circle cx="98" cy="36" r="6"/><circle cx="116" cy="36" r="6"/></g><text x="0" y="64" class="t-dim">단톡방 메시지 31개</text>
+        <g><rect x="2" y="90" width="26" height="18" rx="4" class="soft-guard"/><rect x="40" y="90" width="26" height="18" rx="4" class="soft-env"/></g><text x="0" y="130" class="t-dim">빌드 실패, 2분 뒤 성공</text>
+        <g class="soft-ctx"><rect x="2" y="156" width="20" height="18" rx="3"/><rect x="34" y="156" width="20" height="18" rx="3"/><rect x="66" y="156" width="20" height="18" rx="3"/></g><text x="0" y="196" class="t-dim">택배 출발, 근처, 도착</text></g>
+      <g text-anchor="middle"><g transform="translate(236,76)"><rect width="140" height="96" rx="12" class="soft-tool"/><text x="70" y="42" class="t-b">묶는다</text><text x="70" y="64" class="t-dim">같은 일이면 하나로</text></g>
+        <g transform="translate(424,76)"><rect width="140" height="96" rx="12" class="soft-user"/><text x="70" y="42" class="t-b">기다린다</text><text x="70" y="64" class="t-dim">잠잠해질 때까지</text></g></g>
+      <g stroke="var(--axis)" stroke-width="1.6"><path d="M180 124H230" marker-end="url(#a21)"/><path d="M378 124H418" marker-end="url(#a21)"/><path d="M566 124H616" marker-end="url(#a21)"/></g>
+      <g transform="translate(626,28)"><text class="t-b" y="6">남은 신호</text><rect y="24" width="206" height="40" rx="9" class="soft-ctx"/><text x="14" y="49" class="t">대화 하나 (31개)</text><rect y="80" width="206" height="40" rx="9" fill="none" class="s-dash"/><text x="14" y="105" class="t-dim">빌드: 저절로 풀려 사라짐</text><rect y="136" width="206" height="40" rx="9" class="soft-ctx"/><text x="14" y="161" class="t">택배 하나 (3개)</text></g>
+      <text x="400" y="244" text-anchor="middle" class="t-dim">기다린 만큼 늦어진다. 빌드가 정말 깨졌을 때도 똑같이 기다린다</text>
+      </svg>
+      <figcaption><b>그림 2-1.</b> 묶고 기다리면 사건 서른여섯 개가 신호 두 개가 된다.</figcaption>
+    </figure>
+    <p>마지막 사건이 온 뒤 일정한 시간 동안 조용하면 하나로 내보내는 방법을 <span class="term">디바운스</span><span class="en">debounce</span>라고 한다. 기다리는 시간을 늘리면 신호가 줄고 저절로 풀린 문제도 사라진다. 대신 진짜 문제도 그만큼 늦게 안다.</p>
+    <div class="sim" id="sim-stream">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>쏟아지는 사건 거르기</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="st-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>요일</span><div class="seg" id="st-d"><button data-v="0" class="on">월</button><button data-v="1">화</button><button data-v="2">수</button><button data-v="3">목</button><button data-v="4">금</button></div></div>
+          <label class="ctrl"><span>잠잠해야 하는 시간 <output id="st-g-out"></output></span><input type="range" id="st-g" min="0" max="30" step="1" value="0"></label>
+          <label class="ctrl"><span>아무리 길어도 여기까지 <output id="st-x-out"></output></span><input type="range" id="st-x" min="5" max="90" step="5" value="60"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">들어온 사건</span><span class="v" id="st-o1">—</span></div>
+        <div class="stat"><span class="k">에이전트가 볼 신호</span><span class="v" id="st-o2">—</span></div>
+        <div class="stat"><span class="k">첫 사건부터의 평균 지연</span><span class="v" id="st-o3">—</span></div>
+        <div class="stat"><span class="k">저절로 풀린 빌드로 깨어남</span><span class="v" id="st-o4">—</span></div>
+      </div>
+      <div class="sim-note">하린의 신호를 만든 원래 사건을 흉내 낸 기록이다. ① 0분이면 사건 하나마다 깨어난다. 월요일 하루에 47번이다. ② 3분으로 올리면 13개로 줄고, 저절로 풀린 빌드도 사라진다. ③ 15분까지 올리면 9개로 조금 더 줄 뿐인데 평균 지연은 5.4분에서 21.5분으로 는다. ④ 화요일로 바꾸어 보자. 세 번 이어진 빌드 실패는 기다려도 사라지지 않는다. 상한을 두지 않으면 끝없이 이어지는 대화는 끝날 때까지 신호가 되지 못한다.</div>
+    </div>
+  </section>
+
+  <section id="drift">
+    <h2>조금씩 달라지는 것</h2>
+    <p>하린의 테스트는 월요일에 6분 걸렸고 금요일에는 두 배가 걸렸다. 하루 만에 두 배가 됐다면 누구나 안다. 며칠에 걸쳐 조금씩 늘면 날마다 “오늘은 좀 느리네” 하고 넘어간다. 값 하나가 크게 튀는지만 보는 규칙(평균에서 표준편차의 세 배를 벗어나면 경보)은 이런 변화에 약하다.</p>
+    <p><span class="term">누적합</span><span class="en">CUSUM</span>은 평소보다 조금씩 높은 날을 버리지 않고 쌓는다. 값이 평균보다 여유 k 이상 높으면 그만큼 더하고, 낮으면 뺀다. 0 아래로는 내려가지 않는다. 쌓인 값이 문턱 h를 넘으면 “달라졌다”고 본다.<sup class="ref"><a href="#sources">1</a></sup> 1954년에 나온 방법이다.<sup class="ref"><a href="#sources">6</a></sup></p>
+    <div class="formula"><div class="eq"><var>S</var><sub>오늘</sub> = max( 0, <var>S</var><sub>어제</sub> + <var>x</var> − <var>k</var> ) &nbsp;&nbsp; <var>S</var> &gt; <var>h</var>이면 경보</div>
+      <div class="where"><var>x</var>는 평균에서 표준편차 몇 개만큼 떨어졌는지다. <var>k</var>는 잡고 싶은 변화의 절반으로 둔다. 표준편차 하나만큼의 변화를 잡으려면 0.5다. <var>h</var>는 4나 5를 흔히 쓴다.<sup class="ref"><a href="#sources">1</a></sup></div></div>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 250" role="img" aria-label="같은 자료를 두 방법으로 본 그림. 왼쪽은 값 하나씩 보는 방법으로, 점들이 조금 올라갔지만 경보선을 넘은 점이 없다. 오른쪽은 누적합으로, 변화가 시작된 뒤 막대가 계단처럼 쌓여 문턱을 넘는다.">
+        <g transform="translate(30,20)"><text class="t-b" y="4">하나씩 보기</text><path d="M0 24V190H370" stroke="var(--axis)" fill="none" stroke-width="1.6"/><path d="M0 40H370" stroke="var(--guard)" stroke-dasharray="6 4" stroke-width="1.6"/><text x="366" y="34" text-anchor="end" class="t-dim">경보선</text>
+        <g fill="var(--ctx)"><circle cx="16" cy="140" r="4"/><circle cx="40" cy="158" r="4"/><circle cx="64" cy="128" r="4"/><circle cx="88" cy="150" r="4"/><circle cx="112" cy="136" r="4"/><circle cx="136" cy="162" r="4"/><circle cx="160" cy="142" r="4"/></g>
+        <g fill="var(--tool)"><circle cx="184" cy="118" r="4"/><circle cx="208" cy="104" r="4"/><circle cx="232" cy="124" r="4"/><circle cx="256" cy="92" r="4"/><circle cx="280" cy="112" r="4"/><circle cx="304" cy="98" r="4"/><circle cx="328" cy="106" r="4"/><circle cx="352" cy="88" r="4"/></g><path d="M172 50V190" stroke="var(--axis)" stroke-dasharray="3 4"/><text x="172" y="208" text-anchor="middle" class="t-dim">여기서 달라졌다</text></g>
+      <g transform="translate(460,20)"><text class="t-b" y="4">쌓아서 보기</text><path d="M0 24V190H370" stroke="var(--axis)" fill="none" stroke-width="1.6"/><path d="M0 80H370" stroke="var(--guard)" stroke-dasharray="6 4" stroke-width="1.6"/><text x="4" y="74" class="t-dim">문턱 h</text>
+        <g fill="var(--ctx)" opacity=".75"><rect x="56" y="180" width="16" height="10"/><rect x="104" y="184" width="16" height="6"/></g><g fill="var(--tool)" opacity=".85"><rect x="176" y="172" width="16" height="18"/><rect x="200" y="150" width="16" height="40"/><rect x="224" y="142" width="16" height="48"/><rect x="248" y="110" width="16" height="80"/><rect x="272" y="96" width="16" height="94"/></g><g fill="var(--guard)" opacity=".85"><rect x="296" y="70" width="16" height="120"/><rect x="320" y="52" width="16" height="138"/><rect x="344" y="28" width="16" height="162"/></g><path d="M172 50V190" stroke="var(--axis)" stroke-dasharray="3 4"/><text x="172" y="208" text-anchor="middle" class="t-dim">여기서 달라졌다</text></g>
+      </svg>
+      <figcaption><b>그림 2-2.</b> 같은 자료를 보는 두 방법. 오른쪽은 조금 높은 날들이 서로 힘을 보탠다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-cusum">
+      <div class="sim-head"><span class="sim-tag">실제 계산</span><h3>작은 변화 잡기</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="cu-cv"></canvas></div><div class="sim-view" style="margin-top:10px"><canvas id="cu-cv2"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>변화의 크기(표준편차) <output id="cu-d-out"></output></span><input type="range" id="cu-d" min="0" max="3" step="0.25" value="1"></label>
+          <label class="ctrl"><span>여유 k <output id="cu-k-out"></output></span><input type="range" id="cu-k" min="0.25" max="1.5" step="0.25" value="0.5"></label>
+          <label class="ctrl"><span>문턱 h <output id="cu-h-out"></output></span><input type="range" id="cu-h" min="2" max="8" step="0.5" value="4"></label>
+          <div class="btns"><button class="btn" id="cu-new">다른 표본</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">누적합이 알아챈 때</span><span class="v" id="cu-o1">—</span></div>
+        <div class="stat"><span class="k">하나씩 보기가 알아챈 때</span><span class="v" id="cu-o2">—</span></div>
+        <div class="stat"><span class="k">평균 몇 번 만에 잡나</span><span class="v" id="cu-o3">—</span></div>
+        <div class="stat"><span class="k">아무 일 없을 때 헛경보 간격</span><span class="v" id="cu-o4">—</span></div>
+      </div>
+      <div class="sim-note">21번째부터 값이 올라간다. “평균 몇 번 만에”와 “헛경보 간격”은 이 표본에서 잰 값이 아니고, 마르코프 연쇄로 푼 평균이다. ① 기본값에서는 변화를 평균 8.4번 만에 잡고, 아무 일이 없으면 헛경보가 평균 335번에 한 번 난다. 하나씩 보면 평균 44번이 걸린다. ② 변화를 3으로 올리면 둘의 차이가 거의 없다. 크게 튀는 일은 하나씩 봐도 보인다. ③ 문턱을 2로 내리면 빨라지는 대신 헛경보가 쏟아진다. ④ 변화 0.5, 문턱 5로 맞추어 보자. 이 계산은 38.0을 준다. 미국 표준기술연구소(NIST) 핸드북의 표에는 같은 자리에 30.0이 적혀 있다.<sup class="ref"><a href="#sources">2</a></sup> 같은 줄의 이웃 칸들은 이 계산과 맞는 것으로 보아 표의 오기로 보인다. 믿을 만한 표도 다시 셈해 볼 수 있다.</div>
+    </div>
+  </section>
+
+  <section id="rare">
+    <h2>드문 일을 찾는 경보</h2>
+    <p>수상한 결제를 99% 잡아내고, 멀쩡한 결제를 수상하다고 잘못 부르는 일은 2%뿐인 감지기가 있다고 하자. 꽤 좋아 보인다. 그런데 결제 천 건에 수상한 것이 두 건뿐이라면 어떨까? 두 건은 거의 잡는다. 멀쩡한 998건에서도 2%, 곧 스무 건이 울린다. 경보 스물두 번 가운데 진짜는 두 번이다. 이것을 <span class="term">기저율의 함정</span><span class="en">base rate fallacy</span>이라고 한다.</p>
+    <div class="formula"><div class="eq">경보가 맞을 확률 = <span class="frac"><span>드문 정도 × 잡는 비율</span><span>드문 정도 × 잡는 비율 + (1 − 드문 정도) × 헛울림 비율</span></span></div>
+      <div class="where">0.002 × 0.99 ∕ (0.002 × 0.99 + 0.998 × 0.02) = 9%. 감지기가 나빠서가 아니다. 찾는 것이 드물면 어떤 감지기든 이렇게 된다.</div></div>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 226" role="img" aria-label="결제 천 건의 갈래. 두 건은 수상하고 998건은 멀쩡하다. 수상한 두 건은 거의 모두 울리고, 멀쩡한 998건 가운데 스무 건이 울린다. 울린 것을 모으면 스물두 건이고 그 가운데 진짜는 두 건이다.">
+        <defs><marker id="a23" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g text-anchor="middle"><g transform="translate(20,72)"><rect width="140" height="66" rx="10" class="soft-ctx"/><text x="70" y="30" class="t-b">결제 1,000건</text><text x="70" y="50" class="t-dim">하루치</text></g>
+        <g transform="translate(240,16)"><rect width="170" height="66" rx="10" class="soft-guard"/><text x="85" y="30" class="t-b">수상함 2건</text><text x="85" y="50" class="t-dim">99%가 울린다</text></g><g transform="translate(240,134)"><rect width="170" height="66" rx="10" class="soft-user"/><text x="85" y="30" class="t-b">멀쩡함 998건</text><text x="85" y="50" class="t-dim">2%가 울린다</text></g>
+        <g transform="translate(490,16)"><rect width="140" height="66" rx="10" class="soft-env"/><text x="70" y="30" class="t-b">진짜 경보 2</text><text x="70" y="50" class="t-dim">1.98건</text></g><g transform="translate(490,134)"><rect width="140" height="66" rx="10" class="soft-guard"/><text x="70" y="30" class="t-b">헛경보 20</text><text x="70" y="50" class="t-dim">19.96건</text></g>
+        <g transform="translate(704,72)"><rect width="136" height="66" rx="10" class="f-acc2-soft"/><text x="68" y="30" class="t-b">하린이 듣는 22</text><text x="68" y="50" class="t-dim">9%만 진짜</text></g></g>
+      <g stroke="var(--axis)" stroke-width="1.6" fill="none"><path d="M162 96L234 54" marker-end="url(#a23)"/><path d="M162 114L234 160" marker-end="url(#a23)"/><path d="M412 49H484" marker-end="url(#a23)"/><path d="M412 167H484" marker-end="url(#a23)"/><path d="M632 54L698 92" marker-end="url(#a23)"/><path d="M632 160L698 118" marker-end="url(#a23)"/></g>
+      </svg>
+      <figcaption><b>그림 2-3.</b> 좋은 감지기에서 헛경보가 더 많이 나오는 까닭. 멀쩡한 결제가 워낙 많다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-base">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>드문 사건의 함정</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="ba-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>천 건 가운데 진짜 <output id="ba-p-out"></output></span><input type="range" id="ba-p" min="1" max="300" step="1" value="2"></label>
+          <label class="ctrl"><span>진짜를 잡는 비율 <output id="ba-s-out"></output></span><input type="range" id="ba-s" min="50" max="100" step="1" value="99"></label>
+          <label class="ctrl"><span>멀쩡한데 울리는 비율 <output id="ba-f-out"></output></span><input type="range" id="ba-f" min="0" max="20" step="0.5" value="2"></label>
+          <label class="check"><input type="checkbox" id="ba-2"> 독립된 둘째 확인을 거친다</label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">울린 경보</span><span class="v" id="ba-o1">—</span></div>
+        <div class="stat"><span class="k">그 가운데 진짜</span><span class="v" id="ba-o2">—</span></div>
+        <div class="stat"><span class="k">경보가 맞을 확률</span><span class="v" id="ba-o3">—</span></div>
+        <div class="stat"><span class="k">놓친 진짜</span><span class="v" id="ba-o4">—</span></div>
+      </div>
+      <div class="sim-note">점 하나가 사건 하나다. ① 기본값에서 경보가 맞을 확률은 9%다. 헛울림을 2%에서 0.5%로 줄이면 28%가 된다. 잡는 비율은 100%로 올려도 거의 그대로다. ② 진짜를 천 건에 200건으로 늘리면 같은 감지기가 93% 맞는다. ③ 처음 값으로 돌아가 둘째 확인을 켜 보자. 같은 솜씨의 확인을 한 번 더 거치면 83%로 뛴다. 둘이 서로 다른 근거를 볼 때만 이렇게 된다. 같은 근거를 두 번 보면 같은 곳에서 함께 틀린다.</div>
+    </div>
+    <p>병원에서는 이 문제가 목숨과 이어진다. 미국의 의료기관 인증 기구는 2013년에 “경보의 85~99%는 임상적 개입이 필요하지 않다”는 추정을 인용하며, 쏟아지는 경보에 의료진이 무뎌지는 일을 경고했다.<sup class="ref"><a href="#sources">4</a></sup> 헛경보가 사람을 어떻게 바꾸는지는 9장에서 다룬다.</p>
+  </section>
+
+  <section id="burst">
+    <h2>사건은 몰려서 온다</h2>
+    <p>하루 백스무 건이면 4분 30초에 하나꼴이다. 실제로는 그렇게 고르게 오지 않는다. 회의가 끝나면 우르르 쏟아지고 점심에는 조용하다. 이런 쏠림은 사건 사이 간격의 평균 μ와 표준편차 σ로 잰다.</p>
+    <div class="formula"><div class="eq">몰림 <var>B</var> = <span class="frac"><span>σ − μ</span><span>σ + μ</span></span></div>
+      <div class="where">간격이 시계처럼 똑같으면 −1, 완전히 무작위면 0, 심하게 몰리면 1에 가까워진다.<sup class="ref"><a href="#sources">5</a></sup></div></div>
+    <p>실제 업무 화면을 500시간 넘게 기록한 ProAgentBench 연구에서 사람들이 언어 모델을 찾는 간격의 몰림은 0.787이었다. 언어 모델에게 사람 흉내를 내 기록을 만들게 했더니 0.166이 나왔다.<sup class="ref"><a href="#sources">3</a></sup> 만들어 낸 기록으로만 시험한 에이전트는 진짜 하루의 쏠림을 겪어 보지 못한 셈이다.</p>
+    <div class="sim" id="sim-burst">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>몰려오는 하루</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="bu-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>보기</span><div class="seg" id="bu-p"><button data-v="h" class="on">사람 0.787</button><button data-v="m">모델 흉내 0.166</button><button data-v="r">무작위 0</button></div></div>
+          <label class="ctrl"><span>몰림 B <output id="bu-b-out"></output></span><input type="range" id="bu-b" min="-0.9" max="0.85" step="0.05" value="0.8"></label>
+          <label class="ctrl"><span>들여다보는 간격 <output id="bu-t-out"></output></span><input type="range" id="bu-t" min="5" max="60" step="5" value="30"></label>
+          <div class="btns"><button class="btn" id="bu-new">다른 하루</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">이 하루에서 잰 B</span><span class="v" id="bu-o1">—</span></div>
+        <div class="stat"><span class="k">가장 붐빈 10분</span><span class="v" id="bu-o2">—</span></div>
+        <div class="stat"><span class="k">가장 긴 고요</span><span class="v" id="bu-o3">—</span></div>
+        <div class="stat"><span class="k">빈손으로 끝난 확인</span><span class="v" id="bu-o4">—</span></div>
+      </div>
+      <div class="sim-note">9시간에 120건으로 맞추고 간격의 쏠림만 바꾼다. 세로줄 하나가 사건 하나, 아래 네모는 들여다본 때다. ① “사람”에서 “모델 흉내”로 바꾸면 쏟아지던 줄이 고르게 퍼진다. ② 사람 쪽에서는 30분마다 들여다보아도 빈손일 때가 있고, 어떤 때는 수십 건이 한꺼번에 쌓여 있다. ③ 이 하루에서 잰 B는 목표보다 작게 나온다. 아주 긴 간격은 드물어서 하루짜리 기록에는 잘 잡히지 않는다. 짧은 기록으로 “우리 사용자는 고르다”고 결론 내리기 어려운 까닭이다.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>사건을 신호로 바꾸려면 같은 일을 묶고, 잠잠해질 때까지 기다린다. 기다린 만큼 진짜 문제도 늦게 안다.</li>
+      <li>기다림에는 상한을 둔다. 끝없이 이어지는 사건은 상한이 없으면 신호가 되지 못한다.</li>
+      <li>작은 변화는 하나씩 보면 안 보이고 쌓으면 보인다. 누적합은 표준편차 하나만큼의 변화를 평균 여덟 번 남짓 만에 잡는다.</li>
+      <li>찾는 것이 드물면 좋은 감지기도 대부분 헛경보를 낸다. 서로 다른 근거로 한 번 더 확인하면 크게 나아진다.</li>
+      <li>사람의 하루는 몰려온다. 고르게 만든 시험 기록으로는 이 쏠림을 겪어 볼 수 없다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 빌드가 실패했다가 1~3분 만에 저절로 성공하는 일이 잦다. 디바운스를 5분으로 두면 생기는 일은?</p><div class="opts">
+        <button class="opt">진짜 실패도 알리지 않는다</button>
+        <button class="opt" data-correct>저절로 풀린 실패는 사라지고, 진짜 실패는 5분쯤 늦게 안다</button>
+        <button class="opt">모든 실패를 더 빨리 안다</button>
+      </div><div class="quiz-exp">기다리는 동안 풀린 문제는 신호가 되지 않는다. 진짜 실패는 살아남지만 기다린 만큼 늦는다.</div></div>
+      <div class="quiz-q"><p>2. 날마다 평소보다 표준편차 하나만큼 느려진 상태가 이어진다. 가장 빨리 알아채는 방법은?</p><div class="opts">
+        <button class="opt">표준편차의 세 배를 벗어나면 경보</button>
+        <button class="opt">하루 평균만 보기</button>
+        <button class="opt" data-correct>누적합(k = 0.5, h = 4)</button>
+      </div><div class="quiz-exp">이 크기의 변화를 누적합은 평균 8.4번 만에, 세 배 규칙은 평균 44번 만에 잡는다.</div></div>
+      <div class="quiz-q"><p>3. 천 건에 두 건꼴로 드문 일을 찾는 감지기의 경보가 9%만 맞는다. 가장 효과가 큰 처방은?</p><div class="opts">
+        <button class="opt" data-correct>멀쩡한 것을 잘못 부르는 비율을 줄인다</button>
+        <button class="opt">진짜를 잡는 비율을 99%에서 100%로 올린다</button>
+        <button class="opt">경보음을 더 크게 한다</button>
+      </div><div class="quiz-exp">헛경보는 998건의 멀쩡한 쪽에서 나온다. 잡는 비율은 이미 거의 끝까지 올라와 있다.</div></div>
+      <div class="quiz-q"><p>4. 사건 사이 간격이 시계처럼 똑같을 때 몰림 B는?</p><div class="opts">
+        <button class="opt">0</button>
+        <button class="opt" data-correct>−1</button>
+        <button class="opt">1</button>
+      </div><div class="quiz-exp">표준편차가 0이면 (0 − μ) ∕ (0 + μ) = −1이다. 0은 무작위로 올 때의 값이다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>NIST/SEMATECH e-Handbook, <a href="https://www.itl.nist.gov/div898/handbook/pmc/section3/pmc323.htm">6.3.2.3 CUSUM Control Charts</a>. 식과 k, h의 흔한 값</li>
+      <li>NIST/SEMATECH e-Handbook, <a href="https://www.itl.nist.gov/div898/handbook/pmc/section3/pmc3231.htm">6.3.2.3.1 Cusum Average Run Length</a>. 표의 값은 한쪽만 볼 때의 평균이다. 양쪽을 함께 보면 헛경보 간격이 절반쯤으로 준다.</li>
+      <li>ProAgentBench, <a href="https://arxiv.org/abs/2602.04482">arXiv:2602.04482</a>(2026-02, 2판). 500시간 넘는 화면 기록, 사람과 모형 기록의 몰림</li>
+      <li>The Joint Commission, <a href="https://digitalassets.jointcommission.org/api/public/content/f65e5c9df2b94000a99445e0a7877007">Sentinel Event Alert 50</a>(2013). 85~99%는 이 기구가 잰 값이 아니라 인용한 추정이다.</li>
+      <li>K.-I. Goh, A.-L. Barabási, <a href="https://barabasi.com/media/pub_imports/files/233.pdf">Burstiness and memory in complex systems</a>(EPL 81, 48002, 2008). 식 (1). arXiv에 있는 초기 원고에는 다른 식이 실려 있다.</li>
+      <li>E. S. Page, <a href="https://academic.oup.com/biomet/article-abstract/41/1-2/100/456627">Continuous Inspection Schemes</a>(Biometrika, 1954). 서지 사항만 확인했다.</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 사건 거르기 ---------------- */
+(function () {
+  const W = NB.WEEK, M = 1 / 60;
+  /** 신호 하나를 원래 사건들로 되돌린다: {t, key, kind, bad} */
+  function raw(d) {
+    const r = NB.rng(71 + d), out = [];
+    W.sig.filter((s) => s.d === d).forEach((s) => {
+      const n = +(/(\d+)(개|통)/.exec(s.s) || [])[1] || 0, add = (t, bad) => out.push({ t, key: s.id, kind: s.kind, bad, s });
+      if (s.kind === "chat" && n) { let t = s.t; for (let i = 0; i < n; i++) { add(t); t += NB.expo(r, 1) * 1.1 * M; } }
+      else if (s.kind === "news") { for (let i = 0; i < Math.max(1, n); i++) add(s.t + i * 1.5 * M); }
+      else if (s.kind === "ship") { [0, 9, 21].forEach((m) => add(s.t + m * M)); }
+      else if (s.kind === "build" && /다시 성공/.test(s.s)) { const m = +/(\d)분/.exec(s.s)[1]; add(s.t, true); out.push({ t: s.t + m * M, key: s.id, kind: "build", bad: false, fix: true, s }); }
+      else if (s.kind === "build" && /세 번/.test(s.s)) { [0, 7, 14].forEach((m) => add(s.t + m * M, true)); }
+      else if (s.kind === "cal" || s.kind === "doc") { add(s.t); add(s.t + 1.2 * M); }
+      else add(s.t);
+    });
+    return out.sort((a, b) => a.t - b.t);
+  }
+  /** 잠잠한 시간 g분, 상한 x분으로 묶는다 */
+  function group(ev, g, x) {
+    const open = {}, done = [];
+    const close = (k, at) => { const o = open[k]; o.emit = at; o.healed = o.items[o.items.length - 1].fix === true; done.push(o); delete open[k]; };
+    ev.forEach((e) => {
+      const o = open[e.key];
+      if (o) { const end = Math.min(o.last + g * M, o.t0 + x * M); if (e.t > end + 1e-9 || g === 0) close(e.key, g === 0 ? o.last : end); }
+      if (open[e.key]) { open[e.key].items.push(e); open[e.key].last = e.t; } else open[e.key] = { t0: e.t, last: e.t, items: [e], s: e.s };
+    });
+    Object.keys(open).forEach((k) => close(k, Math.min(open[k].last + g * M, open[k].t0 + x * M)));
+    const sig = done.filter((o) => !(o.healed && (g > 0 || o.items.length === 1))), flaps = sig.filter((o) => o.s.kind === "build" && /다시 성공/.test(o.s.s)).length;
+    return { all: done, sig, flaps, delay: NB.mean(sig.map((o) => (o.emit - o.t0) * 60)), n: ev.length };
+  }
+  NB.stream = (d, g, x = 60) => { const r = group(raw(d), g, x); return { n: r.n, sig: r.sig.length, delay: r.delay, flaps: r.flaps }; };
+  const day = NB.seg("st-d", () => up());
+  const cv = NB.canvas("st-cv", { height: 290, draw });
+  const K = { news: "user", meet: "accent-2", chat: "ctx", build: "guard", mail: "tool", ship: "env", doc: "state", promo: "user", cal: "accent" };
+  function draw(c, w, h) {
+    const ev = raw(+day()), r = group(ev, NB.val("st-g"), NB.val("st-x")), b = { l: 14, r: w - 14 }, X = (t) => b.l + ((t - 9) / 9.2) * (b.r - b.l), y1 = 78, y2 = h - 64;
+    NB.text(c, `들어온 사건 ${r.n}`, b.l, 18, { size: 12.5, weight: 700 }); NB.text(c, `남은 신호 ${r.sig.length}`, b.l, h - 24, { size: 12.5, weight: 700 });
+    r.sig.forEach((o) => { c.strokeStyle = NB.alpha(NB.col(K[o.s.kind]), 0.35); c.lineWidth = 1; o.items.forEach((e) => { c.beginPath(); c.moveTo(X(e.t), y1 + 14); c.lineTo(X(o.emit), y2 - 12); c.stroke(); }); });
+    r.all.filter((o) => !r.sig.includes(o) && NB.val("st-g") > 0).forEach((o) => { c.save(); c.strokeStyle = NB.col("user"); c.setLineDash([3, 3]); c.beginPath(); c.moveTo(X(o.t0), y1 + 14); c.lineTo(X(o.emit), (y1 + y2) / 2); c.stroke(); c.restore(); NB.text(c, "저절로 풀림", NB.clamp(X(o.emit), 40, w - 40), (y1 + y2) / 2 + 9, { size: 10.5, align: "center", color: NB.col("text-dim"), halo: 1 }); });
+    ev.forEach((e) => { c.strokeStyle = NB.col(e.fix ? "env" : K[e.kind]); c.lineWidth = 1.6; c.beginPath(); c.moveTo(X(e.t), y1 - 14); c.lineTo(X(e.t), y1 + 14); c.stroke(); });
+    r.sig.forEach((o) => { c.fillStyle = NB.col(K[o.s.kind]); c.beginPath(); c.arc(X(o.emit), y2, Math.min(9, 4 + Math.sqrt(o.items.length)), 0, 7); c.fill(); });
+    for (let t = 9; t <= 18; t += 3) NB.text(c, t + "시", NB.clamp(X(t), 18, w - 18), 46, { size: 10.5, mono: true, align: "center", color: NB.col("text-faint") });
+  }
+  const up = NB.wire(["st-g", "st-x"], () => {
+    const r = NB.stream(+day(), NB.val("st-g"), NB.val("st-x"));
+    NB.set("st-o1", r.n + "건"); NB.set("st-o2", r.sig + "개", r.sig < 20 ? "good" : r.sig > 40 ? "bad" : ""); NB.set("st-o3", r.delay.toFixed(1) + "분"); NB.set("st-o4", r.flaps + "번", r.flaps ? "bad" : "good"); cv.redraw();
+  }, { "st-g": (v) => v + "분", "st-x": (v) => v + "분" });
+})();
+
+/* ---------------- 2. 누적합 ---------------- */
+(function () {
+  /** 한쪽 누적합의 평균 런 길이. 상태를 m칸으로 나눈 마르코프 연쇄(Brook-Evans)를 푼다 */
+  const memo = {};
+  function arl(d, k, h, m = 80) {
+    const key = [d, k, h].join(); if (memo[key]) return memo[key];
+    const w = (2 * h) / (2 * m - 1), A = [];
+    const cdf = (x) => { const z = x / Math.SQRT2, t = 1 / (1 + 0.5 * Math.abs(z)), e = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277))))))))); return z >= 0 ? 1 - e / 2 : e / 2; };
+    for (let i = 0; i < m; i++) { const row = []; for (let j = 0; j < m; j++) { const up = cdf((j - i) * w + w / 2 + k - d), lo = j ? cdf((j - i) * w - w / 2 + k - d) : 0; row.push((i === j ? 1 : 0) - (up - lo)); } row.push(1); A.push(row); }
+    for (let p = 0; p < m; p++) { let q = p; for (let i = p + 1; i < m; i++) if (Math.abs(A[i][p]) > Math.abs(A[q][p])) q = i; [A[p], A[q]] = [A[q], A[p]]; for (let i = p + 1; i < m; i++) { const f = A[i][p] / A[p][p]; if (f) for (let j = p; j <= m; j++) A[i][j] -= f * A[p][j]; } }
+    const x = Array(m); for (let i = m - 1; i >= 0; i--) { let s = A[i][m]; for (let j = i + 1; j < m; j++) s -= A[i][j] * x[j]; x[i] = s / A[i][i]; }
+    return (memo[key] = x[0]);
+  }
+  const shew = (d) => 1 / (1 - NB.ncdf(3 - d) + NB.ncdf(-3 - d));
+  NB.cusum = { arl, shew };
+  let seed = 7; const N = 60, AT = 20;
+  const data = () => { const r = NB.rng(seed), d = NB.val("cu-d"); return Array.from({ length: N }, (_, i) => NB.normal(r) + (i >= AT ? d : 0)); };
+  const cum = (x) => { let s = 0; const k = NB.val("cu-k"); return x.map((v) => (s = Math.max(0, s + v - k))); };
+  const cv = NB.canvas("cu-cv", { height: 190, draw: d1 }), cv2 = NB.canvas("cu-cv2", { height: 190, draw: d2 });
+  const mark = (c, A) => { c.save(); c.strokeStyle = NB.col("axis"); c.setLineDash([3, 4]); c.beginPath(); c.moveTo(A.X(AT + 0.5), A.box.t); c.lineTo(A.X(AT + 0.5), A.box.b); c.stroke(); c.restore(); };
+  const hline = (c, A, y) => { c.save(); c.strokeStyle = NB.col("guard"); c.setLineDash([6, 4]); c.lineWidth = 1.6; c.beginPath(); c.moveTo(A.box.l, A.Y(y)); c.lineTo(A.box.r, A.Y(y)); c.stroke(); c.restore(); };
+  function d1(c, w, h) {
+    const x = data(), A = NB.axes(c, { box: { l: 38, t: 26, r: w - 12, b: h - 22 }, x: [0, N], y: [-3.5, 6.5], yt: [-3, 0, 3, 6] });
+    NB.text(c, "하나씩 보기: 3을 벗어나면 경보", 38, 11, { size: 12, weight: 700 }); mark(c, A); hline(c, A, 3);
+    x.forEach((v, i) => { c.fillStyle = NB.col(Math.abs(v) > 3 ? "guard" : i >= AT ? "tool" : "ctx"); c.beginPath(); c.arc(A.X(i + 1), A.Y(NB.clamp(v, -3.4, 6.4)), 3, 0, 7); c.fill(); });
+  }
+  function d2(c, w, h) {
+    const S = cum(data()), H = NB.val("cu-h"), top = Math.max(H * 2.2, 10), A = NB.axes(c, { box: { l: 38, t: 26, r: w - 12, b: h - 22 }, x: [0, N], y: [0, top], yt: [0, Math.round(top / 2), Math.round(top)] });
+    NB.text(c, "쌓아서 보기: h를 넘으면 경보", 38, 11, { size: 12, weight: 700 }); mark(c, A); hline(c, A, H);
+    const bw = Math.max(2, (A.box.r - A.box.l) / N - 1.5); S.forEach((v, i) => { const y = A.Y(Math.min(top, v)); c.fillStyle = NB.col(v > H ? "guard" : i >= AT ? "tool" : "ctx"); c.fillRect(A.X(i + 1) - bw / 2, y, bw, A.box.b - y); });
+  }
+  const first = (a, f) => { const i = a.findIndex(f); return i; };
+  const say = (i) => (i < 0 ? "못 잡음" : i < AT ? `${i + 1}번째, 헛경보` : `변화 뒤 ${i - AT + 1}번째`), num = (v) => (v > 9999 ? "1만 번 넘음" : (v < 100 ? v.toFixed(1) : Math.round(v)) + "번");
+  const up = NB.wire(["cu-d", "cu-k", "cu-h"], () => {
+    const x = data(), a = first(cum(x), (v) => v > NB.val("cu-h")), b = first(x, (v) => Math.abs(v) > 3), d = NB.val("cu-d"), k = NB.val("cu-k"), h = NB.val("cu-h");
+    NB.set("cu-o1", say(a), a >= AT ? "good" : "bad"); NB.set("cu-o2", say(b), b >= AT ? "good" : "bad");
+    NB.set("cu-o3", d ? num(arl(d, k, h)) : "변화 없음"); const a0 = arl(0, k, h); NB.set("cu-o4", num(a0), a0 < 60 ? "bad" : ""); cv.redraw(); cv2.redraw();
+  }, { "cu-d": (v) => v.toFixed(2), "cu-k": (v) => v.toFixed(2), "cu-h": (v) => v.toFixed(1) });
+  NB.el("cu-new").addEventListener("click", () => { seed += 1; up(); });
+})();
+
+/* ---------------- 3. 드문 사건 ---------------- */
+(function () {
+  function model(p, s, f, two) { const S = two ? s * s : s, F = two ? f * f : f, tp = 1000 * p * S, fp = 1000 * (1 - p) * F; return { tp, fp, ppv: tp + fp ? tp / (tp + fp) : NaN, miss: 1000 * p * (1 - S) }; }
+  NB.base = model;
+  const g = () => [NB.val("ba-p") / 1000, NB.val("ba-s") / 100, NB.val("ba-f") / 100, NB.el("ba-2").checked];
+  const cv = NB.canvas("ba-cv", { height: (w) => Math.round(w / (w < 420 ? 25 : 40)) * (w < 420 ? 40 : 25) + 34, draw });
+  function draw(c, w) {
+    const a = g(), m = model(...a), cols = w < 420 ? 25 : 40, sz = (w - 20) / cols, P = Math.round(a[0] * 1000), tp = Math.round(m.tp), fp = Math.round(m.fp);
+    const r = NB.rng(3), idx = Array.from({ length: 1000 }, (_, i) => i).map((i) => [r(), i]).sort((x, y) => x[0] - y[0]).map((x) => x[1]), k = Array(1000).fill(0);
+    idx.forEach((i, j) => (k[i] = j < tp ? 1 : j < P ? 2 : j < P + fp ? 3 : 0));
+    k.forEach((v, i) => { const x = 10 + ((i % cols) + 0.5) * sz, y = 10 + (Math.floor(i / cols) + 0.5) * sz; c.fillStyle = v === 0 ? NB.col("surface-2") : NB.col(v === 1 ? "env" : v === 2 ? "text" : "guard"); c.beginPath(); c.arc(x, y, sz * (v ? 0.42 : 0.26), 0, 7); c.fill(); });
+    const y = 10 + (1000 / cols) * sz + 13; let x = 12; [["진짜 경보", "env"], ["헛경보", "guard"], ["놓침", "text"]].forEach(([s, q]) => { c.fillStyle = NB.col(q); c.beginPath(); c.arc(x + 4, y, 4.5, 0, 7); c.fill(); NB.text(c, s, x + 13, y, { size: 11.5, color: NB.col("text-dim") }); x += 28 + NB.textW(c, s, { size: 11.5 }); });
+  }
+  const up = NB.wire(["ba-p", "ba-s", "ba-f"], () => { const m = model(...g()); NB.set("ba-o1", (m.tp + m.fp).toFixed(1) + "번"); NB.set("ba-o2", m.tp.toFixed(1) + "번"); NB.set("ba-o3", NB.pct(m.ppv), m.ppv > 0.7 ? "good" : m.ppv < 0.3 ? "bad" : ""); NB.set("ba-o4", m.miss.toFixed(2) + "건"); cv.resize(); }, { "ba-p": (v) => v + "건", "ba-s": (v) => v + "%", "ba-f": (v) => v.toFixed(1) + "%" });
+  NB.el("ba-2").addEventListener("change", up);
+})();
+
+/* ---------------- 4. 몰림 ---------------- */
+(function () {
+  const N = 120; let seed = 3;
+  const sig = (B) => { const cv = (1 + B) / (1 - B); return Math.sqrt(Math.log(cv * cv + 1)); };
+  function make(B, sd = seed) { const r = NB.rng(sd * 97), s = sig(B), g = Array.from({ length: N }, () => Math.exp(s * NB.normal(r))), tot = g.reduce((a, b) => a + b, 0); let t = 0; const T = g.map((x) => (t += (x / tot) * 540)), G = g.map((x) => (x / tot) * 540), m = NB.mean(G), v = Math.sqrt(NB.mean(G.map((x) => (x - m) ** 2))); return { T, B: (v - m) / (v + m), gap: Math.max(...G) }; }
+  function stat(B, every, sd) { const d = make(B, sd), n = Math.floor(540 / every); let empty = 0, big = 0; for (let i = 0; i < n; i++) { const k = d.T.filter((t) => t > i * every && t <= (i + 1) * every).length; if (!k) empty++; big = Math.max(big, k); } let mx = 0; d.T.forEach((t) => { mx = Math.max(mx, d.T.filter((u) => u >= t && u < t + 10).length); }); return { ...d, empty, n, big, mx }; }
+  NB.burst = stat;
+  const pre = NB.seg("bu-p", (v) => { NB.el("bu-b").value = { h: 0.8, m: 0.15, r: 0 }[v]; exact = { h: 0.787, m: 0.166, r: 0 }[v]; up(); });
+  let exact = 0.787;
+  const cv = NB.canvas("bu-cv", { height: 210, draw });
+  const cur = () => (exact != null ? exact : NB.val("bu-b"));
+  function draw(c, w, h) {
+    const e = NB.val("bu-t"), d = stat(cur(), e, seed), X = (m) => 14 + (m / 540) * (w - 28), y = 96;
+    NB.text(c, "하루에 온 사건 120건", 14, 16, { size: 12.5, weight: 700 });
+    c.strokeStyle = NB.alpha(NB.col("ctx"), 0.75); c.lineWidth = 1.3; d.T.forEach((t) => { c.beginPath(); c.moveTo(X(t), y - 46); c.lineTo(X(t), y + 30); c.stroke(); });
+    for (let i = 0; i < d.n; i++) { const k = d.T.filter((t) => t > i * e && t <= (i + 1) * e).length, x0 = X(i * e) + 1, x1 = X((i + 1) * e) - 1; c.fillStyle = k ? NB.alpha(NB.col("accent"), 0.2 + 0.8 * (k / d.big)) : NB.alpha(NB.col("guard"), 0.35); NB.rrect(c, x0, y + 40, Math.max(1.5, x1 - x0), 24, 3); c.fill(); if (x1 - x0 > 17) NB.text(c, String(k), (x0 + x1) / 2, y + 52, { size: 10.5, mono: true, align: "center", color: NB.col("text"), halo: 1 }); }
+    for (let t = 9; t <= 18; t += 3) NB.text(c, t + "시", NB.clamp(X((t - 9) * 60), 22, w - 22), h - 28, { size: 10.5, mono: true, align: "center", color: NB.col("text-faint") });
+    NB.text(c, "들여다본 때마다 쌓여 있던 사건 수", 14, h - 10, { size: 11.5, color: NB.col("text-dim") });
+  }
+  const up = NB.wire(["bu-b", "bu-t"], () => { const s = stat(cur(), NB.val("bu-t"), seed); NB.set("bu-o1", s.B.toFixed(2)); NB.set("bu-o2", s.mx + "건"); NB.set("bu-o3", Math.round(s.gap) + "분"); NB.set("bu-o4", `${s.empty} / ${s.n}`, s.empty > s.n / 4 ? "warn" : ""); cv.redraw(); }, { "bu-b": () => cur().toFixed(2), "bu-t": (v) => v + "분" });
+  NB.el("bu-b").addEventListener("input", () => { exact = null; NB.$$("#bu-p button").forEach((b) => b.classList.remove("on")); up(); });
+  NB.el("bu-new").addEventListener("click", () => { seed += 1; up(); });
+})();
+</script>
+</body>
+</html>

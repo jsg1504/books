@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NudgeBook · 먼저 움직이는 에이전트 교과서</title>
+<meta name="description" content="부탁받지 않아도 먼저 움직이는 AI 에이전트는 언제 나서고 언제 가만히 있어야 할까? 신호, 필요, 때, 모습, 학습, 위험을 그림과 48개의 실험으로 배우는 교과서.">
+<meta name="theme-color" content="#12160c">
+<meta property="og:type" content="website">
+<meta property="og:title" content="NudgeBook · 먼저 움직이는 에이전트 교과서">
+<meta property="og:description" content="부탁하지 않은 도움이 반가울 때와 귀찮을 때를 가르는 법. 그림과 실험 48개.">
+<meta property="og:image" content="cover.svg">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/common.js"></script>
+<script src="js/week.js"></script>
+<style>
+  .hero-viz .term-log div { line-height: 2; } .hero-viz .term-log .chip { line-height: 1.5; padding: 0 8px; }
+  @media (max-width: 560px) { .hero-viz .hint { display: none; } }
+  .pmap { display: grid; gap: 10px; grid-template-columns: 1fr; } @media (min-width: 640px) { .pmap { grid-template-columns: 1fr 1fr; } } @media (min-width: 980px) { .pmap { grid-template-columns: repeat(3, 1fr); } }
+  .pmap > div { border: 1px solid var(--border); border-top: 3px solid var(--k); border-radius: 12px; background: var(--bg-elev); padding: 12px 15px 14px; } .pmap b { font-size: 16px; } .pmap small { font-family: var(--mono); font-size: 11px; color: var(--text-faint); margin-left: 6px; } .pmap dl { margin: 6px 0 0; display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 3px 8px; font-size: 13.8px; line-height: 1.55; } .pmap dt { color: var(--text-faint); } .pmap dd { margin: 0; color: var(--text-dim); }
+  .chain svg { min-width: 900px; } .chain a { cursor: pointer; } .chain a:hover { text-decoration: none; } .chain a:hover rect { filter: brightness(1.06); stroke-width: 2.4; } .chain a:focus-visible rect { stroke-width: 3; }
+  /* 숫자 여덟 개와 사용법 넷이 4열, 학습 경로가 3열로 고르게 떨어지게 한다(휴대폰 1열, 태블릿 2열) */
+  .numbers { grid-template-columns: 1fr; } .home-section .flow { grid-template-columns: 1fr; } .paths { grid-template-columns: 1fr; } @media (min-width: 560px) { .numbers, .home-section .flow, .paths { grid-template-columns: 1fr 1fr; } } @media (min-width: 980px) { .numbers, .home-section .flow { grid-template-columns: repeat(4, 1fr); } .paths { grid-template-columns: repeat(3, 1fr); } }
+</style>
+</head>
+<body data-root="">
+
+<main>
+<section class="home-hero">
+  <div class="inner">
+    <div>
+      <div class="eyebrow">Interactive Proactive Agents Textbook</div>
+      <h1>부탁하지 않았는데<br><span class="grad">먼저 움직인다</span></h1>
+      <p>하린이 회의를 마치고 자리에 돌아오니 화면에 한 줄이 떠 있다. “내일 면담 두 개가 겹쳤어요. 하나를 4시로 옮길까요?” 부탁한 적은 없지만 반가웠다. 같은 에이전트가 오후 내내 광고와 택배 소식을 읽어 주었다면 어땠을까? <b>언제 나서고, 언제 가만히 있어야 할까?</b> 이 책은 먼저 움직이는 에이전트의 판단을 한 겹씩 떼어 만져 보게 한다.</p>
+      <div class="cta">
+        <a class="primary" href="chapters/initiative.html">1장부터 시작하기 →</a>
+        <a class="ghost" href="chapters/design.html#sim-play">에이전트가 되어 한 주 살아 보기</a>
+      </div>
+      <div class="hero-badges"><span>12개 장</span><span>48개 실험</span><span>신호의 거름망 3D</span><span>2026년 12월 기준</span></div>
+    </div>
+    <div class="hero-viz" id="hero" role="img" aria-label="하린의 책상으로 떨어지는 한 주의 신호를 보여 주는 입체 그림. 신호가 위에서 내려와 감지, 필요, 때라는 거름망 세 겹을 지난다. 대부분은 회색이 되어 옆으로 빠지고, 남은 것은 하던 일이 바뀌는 순간까지 기다렸다가 책상에 닿는다. 책상 둘레의 띠는 하린의 하루다.">
+      <canvas></canvas>
+      <span class="hint">끌어서 돌려 보세요</span>
+      <div class="term-log" aria-live="off"></div>
+    </div>
+  </div>
+</section>
+
+<section class="home-section">
+  <h2>먼저 움직이는 일이 도는 고리</h2>
+  <p class="sub">에이전트는 부탁 대신 신호에서 시작한다. 신호가 도움이 되기까지 다섯 칸을 지나고, 하린의 반응이 돌아와 다음 판단을 바꾼다. 그림의 칸을 누르면 그 장으로 간다.</p>
+  <figure class="diagram chain">
+    <svg viewBox="0 0 1120 464" role="img" aria-label="주도성의 고리. 신호, 필요, 결정, 때, 모습의 다섯 칸을 지나 하린에게 닿는다. 하린의 반응은 배우기와 재기를 거쳐 다시 신호로 돌아간다. 미리 해 두기와 나중에 할 일이 결정과 필요를 돕는다. 맨 아래에는 위험과 멈춤, 한 장의 규칙서가 놓여 있다.">
+      <defs>
+        <marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker>
+      </defs>
+      <g text-anchor="middle"><a href="chapters/initiative.html"><g transform="translate(20,16)"><rect width="1080" height="46" rx="14" class="f-surface"/><text x="540" y="29" class="t-b">먼저 움직인다는 것 · 1장</text></g></a><a href="chapters/sense.html"><g transform="translate(20,104)"><rect width="168" height="96" rx="14" class="soft-ctx"/><text x="84" y="42" class="t-b">신호</text><text x="84" y="66" class="t">무엇을 듣나 · 2장</text></g></a><a href="chapters/infer.html"><g transform="translate(212,104)"><rect width="168" height="96" rx="14" class="soft-tool"/><text x="84" y="42" class="t-b">필요</text><text x="84" y="66" class="t">도움이 필요할까 · 3장</text></g></a><a href="chapters/decide.html"><g transform="translate(404,104)"><rect width="168" height="96" rx="14" class="f-acc-soft"/><text x="84" y="42" class="t-b">결정</text><text x="84" y="66" class="t">가만히, 묻기, 하기 · 4장</text></g></a><a href="chapters/timing.html"><g transform="translate(596,104)"><rect width="168" height="96" rx="14" class="f-acc2-soft"/><text x="84" y="42" class="t-b">때</text><text x="84" y="66" class="t">지금 말할까 · 5장</text></g></a><a href="chapters/form.html"><g transform="translate(788,104)"><rect width="168" height="96" rx="14" class="f-acc-soft"/><text x="84" y="42" class="t-b">모습</text><text x="84" y="66" class="t">어떻게 보일까 · 6장</text></g></a><g transform="translate(988,104)"><rect width="112" height="240" rx="14" class="f-acc2-soft"/><circle cx="56" cy="76" r="13" fill="none" stroke="var(--accent-2)" stroke-width="2.6"/><path d="M31 114C31 90 81 90 81 114" fill="none" stroke="var(--accent-2)" stroke-width="2.6"/><text x="56" y="146" class="t-b">하린</text><text x="56" y="170" class="t">받거나</text><text x="56" y="190" class="t">물리친다</text></g><a href="chapters/learn.html"><g transform="translate(788,248)"><rect width="168" height="96" rx="14" class="soft-env"/><text x="84" y="42" class="t-b">배우기</text><text x="84" y="66" class="t">반응을 읽는다 · 9장</text></g></a><a href="chapters/measure.html"><g transform="translate(596,248)"><rect width="168" height="96" rx="14" class="soft-tool"/><text x="84" y="42" class="t-b">재기</text><text x="84" y="66" class="t">잘하고 있나 · 10장</text></g></a><a href="chapters/remember.html"><g transform="translate(212,248)"><rect width="168" height="96" rx="14" class="soft-state"/><text x="84" y="42" class="t-b">나중에 할 일</text><text x="84" y="66" class="t">때가 되면 떠올린다 · 8장</text></g></a><a href="chapters/prepare.html"><g transform="translate(404,248)"><rect width="168" height="96" rx="14" class="soft-state"/><text x="84" y="42" class="t-b">미리 해 두기</text><text x="84" y="66" class="t">쉬는 동안 · 7장</text></g></a><a href="chapters/safety.html"><g transform="translate(20,388)"><rect width="532" height="60" rx="14" class="soft-guard"/><text x="266" y="36" class="t-b">시키지 않은 일의 위험과 멈춤 · 11장</text></g></a><a href="chapters/design.html"><g transform="translate(568,388)"><rect width="532" height="60" rx="14" class="soft-user"/><text x="266" y="36" class="t-b">한 장의 규칙서로 모으기 · 12장</text></g></a></g><path d="M190 152H206" class="s-line" marker-end="url(#m1)"/><path d="M382 152H398" class="s-line" marker-end="url(#m1)"/><path d="M574 152H590" class="s-line" marker-end="url(#m1)"/><path d="M766 152H782" class="s-line" marker-end="url(#m1)"/><path d="M958 152H982" class="s-line" marker-end="url(#m1)"/><path d="M986 296H962" class="s-line" marker-end="url(#m1)"/><path d="M786 296H770" class="s-line" marker-end="url(#m1)"/><path d="M680 246V224H104V206" class="s-line" marker-end="url(#m1)"/><path d="M488 246V206" class="s-dash" marker-end="url(#m1)"/><path d="M296 246V206" class="s-dash" marker-end="url(#m1)"/><text x="104" y="286" text-anchor="middle" class="t-dim">배운 것이 다시</text><text x="104" y="306" text-anchor="middle" class="t-dim">듣는 법을 바꾼다</text>
+    </svg>
+    <figcaption><b>그림 0-1.</b> 주도성의 고리. 윗줄은 신호 하나가 말이 되기까지의 길이고, 아랫줄은 그 말이 다음 판단에 남기는 것이다.</figcaption>
+  </figure>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>이 책의 색 언어</h2>
+  <p class="sub">모든 그림과 실험에서 같은 색은 같은 역할이다. 위의 입체 그림도 같은 색을 쓴다.</p>
+  <!-- 여덟 역할을 CSS 변수에 짝짓는다. js/common.js의 NB.ROLE과 css/style.css 첫머리 주석도 같은 짝으로 맞춘다. -->
+  <div class="colorlang">
+    <div style="--k:var(--accent)"><b>에이전트</b>먼저 나서는 쪽. 에이전트의 제안과 행동도 이 색이다.</div>
+    <div style="--k:var(--accent-2)"><b>하린</b>도움을 받는 사람. 하던 일과 몰입, 승인도 이 색으로 그린다.</div>
+    <div style="--k:var(--ctx)"><b>신호</b>메일, 일정, 빌드처럼 바깥에서 오는 사건.</div>
+    <div style="--k:var(--tool)"><b>짐작</b>필요할 확률, 단서, 문턱.</div>
+    <div style="--k:var(--state)"><b>기억</b>적어 둔 것과 나중에 할 일.</div>
+    <div style="--k:var(--env)"><b>받아들임</b>도움이 된 말, 맞게 한 일.</div>
+    <div style="--k:var(--guard)"><b>헛말과 위험</b>필요 없던 말, 물려야 하는 일, 사고.</div>
+    <div style="--k:var(--user)"><b>침묵과 기다림</b>말하지 않기로 한 것, 아직 오지 않은 때.</div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>숫자로 보는 주도성</h2>
+  <p class="sub">이 책을 덮을 무렵에는 아래 숫자가 왜 중요한지 설명할 수 있다.</p>
+  <!-- 여덟 개. 출처가 있는 실제 수치이거나 본문 모형으로 계산한 값이어야 하고, 끝에 (N장)을 붙인다. -->
+  <div class="numbers">
+    <div><b>52 → 21</b><span>책이 지어낸 하린의 한 주에 온 신호와, 그 가운데 정말 도움이 필요했던 것 (12장)</span></div>
+    <div><b>9%</b><span>천 번에 한 번 있는 이상을 99% 잡고 1%만 헛울리는 경보가 울렸을 때, 진짜일 확률 (2장)</span></div>
+    <div><b>98%와 48%</b><span>필요한 순간을 놓치지 않는 비율과 나섰을 때 맞는 비율. ProactiveBench에서 GPT-4o의 값 (3장)</span></div>
+    <div><b>14ms</b><span>작은 그래프 모델이 지금 나설지를 고르는 데 노트북에서 걸린 시간. 80억 매개변수 언어 모델은 1,157ms였다 (4장)</span></div>
+    <div><b>23분 15초</b><span>방해받은 뒤 집중을 되찾는 시간으로 널리 인용되지만, 흔히 대는 2008년 논문에는 없는 숫자 (5장)</span></div>
+    <div><b>0.70</b><span>맞는 비율이 이 아래로 내려가면 자동 경보가 없느니만 못했다고 정리한 값 (9장)</span></div>
+    <div><b>66.7%</b><span>필요한 순간이 절반인 시험에서 아무 생각 없이 늘 나서는 에이전트가 받는 F1 (10장)</span></div>
+    <div><b>37%</b><span>작별 인사에 붙잡는 말이 돌아온 비율. 말동무 앱 여섯 개의 인사 1,200건을 살핀 연구 (11장)</span></div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>먼저 움직이는 비서들</h2>
+  <p class="sub">2026년 12월 25일에 각 회사의 공식 문서를 읽고 적었다. 직접 시험한 결과는 아니다. 출처와 밝혀지지 않은 것은 <a href="chapters/design.html#sim-products">12장</a>에 있다.</p>
+  <div class="pmap">
+    <div style="--k:var(--accent)"><b>dots</b><small>OpenAI</small><dl><dt>깨움</dt><dd>연결한 자료를 미리 조사</dd><dt>멈춤</dt><dd>비밀번호, 송금은 사람이 직접</dd><dt>조용히</dt><dd>맞춤 규칙, 일시 정지</dd></dl></div>
+    <div style="--k:var(--ctx)"><b>Gemini 에이전트</b><small>Google</small><dl><dt>깨움</dt><dd>아침 점검과 낮의 정기 확인</dd><dt>멈춤</dt><dd>메일, 일정, 웹사이트 앞에서 허락</dd><dt>조용히</dt><dd>대화로 말하기, 설정 스위치</dd></dl></div>
+    <div style="--k:var(--tool)"><b>Claude Duet</b><small>Anthropic</small><dl><dt>깨움</dt><dd>몇 시간마다 계정 확인</dd><dt>멈춤</dt><dd>메일, 구매 앞에서 확인. 예약한 일은 예외가 있다</dd><dt>조용히</dt><dd>예약한 일 모두 멈추기</dd></dl></div>
+    <div style="--k:var(--accent-2)"><b>Muse</b><small>Meta</small><dl><dt>깨움</dt><dd>기억해 둔 것에서 제안</dd><dt>멈춤</dt><dd>메일, 구매 앞에서 확인</dd><dt>조용히</dt><dd>앱마다 접근 정하기</dd></dl></div>
+    <div style="--k:var(--state)"><b>OpenClaw</b><small>공개 소프트웨어</small><dl><dt>깨움</dt><dd>30분마다 점검. 처음에는 꺼짐</dd><dt>멈춤</dt><dd>쓰는 사람이 준 권한만큼</dd><dt>조용히</dt><dd>시간대, 쉴 때만, 끄기</dd></dl></div>
+    <div style="--k:var(--env)"><b>카나나 인 카카오톡</b><small>카카오</small><dl><dt>깨움</dt><dd>대화의 맥락에서 ‘선톡’</dd><dt>멈춤</dt><dd>공식 자료에서 찾지 못함</dd><dt>조용히</dt><dd>공식 안내를 찾지 못함</dd></dl></div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>열두 개의 장</h2>
+  <p class="sub">장마다 그림으로 감을 잡고, 실험 네 개를 만져 본 뒤, 퀴즈로 확인한다. 순서대로 읽어도 되고 궁금한 장부터 펼쳐도 된다.</p>
+  <div class="ch-grid" id="chgrid"></div>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>읽는 길</h2>
+  <p class="sub">필요에 따라 골라 읽을 수 있다.</p>
+  <div class="paths">
+    <div class="path"><h3>한 시간만 있다면</h3><p>실험 네 개만 만져 보아도 큰 그림이 잡힌다.</p><div class="steps"><a href="chapters/initiative.html#sim-day">하루 재생</a><a href="chapters/decide.html#sim-utility">두 문턱</a><a href="chapters/timing.html#sim-break">마디 찾기</a><a href="chapters/design.html#sim-play">한 주 살기</a></div></div>
+    <div class="path"><h3>에이전트를 만드는 개발자</h3><p>무엇을 듣고 언제 깨울지, 어디에 멈춤을 둘지 정한다면.</p><div class="steps"><a href="chapters/sense.html">02</a><a href="chapters/decide.html">04</a><a href="chapters/prepare.html">07</a><a href="chapters/remember.html">08</a><a href="chapters/safety.html">11</a></div></div>
+    <div class="path"><h3>화면과 말을 짓는 디자이너</h3><p>알림을 줄이면서도 놓치지 않게 하고 싶다면.</p><div class="steps"><a href="chapters/timing.html">05</a><a href="chapters/form.html">06</a><a href="chapters/learn.html#sim-rule">말로 고치기</a><a href="chapters/safety.html#hook">붙잡는 말</a></div></div>
+    <div class="path"><h3>성능을 재는 사람</h3><p>오경보율 하나로 끝내고 싶지 않다면.</p><div class="steps"><a href="chapters/infer.html#sim-calib">확신의 보정</a><a href="chapters/learn.html#sim-silence">무응답</a><a href="chapters/measure.html">10</a><a href="../eval-methods/">EvalBook ↗</a></div></div>
+    <div class="path"><h3>들여올지 정하는 사람</h3><p>맡길 일과 맡기지 않을 일을 나누어야 한다면.</p><div class="steps"><a href="chapters/initiative.html#sim-dial">자율성 손잡이</a><a href="chapters/safety.html">11</a><a href="chapters/design.html#sim-incident">사고 기록</a><a href="chapters/design.html#sim-policy">규칙서</a></div></div>
+    <div class="path"><h3>함께 읽으면 좋은 책</h3><p>비서의 하루, 기억, 권한을 더 깊이.</p><div class="steps"><a href="../personal-assistant/">AideBook ↗</a><a href="../agent-memory/">RecallBook ↗</a><a href="../agent-harness/">HarnessBook ↗</a></div></div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:0;padding-bottom:20px">
+  <h2>이 책을 쓰는 법</h2>
+  <div class="flow">
+    <div><b>읽는다</b>글은 짧게 썼다. 처음 나오는 낱말에는 밑줄과 영어 이름이 붙어 있다.</div>
+    <div><b>짐작한다</b>버튼을 누르기 전에 결과를 먼저 예상해 본다. 틀린 짐작이 오래 남는다.</div>
+    <div><b>끝까지 돌린다</b>슬라이더를 양 끝까지 옮겨 본다. 무너지는 자리에서 원리가 보인다.</div>
+    <div><b>의심한다</b>실험 숫자는 대부분 단순화한 모형이다. 실제 값에는 출처를 달아 두었다.</div>
+  </div>
+</section>
+</main>
+
+<script src="js/hero.js"></script>
+<script>
+(function () {
+  /* 장 카드의 작은 그림(74×54). 장 slug마다 하나씩, 색 언어의 클래스와 변수를 쓴다 */
+  const ICON = {
+    initiative: '<circle cx="56" cy="14" r="6" class="f-acc2-soft"/><path d="M45 34c0-16 22-16 22 0z" class="f-acc2-soft"/><circle cx="18" cy="27" r="10" fill="var(--accent)"/><path d="M31 27h12M43 27l-5-4M43 27l-5 4" fill="none" stroke="var(--accent)" stroke-width="2.6"/>',
+    sense: '<path d="M6 8h62L46 30v14l-18 6V30z" class="soft-ctx"/><g fill="var(--ctx)"><circle cx="20" cy="5" r="2.6"/><circle cx="34" cy="3" r="2.6"/><circle cx="50" cy="5" r="2.6"/></g><circle cx="37" cy="40" r="4" fill="var(--accent)"/>',
+    infer: '<path d="M5 44C20 44 22 12 37 12S54 44 69 44Z" class="soft-tool"/><path d="M48 8V48" stroke="var(--accent)" stroke-width="2.4" stroke-dasharray="4 3"/><text x="22" y="16" font-size="17" font-weight="700" fill="var(--tool)" font-family="Georgia,serif">?</text>',
+    decide: '<path d="M7 47V6M7 47h62" stroke="var(--axis)" stroke-width="1.8"/><path d="M9 14L67 42" stroke="var(--user)" stroke-width="2.4"/><path d="M9 27H67" stroke="var(--accent-2)" stroke-width="2.4"/><path d="M9 45L67 9" stroke="var(--accent)" stroke-width="2.6"/>',
+    timing: '<g><rect x="4" y="20" width="22" height="16" rx="3" class="f-acc2-soft"/><rect x="32" y="20" width="16" height="16" rx="3" class="f-acc2-soft"/><rect x="54" y="20" width="16" height="16" rx="3" class="f-acc2-soft"/></g><path d="M29 6v36M29 6l-4 6M29 6l4 6" fill="none" stroke="var(--accent)" stroke-width="2.6"/>',
+    form: '<rect x="6" y="6" width="40" height="13" rx="4" class="soft-ctx"/><rect x="14" y="21" width="44" height="13" rx="4" class="f-acc2-soft"/><rect x="22" y="36" width="46" height="13" rx="4" class="f-acc-soft"/><path d="M58 42l3 3 5-6" fill="none" stroke="var(--accent)" stroke-width="2.4"/>',
+    prepare: '<path d="M44 6a21 21 0 1 0 14 34A18 18 0 0 1 44 6z" class="soft-state"/><rect x="34" y="24" width="30" height="20" rx="4" fill="var(--bg-elev)" stroke="var(--accent)" stroke-width="2"/><path d="M40 31h18M40 37h11" stroke="var(--accent)" stroke-width="2.2"/>',
+    remember: '<circle cx="28" cy="27" r="19" class="soft-state"/><path d="M28 14v13l9 6" fill="none" stroke="var(--state)" stroke-width="2.6"/><path d="M50 40c12-2 16-12 15-24M65 16l-5 5M65 16l4 6" fill="none" stroke="var(--accent)" stroke-width="2.4"/>',
+    learn: '<path d="M6 46C14 46 15 28 22 28S30 46 38 46Z" class="soft-user"/><path d="M28 46C38 46 40 8 50 8S62 46 70 46Z" class="f-acc-soft"/><circle cx="50" cy="46" r="4" fill="var(--env)"/>',
+    measure: '<g stroke-width="2"><rect x="12" y="4" width="24" height="21" rx="4" class="soft-env"/><rect x="39" y="4" width="24" height="21" rx="4" class="soft-guard"/><rect x="12" y="28" width="24" height="21" rx="4" class="soft-tool"/><rect x="39" y="28" width="24" height="21" rx="4" class="soft-user"/></g>',
+    safety: '<path d="M37 4l20 7v15c0 13-9 20-20 24C26 46 17 39 17 26V11z" class="soft-guard"/><rect x="29" y="20" width="16" height="10.88" rx="2" fill="var(--bg-elev)" stroke="var(--guard)" stroke-width="2"/><path d="M30 21.5l7 5.44 7-5.44" fill="none" stroke="var(--guard)" stroke-width="1.6"/><path d="M3 27h12M59 27h12" stroke="var(--axis)" stroke-width="2" stroke-dasharray="3 3"/>',
+    design: '<rect x="14" y="4" width="40" height="46" rx="4" fill="var(--bg-elev)" stroke="var(--accent)" stroke-width="2"/><path d="M21 14h4M21 24h4M21 34h4" stroke="var(--env)" stroke-width="3"/><path d="M30 14h17M30 24h13M30 34h17" stroke="var(--text-faint)" stroke-width="2.2"/><path d="M66 12L50 40l-2 7 6-4 16-28z" class="f-acc2-soft"/>',
+  };
+  const tag = { sim: "실험", anim: "애니메이션", viz: "시각화", game: "게임" };
+  NB.el("chgrid").innerHTML = NB.CHAPTERS.map((c) => `<a class="ch-card" href="chapters/${c.slug}.html"><svg class="ico" viewBox="0 0 74 54" aria-hidden="true">${ICON[c.slug] || ""}</svg><span class="num">CHAPTER ${c.num}</span><h3>${c.title}</h3><p>${c.desc}</p><span class="tags">${c.tags.map((t) => `<span>${tag[t] || t}</span>`).join("")}</span></a>`).join("");
+})();
+</script>
+</body>
+</html>

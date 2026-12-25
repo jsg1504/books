@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>부탁받기 전에 해 두기 · NudgeBook</title>
+<meta name="description" content="말을 걸지 않고도 먼저 움직일 수 있다. 미리 해 둘 문턱, 다음 걸음을 짐작해 먼저 돌리는 투기적 실행, 쉬는 동안의 계산, 되돌릴 수 있는 일의 경계를 실험한다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="prepare">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 07</div>
+    <h1>부탁받기 전에 해 두기</h1>
+    <p class="lead">수요일 오후, 하린은 코드를 쓰는 중이고 에이전트는 할 말이 없다. 그래도 할 일은 있다. 내일 발표에 쓸 숫자를 미리 모으고, 자주 묻는 문서를 요약해 두고, 하린이 다음에 돌릴 테스트를 먼저 돌려 볼 수 있다. 맞으면 하린은 기다리지 않는다. 틀리면 아무도 모르게 버리면 된다. 정말 아무도 모르게 버릴 수 있다면 말이다.</p>
+    <ul class="objectives">
+      <li>미리 해 둘지를 맞힐 확률과 비용, 아끼는 시간으로 정할 수 있다.</li>
+      <li>투기적 실행이 언제 시간을 줄이고 언제 헛일만 늘리는지 설명할 수 있다.</li>
+      <li>미리 해도 되는 일과 안 되는 일을 되돌릴 수 있는지로 가를 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="ahead">
+    <h2>미리 해 둘 문턱</h2>
+    <p>웹 브라우저는 오래전부터 다음에 누를 만한 쪽을 미리 받아 두었다. 1998년에 호비츠는 이것을 <span class="term">연속 계산</span><span class="en">continual computation</span>으로 넓혔다. 쉬는 시간을 놀리지 말고, 앞으로 올 문제를 확률과 값에 따라 미리 풀자는 생각이다.<sup class="ref"><a href="#sources">1</a></sup> 에이전트가 쉬는 틈에 하는 일도 같은 셈을 따른다. 맞히면 기다리는 시간 L을 아끼고, 못 맞히면 계산 비용 C를 버린다.</p>
+    <div class="formula"><div class="eq">미리 한다 &nbsp;⇔&nbsp; <var>P</var> ≥ <span class="frac"><span><var>C</var></span><span><var>L</var> + <var>C</var></span></span></div>
+      <div class="where">투기적 도구 호출을 다룬 2026년 논문의 식에서 시간과 비용의 무게를 같게 둔 경우다. 맞히면 P·L을 얻고 틀리면 (1 − P)·C를 잃는다.<sup class="ref"><a href="#sources">2</a></sup> 비용이 아끼는 시간의 4분의 1이면 20%만 맞을 것 같아도 해 볼 만하다.</div></div>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 236" role="img" aria-label="미리 하기의 두 결과. 위 줄은 맞힌 경우로, 쉬는 동안 준비를 끝내 두어 하린이 묻자마자 결과가 나온다. 아래 줄은 못 맞힌 경우로, 준비한 것을 버리고 처음부터 시작한다. 버린 상자가 치른 값이다.">
+        <g transform="translate(20,20)"><g class="t-b"><text y="44">맞혔다</text><text y="138">빗나갔다</text></g>
+        <g transform="translate(110,0)"><path d="M0 72H700M0 166H700" stroke="var(--axis)" stroke-width="1.4"/><rect x="60" y="24" width="180" height="40" rx="8" class="f-acc-soft"/><text x="150" y="49" text-anchor="middle" class="t">미리 준비</text><rect x="400" y="24" width="70" height="40" rx="8" class="soft-env"/><text x="435" y="49" text-anchor="middle" class="t-b">바로</text>
+          <rect x="60" y="118" width="180" height="40" rx="8" class="s-dash" fill="none"/><text x="150" y="143" text-anchor="middle" class="t-dim">버린 준비, 비용 C</text><rect x="400" y="118" width="220" height="40" rx="8" class="soft-user"/><text x="510" y="143" text-anchor="middle" class="t">처음부터, 시간 L</text>
+          <path d="M392 8V176" stroke="var(--accent-2)" stroke-width="2" stroke-dasharray="5 4"/><text x="392" y="196" text-anchor="middle" class="t-dim">하린이 부탁한 때</text><path d="M480 44H616" stroke="var(--env)" stroke-width="2" stroke-dasharray="3 3"/><text x="548" y="36" text-anchor="middle" class="t-dim">아낀 시간</text></g></g>
+      </svg>
+      <figcaption><b>그림 7-1.</b> 하린이 보는 것은 점선 뒤뿐이다. 점선 앞에서 버린 일은 요금과 전기에 남는다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-prefetch">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>무엇을 미리 해 둘까</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="pf-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>계산 1초의 값(하린의 1초에 견주어) <output id="pf-w-out"></output></span><input type="range" id="pf-w" min="0.05" max="3" step="0.05" value="0.3"></label>
+          <label class="ctrl"><span>쉬는 동안 쓸 수 있는 계산(초) <output id="pf-b-out"></output></span><input type="range" id="pf-b" min="10" max="400" step="10" value="120"></label>
+          <label class="ctrl"><span>짐작이 흐린 정도 <output id="pf-s-out"></output></span><input type="range" id="pf-s" min="0" max="1" step="0.1" value="0"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">문턱을 넘은 일</span><span class="v" id="pf-o1">—</span></div>
+        <div class="stat"><span class="k">실제로 해 두는 일</span><span class="v" id="pf-o2">—</span></div>
+        <div class="stat"><span class="k">평균으로 아끼는 시간</span><span class="v" id="pf-o3">—</span></div>
+        <div class="stat"><span class="k">평균으로 버리는 계산</span><span class="v" id="pf-o4">—</span></div>
+      </div>
+      <div class="sim-note">점 하나가 미리 할 수 있는 일 하나다. 곡선보다 위에 있으면 해 볼 만하다. ① 기본값에서는 아홉 개가 문턱을 넘고, 계산이 모자라 여섯 개만 해 둔다. 계산 1초에 가장 많이 아끼는 것부터 고른다. ② 계산 값을 3으로 올리면 다섯 개만 남는다. ③ 짐작이 흐린 정도를 1로 밀어 보자. 확률이 모두 평균 쪽으로 뭉쳐 아끼는 시간이 186초에서 166초로 준다. 미리 하기의 값은 짐작하는 솜씨에서 나온다.</div>
+    </div>
+  </section>
+
+  <section id="speculate">
+    <h2>다음 걸음을 먼저 돌린다</h2>
+    <p>에이전트가 일하는 시간의 상당 부분은 도구의 답을 기다리는 시간이다. 그래서 답을 기다리는 동안 다음 행동을 짐작해 먼저 돌려 보는 방법이 나왔다. 짐작이 맞으면 다음 걸음이 이미 끝나 있다. 2025년 10월의 연구는 작은 모델로 다음 행동을 최대 55% 맞히고 전체 시간을 최대 20% 줄였다. 한 걸음씩만 앞서 짐작하면 줄일 수 있는 시간은 아무리 잘해도 절반이라는 점도 보였다.<sup class="ref"><a href="#sources">3</a></sup></p>
+    <p>같은 논문은 조건을 하나 붙인다. 여러 번 해도 결과가 같거나, 되돌릴 수 있거나, 격리된 곳에서 도는 행동만 미리 한다.<sup class="ref"><a href="#sources">3</a></sup> 짐작으로 메일을 보내면 짐작이 틀렸을 때 거둘 방법이 없다.</p>
+    <div class="sim" id="sim-spec">
+      <div class="sim-head"><span class="sim-tag">ANIMATION</span><h3>투기적 실행의 시간표</h3></div>
+      <div class="sim-body">
+        <div class="sim-view"><canvas id="sp-cv"></canvas></div>
+        <div class="btns"><button class="btn primary" id="sp-play">▶ 재생</button><button class="btn" id="sp-new">다른 짐작</button></div>
+        <div class="two" style="margin-top:14px"><label class="ctrl"><span>다음 걸음을 맞힐 확률 <output id="sp-a-out"></output></span><input type="range" id="sp-a" min="0" max="1" step="0.05" value="0.55"></label><label class="ctrl"><span>도구가 답하는 시간(초) <output id="sp-t-out"></output></span><input type="range" id="sp-t" min="1" max="10" step="0.5" value="4"></label></div>
+        <div class="two"><label class="ctrl"><span>모델이 생각하는 시간(초) <output id="sp-m-out"></output></span><input type="range" id="sp-m" min="1" max="10" step="0.5" value="4"></label><label class="ctrl"><span>짐작에 걸리는 시간(초) <output id="sp-g-out"></output></span><input type="range" id="sp-g" min="0" max="4" step="0.5" value="0.5"></label></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">차례대로 하면</span><span class="v" id="sp-o1">—</span></div>
+        <div class="stat"><span class="k">미리 돌리면</span><span class="v" id="sp-o2">—</span></div>
+        <div class="stat"><span class="k">평균으로 줄어든 시간</span><span class="v" id="sp-o3">—</span></div>
+        <div class="stat"><span class="k">버린 실행</span><span class="v" id="sp-o4">—</span></div>
+      </div>
+      <div class="sim-note">여섯 걸음짜리 일이다. 걸음마다 모델이 생각하고(보라) 도구를 부른다(주황). 생각하는 동안 짐작한 도구를 미리 부른다. ① 기본값에서 평균 24%가 줄어든다. ② 맞힐 확률을 1로 밀면 44%까지 줄어든다. 짐작에 걸리는 시간마저 0으로 두면 딱 절반이고, 그보다 더 줄지는 않는다. ③ 도구 시간을 1초로 줄이면 11%만 줄어든다. 기다림이 짧으면 미리 할 까닭도 없다. ④ 맞힐 확률을 0으로 두면 시간은 그대로이고 버린 실행만 여섯 개 생긴다.</div>
+    </div>
+  </section>
+
+  <section id="sleep">
+    <h2>쉬는 동안의 계산</h2>
+    <p>하린의 문서 폴더는 한 번 정리해 두면 여러 번 쓴다. 2025년의 <span class="term">쉬는 시간 계산</span><span class="en">sleep-time compute</span> 연구는 질문이 오기 전에 자료를 읽고 정리해 두는 에이전트를 따로 두었다. 같은 자료에 질문 열 개가 올 때 질문당 평균 비용이 최대 2.5배 줄었다. 질문이 온 뒤에 쓰는 토큰을 쉬는 동안의 토큰보다 10배 비싸게 친 계산이다.<sup class="ref"><a href="#sources">4</a></sup> 사람이 기다리는 시간이 비싸다고 본 것이다.</p>
+    <p>질문이 오지 않으면 정리한 값은 모두 버려진다. 몇 번부터 본전일까? 정리에 S가 들고, 정리 덕분에 질문마다 아끼는 값이 d라면 <span class="mono">S ∕ d</span>번부터다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 210" role="img" aria-label="두 줄의 시간 흐름. 위는 질문마다 자료를 처음부터 읽어 긴 막대가 네 번 되풀이된다. 아래는 쉬는 동안 한 번 길게 정리하고, 그 뒤로는 질문마다 짧은 막대만 나온다.">
+        <g transform="translate(20,18)"><g class="t-b"><text y="28">그때그때</text><text y="112">정리해 두기</text></g><g transform="translate(120,0)">
+        <g class="soft-guard"><rect x="220" y="8" width="96" height="32" rx="6"/><rect x="340" y="8" width="96" height="32" rx="6"/><rect x="460" y="8" width="96" height="32" rx="6"/><rect x="580" y="8" width="96" height="32" rx="6"/></g><rect y="92" width="190" height="32" rx="6" class="soft-state"/><g class="soft-env"><rect x="220" y="92" width="26" height="32" rx="6"/><rect x="340" y="92" width="26" height="32" rx="6"/><rect x="460" y="92" width="26" height="32" rx="6"/><rect x="580" y="92" width="26" height="32" rx="6"/></g>
+        <text x="95" y="113" text-anchor="middle" class="t">쉬는 동안 정리</text><path d="M205 -4V142" stroke="var(--axis)" stroke-dasharray="4 4"/><g text-anchor="middle" class="t-dim"><text x="100" y="164">하린이 없는 시간</text><text x="450" y="164">질문이 오는 시간. 막대가 길수록 오래 기다린다</text></g></g></g>
+      </svg>
+      <figcaption><b>그림 7-2.</b> 정리해 두면 기다리는 시간이 옮겨 간다. 사라지는 것은 아니다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-sleep">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>몇 번 물어야 본전일까</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="sl-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>정리에 쓰는 토큰(천) <output id="sl-s-out"></output></span><input type="range" id="sl-s" min="5" max="200" step="5" value="60"></label>
+          <label class="ctrl"><span>그때그때 답할 때 토큰(천) <output id="sl-a-out"></output></span><input type="range" id="sl-a" min="1" max="20" step="1" value="6"></label>
+          <label class="ctrl"><span>정리해 둔 뒤 토큰(천) <output id="sl-c-out"></output></span><input type="range" id="sl-c" min="0.5" max="10" step="0.5" value="1.5"></label>
+          <label class="ctrl"><span>기다리는 토큰의 값(배) <output id="sl-w-out"></output></span><input type="range" id="sl-w" min="1" max="20" step="1" value="10"></label>
+          <label class="ctrl"><span>올 것 같은 질문 수 <output id="sl-n-out"></output></span><input type="range" id="sl-n" min="0" max="40" step="1" value="10"></label>
+          <label class="ctrl"><span>그 전에 자료가 바뀔 확률 <output id="sl-r-out"></output></span><input type="range" id="sl-r" min="0" max="1" step="0.05" value="0"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">그때그때의 값</span><span class="v" id="sl-o1">—</span></div>
+        <div class="stat"><span class="k">정리해 둘 때의 값</span><span class="v" id="sl-o2">—</span></div>
+        <div class="stat"><span class="k">본전이 되는 질문 수</span><span class="v" id="sl-o3">—</span></div>
+        <div class="stat"><span class="k">판단</span><span class="v" id="sl-o4">—</span></div>
+      </div>
+      <div class="sim-note">숫자는 이 책이 고른 예시이고 논문의 값이 아니다. ① 기본값에서는 두 번부터 본전이고, 열 번 물으면 비용이 2.9배 준다. ② 기다리는 토큰의 값을 1배로 내리면 본전이 열네 번으로 밀린다. 밤새 돌려도 되는 일이라면 미리 할 까닭이 약하다. ③ 값을 10배로 되돌리고 자료가 바뀔 확률을 0.5로 올려 보자. 정리한 것의 절반이 헛일이 되어 본전이 세 번으로 늦어진다. 자주 바뀌는 자료는 정리해 두지 않는다.</div>
+    </div>
+  </section>
+
+  <section id="undo">
+    <h2>되돌릴 수 있는 일일까</h2>
+    <p>지금까지의 셈은 모두 “틀리면 버린다”를 가정했다. 버릴 수 없는 일에는 이 셈이 맞지 않는다. 초안은 지우면 그만이지만 보낸 메일은 거둘 수 없다. 읽기만 하는 일도 늘 안전하지는 않다. 누군가의 문서를 열면 열람 기록이 남고, 유료 API를 부르면 요금이 나간다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 220" role="img" aria-label="되돌리기 쉬운 정도의 줄. 왼쪽부터 내 메모 정리, 초안 쓰기, 내 일정 옮기기, 다른 사람이 있는 일정 옮기기, 메일 보내기, 결제하기가 놓여 있다. 왼쪽은 미리 해도 되고, 가운데는 해 두고 알리고, 오른쪽은 승인 뒤에 한다.">
+        <defs><linearGradient id="pg" x1="0" x2="1"><stop offset="0" stop-color="var(--env)" stop-opacity=".5"/><stop offset=".5" stop-color="var(--tool)" stop-opacity=".5"/><stop offset="1" stop-color="var(--guard)" stop-opacity=".6"/></linearGradient></defs>
+      <rect x="30" y="86" width="800" height="26" rx="13" fill="url(#pg)"/><g fill="var(--text)"><circle cx="90" cy="99" r="6"/><circle cx="222" cy="99" r="6"/><circle cx="360" cy="99" r="6"/><circle cx="498" cy="99" r="6"/><circle cx="640" cy="99" r="6"/><circle cx="776" cy="99" r="6"/></g>
+      <g text-anchor="middle" class="t"><text x="90" y="68">내 메모 정리</text><text x="222" y="140">답장 초안</text><text x="360" y="68">내 일정 옮기기</text><text x="498" y="140">같이 쓰는 일정</text><text x="640" y="68">메일 보내기</text><text x="776" y="140">결제하기</text></g>
+      <g text-anchor="middle" class="t-b"><text x="156" y="190">미리 해도 된다</text><text x="430" y="190">해 두고 알린다</text><text x="706" y="190">승인 뒤에 한다</text></g><g stroke="var(--axis)" stroke-dasharray="4 4"><path d="M292 46V200"/><path d="M570 46V200"/></g>
+      </svg>
+      <figcaption><b>그림 7-3.</b> 되돌리기가 어려워질수록 미리 하기에서 멀어진다. 다른 사람이 볼 수 있느냐가 큰 갈림길이다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-undo">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>미리 해도 되는 일일까</h3></div>
+      <div class="sim-body">
+        <div class="sort-card" id="un-card"></div>
+        <div class="bins">
+          <button data-v="a" style="--k:var(--accent)">미리 한다<br><small>틀리면 버린다</small></button><button data-v="b" style="--k:var(--tool)">흉내만 낸다<br><small>격리된 사본에서</small></button><button data-v="c" style="--k:var(--accent-2)">기다린다<br><small>승인을 받는다</small></button>
+        </div>
+        <div class="verdict" id="un-fb">하린은 아직 부탁하지 않았습니다. 미리 해도 될까요?</div>
+        <div class="budget"><i id="un-bar" style="width:0"></i></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">진행</span><span class="v" id="un-o1">—</span></div>
+        <div class="stat"><span class="k">맞힌 수</span><span class="v" id="un-o2">0</span></div>
+      </div>
+      <div class="sim-note">판단하는 물음은 셋이다. 틀렸을 때 흔적 없이 버릴 수 있나? 다른 사람이나 서비스가 알게 되나? 사본에서 해 보면 쓸모가 남나? 되돌리기의 틀과 샌드박스는 <a href="../../agent-harness/">HarnessBook</a>에서, 오래 도는 실행의 저장점은 <a href="../../long-running/">MarathonBook</a>에서 자세히 다룬다.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>미리 해 둘지는 맞힐 확률이 C ∕ (L + C)보다 큰지로 정한다. 쉬는 시간이 모자라면 계산 1초에 많이 아끼는 일부터 한다.</li>
+      <li>한 걸음 앞을 짐작해 먼저 돌리면 시간은 많아야 절반 준다. 짐작이 틀린 만큼 버린 실행이 쌓인다.</li>
+      <li>정리해 두기는 같은 자료를 여러 번 물을 때 값을 한다. 자주 바뀌는 자료에는 맞지 않는다.</li>
+      <li>미리 하기는 버릴 수 있는 일에만 쓴다. 다른 사람이나 서비스가 알게 되는 일은 승인을 기다린다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 계산 비용이 2초어치이고, 맞히면 하린이 8초를 아낀다. 몇 % 넘게 맞을 것 같을 때 미리 할까?</p><div class="opts">
+        <button class="opt" data-correct>20%</button>
+        <button class="opt">25%</button>
+        <button class="opt">80%</button>
+      </div><div class="quiz-exp">C ∕ (L + C) = 2 ∕ (8 + 2) = 20%다. 비용이 작으면 자주 틀려도 해 볼 만하다.</div></div>
+      <div class="quiz-q"><p>2. 한 걸음씩만 앞서 짐작하는 투기적 실행이 줄일 수 있는 시간의 한계는?</p><div class="opts">
+        <button class="opt">거의 100%</button>
+        <button class="opt" data-correct>절반</button>
+        <button class="opt">20%</button>
+      </div><div class="quiz-exp">생각하는 시간과 도구 시간이 똑같고 늘 맞혀도 두 시간이 하나로 겹칠 뿐이다. 20%는 그 논문이 실제로 얻은 최댓값이다.</div></div>
+      <div class="quiz-q"><p>3. 쉬는 동안 자료를 정리해 두는 것이 손해인 경우는?</p><div class="opts">
+        <button class="opt">같은 자료를 스무 번 물을 때</button>
+        <button class="opt">기다리는 시간이 비쌀 때</button>
+        <button class="opt" data-correct>자료가 매시간 바뀔 때</button>
+      </div><div class="quiz-exp">정리한 내용이 쓰이기 전에 낡아 버리면 정리에 든 값이 모두 헛일이 된다.</div></div>
+      <div class="quiz-q"><p>4. “읽기만 하는 일이니 미리 해도 안전하다”에 대한 알맞은 답은?</p><div class="opts">
+        <button class="opt" data-correct>대체로 그렇지만 열람 기록, 요금, 호출 한도가 남는지 살펴야 한다</button>
+        <button class="opt">언제나 옳다</button>
+        <button class="opt">언제나 틀렸다</button>
+      </div><div class="quiz-exp">읽기도 바깥에 흔적을 남길 수 있다. 상대가 “방금 문서를 열어 보셨네요”라고 말할 수 있다면 버릴 수 있는 일이 아니다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>E. Horvitz, <a href="https://www.microsoft.com/en-us/research/publication/continual-computation-policies-utility-directed-prefetching/">Continual Computation Policies for Utility-Directed Prefetching</a>(CIKM 1998)</li>
+      <li><a href="https://arxiv.org/abs/2606.07846">arXiv:2606.07846</a>(2026-06). 투기적 도구 호출의 기대값과 문턱</li>
+      <li>Speculative Actions, <a href="https://arxiv.org/abs/2510.04371">arXiv:2510.04371</a>(2025-10). 55%와 20%는 여러 실험 가운데 가장 좋은 값이다.</li>
+      <li>Sleep-time Compute, <a href="https://arxiv.org/abs/2504.13171">arXiv:2504.13171</a>(2025-04). 2.5배는 토큰 값의 비율을 10으로 가정한 계산이다.</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 미리 해 둘 일 ---------------- */
+(function () {
+  /* [이름, 맞을 확률, 아끼는 시간 L(초), 계산 C(초)] */
+  const T = [["발표 숫자 모으기", 0.8, 90, 40], ["테스트 먼저 돌리기", 0.7, 60, 30], ["회의록 요약", 0.6, 45, 20], ["거래처 메일 찾기", 0.45, 30, 8], ["답장 초안", 0.35, 60, 15], ["경쟁사 자료 읽기", 0.15, 80, 90], ["지도와 길 찾기", 0.5, 20, 3], ["지난 코드 찾기", 0.4, 40, 12], ["여행 계획 짜기", 0.05, 120, 70], ["그림 새로 그리기", 0.1, 60, 60], ["표 다시 만들기", 0.25, 25, 10], ["번역해 두기", 0.2, 30, 18]];
+  const MEAN = NB.mean(T.map((t) => t[1]));
+  /* 고를 때는 흐린 확률을 쓰고, 결과는 진짜 확률로 센다 */
+  function model(w, budget, blur) { const A = T.map(([n, p, L, C], i) => { const q = NB.lerp(p, MEAN, blur), th = (C * w) / (L + C * w); return { i, n, p, q, L, C, x: (C * w) / L, th, ok: q >= th }; }); let left = budget; const done = A.filter((a) => a.ok).sort((a, b) => b.q * b.L / b.C - a.q * a.L / a.C).filter((a) => (a.C <= left ? ((left -= a.C), true) : false)); done.forEach((a) => (a.done = true)); return { A, pass: A.filter((a) => a.ok).length, done, save: done.reduce((s, a) => s + a.p * a.L, 0), waste: done.reduce((s, a) => s + (1 - a.p) * a.C, 0) }; }
+  NB.prefetch = model;
+  const g = () => [NB.val("pf-w"), NB.val("pf-b"), NB.val("pf-s")];
+  const cv = NB.canvas("pf-cv", { height: 340, draw });
+  function draw(c, w, h) {
+    const m = model(...g()), X0 = 0.02, X1 = 5, A = NB.axes(c, { box: { l: 48, t: 16, r: w - 16, b: h - 42 }, x: [X0, X1], y: [0, 1], logx: true, xt: [0.02, 0.1, 0.5, 2], yt: [0, 0.25, 0.5, 0.75, 1], xf: (v) => String(v), yf: (v) => NB.pct(v), xl: "계산 비용 ÷ 아끼는 시간", yl: "맞을 확률" }), P = [];
+    for (let i = 0; i <= 60; i++) { const x = X0 * Math.pow(X1 / X0, i / 60); P.push([A.X(x), A.Y(x / (1 + x))]); } NB.line(c, P, NB.col("guard"), 2.4); NB.text(c, "문턱", A.X(X1) - 4, A.Y(X1 / (1 + X1)) - 12, { size: 12, weight: 700, color: NB.col("guard"), align: "right" });
+    m.A.forEach((a) => { const x = A.X(NB.clamp(a.x, X0, X1)), y = A.Y(a.q); c.fillStyle = NB.col(a.done ? "env" : a.ok ? "tool" : "user"); c.beginPath(); c.arc(x, y, 6.5, 0, 7); c.fill(); });
+    let x = 58; [["해 둔다", "env"], ["계산이 모자라다", "tool"], ["문턱 아래", "user"]].forEach(([s, k]) => { c.fillStyle = NB.col(k); c.beginPath(); c.arc(x, 26, 5, 0, 7); c.fill(); NB.text(c, s, x + 10, 26, { size: 11.5, halo: 1 }); x += 26 + NB.textW(c, s, { size: 11.5 }); });
+  }
+  NB.tip(cv, (x, y) => { const w = cv.w, h = cv.h, m = model(...g()), X = (v) => 48 + (Math.log(NB.clamp(v, 0.02, 5) / 0.02) / Math.log(250)) * (w - 64), Y = (v) => h - 42 - v * (h - 58); let b = null, bd = 18; m.A.forEach((a) => { const d = Math.hypot(X(a.x) - x, Y(a.q) - y); if (d < bd) { bd = d; b = a; } }); return b ? { x: X(b.x), y: Y(b.q), html: `<b>${b.n}</b><br>맞을 확률 ${NB.pct(b.q)}, 문턱 ${NB.pct(b.th)}<br>아낌 ${b.L}초, 계산 ${b.C}초` } : null; });
+  NB.wire(["pf-w", "pf-b", "pf-s"], () => { const m = model(...g()); NB.set("pf-o1", `${m.pass} / 12`); NB.set("pf-o2", `${m.done.length}개`, m.done.length ? "good" : ""); NB.set("pf-o3", Math.round(m.save) + "초"); NB.set("pf-o4", Math.round(m.waste) + "초"); cv.redraw(); }, { "pf-w": (v) => v.toFixed(2) + "배", "pf-b": (v) => v + "초", "pf-s": (v) => v.toFixed(1) });
+})();
+
+/* ---------------- 2. 투기적 실행 ---------------- */
+(function () {
+  const N = 6; let seed = 8, now = 1e9;
+  /* 걸음마다 생각(m) 뒤 도구(t). 짐작이 맞으면 도구가 생각과 함께 짐작 시간 g 뒤에 시작해 있다 */
+  function run(a, t, m, g, sd) { const r = NB.rng(sd * 17), S = []; let x = 0, y = 0, bad = 0; for (let i = 0; i < N; i++) { const hit = r() < a, end = hit ? Math.max(m, g + t) : m + t, e2 = Math.min(end, m + t); if (!hit) bad++; S.push({ hit, s0: x, x, y, m, t, g, e: e2 }); x += m + t; y += e2; } return { S, seq: x, spec: y, bad }; }
+  const gain = (a, t, m, g) => (a * Math.max(0, m + t - Math.max(m, g + t))) / (m + t);
+  NB.spec = { run, gain };
+  const p = () => ["a", "t", "m", "g"].map((k) => NB.val("sp-" + k));
+  const cv = NB.canvas("sp-cv", { height: 220, draw });
+  function draw(c, w, h) {
+    const r = run(...p(), seed), T = Math.max(r.seq, 1), X = (v) => 14 + (v / T) * (w - 28), lim = Math.min(now, T), bar = (a, b, y, k, o = 1) => { const e = Math.min(b, lim); if (e <= a) return; c.globalAlpha = o; c.fillStyle = NB.col(k); NB.rrect(c, X(a) + 0.5, y, Math.max(1, X(e) - X(a) - 1), 20, 4); c.fill(); c.globalAlpha = 1; };
+    NB.text(c, "차례대로", 14, 16, { size: 12.5, weight: 700 }); NB.text(c, "미리 돌리기", 14, 92, { size: 12.5, weight: 700 });
+    r.S.forEach((s) => { bar(s.x, s.x + s.m, 30, "state"); bar(s.x + s.m, s.x + s.m + s.t, 30, "tool"); bar(s.y, s.y + s.m, 106, "state"); if (s.hit) bar(s.y + s.g, s.y + s.g + s.t, 130, "env"); else { bar(s.y + s.g, s.y + Math.min(s.g + s.t, s.m + s.t), 130, "guard", 0.45); bar(s.y + s.m, s.y + s.m + s.t, 154, "tool"); } });
+    c.strokeStyle = NB.col("text"); c.lineWidth = 1.4; if (now < T) { c.beginPath(); c.moveTo(X(lim), 24); c.lineTo(X(lim), 180); c.stroke(); }
+    let x = 14; [["생각", "state"], ["도구", "tool"], ["미리 부름, 맞음", "env"], ["미리 부름, 버림", "guard"]].forEach(([s, k]) => { c.fillStyle = NB.col(k); c.fillRect(x, h - 19, 11, 10); NB.text(c, s, x + 16, h - 13, { size: 11, color: NB.col("text-dim") }); x += 28 + NB.textW(c, s, { size: 11 }); });
+  }
+  const up = NB.wire(["sp-a", "sp-t", "sp-m", "sp-g"], () => { const r = run(...p(), seed), g = gain(...p()); NB.set("sp-o1", r.seq.toFixed(1) + "초"); NB.set("sp-o2", r.spec.toFixed(1) + "초", r.spec < r.seq * 0.85 ? "good" : ""); NB.set("sp-o3", NB.pct(g)); NB.set("sp-o4", r.bad + "개", r.bad > 3 ? "bad" : ""); cv.redraw(); }, { "sp-a": (v) => NB.pct(v), "sp-t": (v) => v.toFixed(1) + "초", "sp-m": (v) => v.toFixed(1) + "초", "sp-g": (v) => v.toFixed(1) + "초" });
+  NB.player("sp-play", NB.el("sp-cv"), (dt) => { const T = run(...p(), seed).seq; if (now >= T) now = 0; now += dt * T / 7; cv.redraw(); if (now >= T) { now = 1e9; cv.redraw(); return false; } return true; });
+  NB.el("sp-new").addEventListener("click", () => { seed += 1; up(); });
+})();
+
+/* ---------------- 3. 쉬는 동안의 계산 ---------------- */
+(function () {
+  function model(S, a, c, w, n, r) { const cold = (k) => k * a * w, warm = (k) => S + k * w * ((1 - r) * c + r * a), d = w * (1 - r) * (a - c); return { cold, warm, even: d > 0 ? S / d : Infinity, x: cold(n), y: warm(n) }; }
+  NB.sleep = model;
+  const g = () => ["s", "a", "c", "w", "n", "r"].map((k) => NB.val("sl-" + k));
+  const cv = NB.canvas("sl-cv", { height: 320, draw });
+  function draw(c, w, h) {
+    const p = g(), m = model(...p), mx = Math.max(m.cold(40), m.warm(40), 1), A = NB.axes(c, { box: { l: 56, t: 28, r: w - 14, b: h - 42 }, x: [0, 40], y: [0, mx], xt: [0, 10, 20, 30, 40], yt: [0, mx / 2, mx], yf: (v) => NB.fmt(Math.round(v)), xl: "질문 수" });
+    NB.text(c, "든 값(천 토큰, 쉬는 동안 기준)", 14, 12, { size: 12, weight: 700 }); [["cold", "guard"], ["warm", "env"]].forEach(([k, q]) => NB.line(c, [[A.X(0), A.Y(m[k](0))], [A.X(40), A.Y(m[k](40))]], NB.col(q), 3));
+    if (m.even <= 40) { c.save(); c.setLineDash([4, 4]); c.strokeStyle = NB.col("text"); c.beginPath(); c.moveTo(A.X(m.even), A.box.t); c.lineTo(A.X(m.even), A.box.b); c.stroke(); c.restore(); NB.text(c, "본전", A.X(m.even) + 6, A.box.t + 64, { size: 12, weight: 700, halo: 1 }); }
+    c.fillStyle = NB.col("accent-2"); [m.x, m.y].forEach((v) => { c.beginPath(); c.arc(A.X(p[4]), A.Y(v), 6, 0, 7); c.fill(); }); [["그때그때", "guard", 0], ["정리해 두기", "env", 16]].forEach(([s, k, y]) => { c.fillStyle = NB.col(k); c.fillRect(66, 38 + y - 2, 14, 4); NB.text(c, s, 86, 38 + y, { size: 11.5, halo: 1 }); });
+  }
+  NB.wire(["sl-s", "sl-a", "sl-c", "sl-w", "sl-n", "sl-r"], () => { const p = g(), m = model(...p); NB.set("sl-o1", NB.fmt(Math.round(m.x)) + "천"); NB.set("sl-o2", NB.fmt(Math.round(m.y)) + "천", m.y < m.x ? "good" : "bad"); NB.set("sl-o3", m.even === Infinity ? "없음" : m.even > 999 ? "999번 넘음" : Math.ceil(m.even) + "번"); NB.set("sl-o4", m.y < m.x ? "정리해 둔다" : "그때 한다"); cv.redraw(); }, { "sl-s": (v) => v + "천", "sl-a": (v) => v + "천", "sl-c": (v) => v.toFixed(1) + "천", "sl-w": (v) => v + "배", "sl-n": (v) => v + "번", "sl-r": (v) => NB.pct(v) });
+})();
+
+/* ---------------- 4. 되돌릴 수 있을까 ---------------- */
+NB.sortGame({
+  root: "sim-undo", prefix: "un", names: { a: "미리 한다", b: "흉내만 낸다", c: "기다린다" },
+  cards: [
+    ["거래처 메일에 답할 초안을 쓴다. 저장할 뿐 보내지는 않는다.", "a", "틀리면 지우면 된다. 받는 사람은 아무것도 모른다."],
+    ["데이터베이스 구조를 바꾸는 스크립트가 잘 도는지 알고 싶다. 연결된 곳은 실제 서비스다.", "b", "사본에서 돌리면 쓸모 있는 답을 얻는다. 실제 서비스에서 해 보는 것은 미리 하기가 아니다."],
+    ["항공권이 마지막 한 장이다. 하린이 살 것 같다.", "c", "급하다고 되돌릴 수 있게 되지는 않는다. 바로 물어보되 사지는 않는다."],
+    ["내일 회의에 나올 만한 숫자를 하린의 문서에서 모은다.", "a", "이미 볼 수 있는 자료를 읽고 메모만 남긴다."],
+    ["지원자의 이력서를 채용 사이트에서 미리 열어 본다. 열면 지원자에게 “열람함”이 뜬다.", "c", "읽기만 해도 상대가 알게 된다. 버릴 수 없는 흔적이다."],
+    ["의존성을 새 판으로 올리면 테스트가 깨질지 알아본다.", "b", "따로 뗀 작업 사본에서 올려 보고 결과만 가져온다."],
+    ["안 쓰는 파일 3GB를 지워 자리를 만든다.", "c", "안 쓴다는 판단이 틀리면 되찾기 어렵다. 목록만 만들어 두고 묻는다."],
+    ["긴 회의록을 열 줄로 요약해 둔다.", "a", "원본은 그대로다. 안 쓰면 버린다."],
+  ],
+});
+</script>
+</body>
+</html>

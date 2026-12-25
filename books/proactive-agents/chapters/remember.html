@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나중에 할 일을 기억하기 · NudgeBook</title>
+<meta name="description" content="“금요일에 다시 물어봐 줘”를 금요일에 떠올리는 기억. 이러면 저렇게 규칙을 실제 기록에 돌리고, 열린 고리를 장부에 적고, 낡은 할 일을 걸러 낸다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/week.js"></script>
+<style>
+  .want { border-left: 4px solid var(--state); background: color-mix(in srgb, var(--state) 9%, var(--bg)); border-radius: 0 10px 10px 0; padding: 10px 14px; font-size: 14px; margin-bottom: 12px; }
+  .hits { display: grid; gap: 5px; max-height: none; font-size: 13px; }
+  .hits div { display: grid; grid-template-columns: 74px 1fr auto; gap: 10px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--k); background: color-mix(in srgb, var(--k) 8%, var(--bg)); }
+  .hits span { font-family: var(--mono); font-size: 11.5px; color: var(--text-dim); }
+  .hits b { color: var(--k); font-size: 12.5px; }
+</style>
+</head>
+<body data-root="../" data-chapter="remember">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 08</div>
+    <h1>나중에 할 일을 기억하기</h1>
+    <p class="lead">월요일 오후, 하린은 거래처에 견적을 물었다. 목요일까지 답이 없으면 다시 물어야 한다. 목요일이 되자 하린은 발표 준비로 정신이 없다. 이때 필요한 기억은 “견적을 물었다”가 아니다. “답이 없으면 목요일에 재촉한다”다. 지난 일을 잘 적어 두는 에이전트도 이 일은 자주 놓친다.</p>
+    <ul class="objectives">
+      <li>지난 일의 기억과 할 일의 기억이 어떻게 다른지 설명할 수 있다.</li>
+      <li>막연한 부탁을 알아볼 수 있는 단서와 행동의 짝으로 바꿀 수 있다.</li>
+      <li>실행할 때가 온 할 일이 아직도 맞는지 언제 다시 확인할지 정할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="future">
+    <h2>앞을 향한 기억</h2>
+    <p>사람의 기억을 연구하는 이들은 지난 일을 떠올리는 기억과 앞으로 할 일을 제때 떠올리는 기억을 나눈다. 뒤의 것을 <span class="term">미래 기억</span><span class="en">prospective memory</span>이라고 한다. 지난 일의 기억은 누가 물으면 꺼내면 된다. 미래 기억은 묻는 사람이 없다. 스스로 때를 알아차리고 꺼내야 한다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 232" role="img" aria-label="지난 기억과 미래 기억의 비교. 위에서는 질문이 오면 저장소에서 찾아 답한다. 아래에서는 할 일을 적어 두고, 단서를 지켜보다가, 단서가 나타나면 떠올리고, 아직 맞는지 확인한 뒤 실행한다.">
+        <defs><marker id="a81" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g text-anchor="middle"><g transform="translate(150,14)"><rect width="150" height="56" rx="10" class="f-acc2-soft"/><text x="75" y="33" class="t">누가 묻는다</text></g><g transform="translate(370,14)"><rect width="150" height="56" rx="10" class="soft-state"/><text x="75" y="33" class="t">찾는다</text></g><g transform="translate(590,14)"><rect width="150" height="56" rx="10" class="soft-env"/><text x="75" y="33" class="t">답한다</text></g>
+        <g transform="translate(120,124)"><rect width="126" height="64" rx="10" class="soft-state"/><text x="63" y="29" class="t-b">적는다</text><text x="63" y="48" class="t-dim">단서와 행동</text></g><g transform="translate(270,124)"><rect width="126" height="64" rx="10" class="soft-ctx"/><text x="63" y="29" class="t-b">지켜본다</text><text x="63" y="48" class="t-dim">하던 일을 하며</text></g><g transform="translate(420,124)"><rect width="126" height="64" rx="10" class="f-acc-soft"/><text x="63" y="29" class="t-b">떠올린다</text><text x="63" y="48" class="t-dim">단서가 나타나면</text></g><g transform="translate(570,124)"><rect width="126" height="64" rx="10" class="soft-tool"/><text x="63" y="29" class="t-b">다시 본다</text><text x="63" y="48" class="t-dim">아직 맞나</text></g><g transform="translate(720,124)"><rect width="116" height="64" rx="10" class="soft-env"/><text x="58" y="38" class="t-b">한다</text></g></g>
+      <g class="t-b"><text x="20" y="46">지난 일</text><text x="20" y="160">할 일</text></g><g stroke="var(--axis)" stroke-width="1.6"><path d="M302 42H364" marker-end="url(#a81)"/><path d="M522 42H584" marker-end="url(#a81)"/><path d="M247 156H266" marker-end="url(#a81)"/><path d="M397 156H416" marker-end="url(#a81)"/><path d="M547 156H566" marker-end="url(#a81)"/><path d="M697 156H716" marker-end="url(#a81)"/></g>
+      <text x="480" y="220" text-anchor="middle" class="t-dim">가운데 세 칸은 아무도 시키지 않는다</text>
+      </svg>
+      <figcaption><b>그림 8-1.</b> 위는 질문이 방아쇠다. 아래는 에이전트가 스스로 방아쇠를 지켜보아야 한다.</figcaption>
+    </figure>
+    <p>2026년 11월의 Pro-Memory 연구는 이 순서를 에이전트에 넣었다. 미래에 할 일을 적고, 지니고, 단서에 떠올리고, 골라서 실행하게 했더니 PM-Bench라는 시험의 점수가 Claude Sonnet 4.5에서 0.52에서 0.76으로, GPT-4o에서 0.48에서 0.70으로 올랐다. 같은 논문에서 비슷한 글을 찾아 붙이는 보통의 기억을 Claude Haiku 4.5에 달자, 먼저 나설지를 묻는 시험의 점수는 0.51에서 0.36으로 오히려 떨어졌다.<sup class="ref"><a href="#sources">1</a></sup> 기억이 많다고 때를 아는 것은 아니다.</p>
+  </section>
+
+  <section id="cue">
+    <h2>이러면 저렇게</h2>
+    <p>“건강을 챙겨야지”보다 “점심을 먹고 나면 약을 먹는다”가 잘 지켜진다. 상황과 행동을 미리 짝지어 두는 것을 <span class="term">실행 의도</span><span class="en">implementation intention</span>라고 한다. 94개 검정을 모은 분석에서 목표 달성에 미친 효과는 d = 0.65로, 중간보다 조금 컸다.<sup class="ref"><a href="#sources">2</a></sup> 에이전트에게도 같은 꼴이 어울린다. 단서가 뚜렷하면 비싼 모델 없이 문자열 비교만으로 알아챌 수 있다.</p>
+    <div class="sim" id="sim-cue">
+      <div class="sim-head"><span class="sim-tag">실제 계산</span><h3>단서를 써서 한 주에 돌려 보기</h3></div>
+      <div class="sim-body side">
+        <div><div class="want" id="cu-w"></div><div class="hits" id="cu-h"></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>하린의 부탁</span><div class="seg" id="cu-i"><button data-v="0" class="on">정말 깨지면</button><button data-v="1">일정이 바뀌면</button><button data-v="2">답이 없으면</button></div></div>
+          <div class="ctrl"><span>살펴볼 곳</span><div class="seg" id="cu-k"><button data-v="all" class="on">전부</button><button data-v="cal">일정</button><button data-v="mail">메일</button><button data-v="build">빌드</button></div></div>
+          <label class="ctrl"><span>단서가 될 말(쉼표로 여럿)</span><input class="textin" id="cu-t" value="빌드 실패" aria-label="단서가 될 말"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">걸린 신호</span><span class="v" id="cu-o1">—</span></div>
+        <div class="stat"><span class="k">맞게 떠올림</span><span class="v" id="cu-o2">—</span></div>
+        <div class="stat"><span class="k">헛떠올림</span><span class="v" id="cu-o3">—</span></div>
+        <div class="stat"><span class="k">놓침</span><span class="v" id="cu-o4">—</span></div>
+      </div>
+      <div class="sim-note">하린의 한 주 기록 52건에 규칙을 실제로 돌린다. ① 기본 단서 “빌드 실패”는 네 건에 걸리고 그 가운데 하나만 맞다. “세 번”으로 바꾸면 딱 하나만 걸린다. ② “일정이 바뀌면”을 고르고 단서를 “바뀌었다”로 써 보자. 세 건에 걸리지만 맞는 것은 하나뿐이고, 정작 세 건을 놓친다. “당겨졌다, 장소, 겹쳤다”로 바꾸면 네 건을 모두 잡는다. 사람은 “바뀌면”이라고 말하지만 세상은 다른 말로 온다. ③ “답이 없으면”은 가장 까다롭다. 일어나지 않은 일은 사건을 남기지 않기 때문이다. 이 기록에서는 에이전트가 목요일에 스스로 만들어 넣은 신호가 있어서 “아직”으로 잡힌다.</div>
+    </div>
+    <p>단서로 적기 어려운 부탁도 있다. “중요해 보이면 알려 줘” 같은 말이다. 그때는 뜻을 볼 줄 아는 모델이 필요하고, 4장의 싼 문지기를 앞에 둔다. 먼저 낱말로 적을 수 있는 것부터 낱말로 적는 편이 싸고 고치기도 쉽다.</p>
+  </section>
+
+  <section id="loops">
+    <h2>열린 고리 장부</h2>
+    <p>부탁했는데 답이 안 온 일, 약속했는데 아직 안 한 일을 <span class="term">열린 고리</span><span class="en">open loop</span>라고 부르자. 고리마다 네 가지를 적는다. 누가 할 차례인가, 언제까지인가, 무엇이 보이면 끝난 것인가, 끝나지 않으면 무엇을 할 것인가. 셋째 칸을 비워 두면 에이전트는 이미 끝난 일을 재촉한다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 210" role="img" aria-label="장부의 한 줄. 무엇: 견적의 답. 누구 차례: 거래처. 언제까지: 목요일 정오. 끝난 표시: 제목에 견적이 든 답장. 안 끝나면: 재촉 메일 초안. 끝난 표시 칸이 강조되어 있다.">
+        <g transform="translate(20,20)"><g text-anchor="middle"><g><rect width="150" height="110" rx="10" class="soft-state"/><text x="75" y="30" class="t-dim">무엇</text><text x="75" y="66" class="t-b">견적의 답</text></g><g transform="translate(164,0)"><rect width="150" height="110" rx="10" class="f-acc2-soft"/><text x="75" y="30" class="t-dim">누구 차례</text><text x="75" y="66" class="t-b">거래처</text></g><g transform="translate(328,0)"><rect width="150" height="110" rx="10" class="soft-user"/><text x="75" y="30" class="t-dim">언제까지</text><text x="75" y="66" class="t-b">목요일 정오</text></g><g transform="translate(492,0)"><rect width="160" height="110" rx="10" class="soft-env" stroke-width="3"/><text x="80" y="30" class="t-dim">끝난 표시</text><text x="80" y="60" class="t-b">제목에 “견적”이</text><text x="80" y="80" class="t-b">든 답장</text></g><g transform="translate(666,0)"><rect width="154" height="110" rx="10" class="f-acc-soft"/><text x="77" y="30" class="t-dim">안 끝나면</text><text x="77" y="60" class="t-b">재촉 메일</text><text x="77" y="80" class="t-b">초안</text></g></g>
+      <text x="410" y="152" text-anchor="middle" class="t-dim">넷째 칸이 없으면 끝난 일을 또 꺼낸다</text></g>
+      </svg>
+      <figcaption><b>그림 8-2.</b> 열린 고리 한 줄. 끝난 것을 알아보는 단서까지 적어야 장부가 제 몫을 한다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-loops">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>열린 고리 장부</h3></div>
+      <div class="sim-body">
+        <div class="sim-view"><canvas id="lo-cv"></canvas></div>
+        <div class="two"><label class="ctrl"><span>지금 <output id="lo-n-out"></output></span><input type="range" id="lo-n" min="0" max="45" step="0.5" value="29"></label><label class="ctrl"><span>마감 몇 시간 전에 말할까 <output id="lo-l-out"></output></span><input type="range" id="lo-l" min="0" max="8" step="1" value="2"></label></div>
+        <div class="checks"><label class="check"><input type="checkbox" id="lo-a" checked> 상대가 할 일도 적는다</label><label class="check"><input type="checkbox" id="lo-b"> 끝난 것을 스스로 알아챈다</label></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">지금 열린 고리</span><span class="v" id="lo-o1">—</span></div>
+        <div class="stat"><span class="k">마감을 넘긴 고리</span><span class="v" id="lo-o2">—</span></div>
+        <div class="stat"><span class="k">지금까지 맞게 꺼낸 말</span><span class="v" id="lo-o3">—</span></div>
+        <div class="stat"><span class="k">끝난 일을 꺼낸 말</span><span class="v" id="lo-o4">—</span></div>
+      </div>
+      <div class="sim-note">업무 시간만 이어 붙인 한 주다. 세로줄이 지금이다. ① 지금은 목요일 11시다. 손잡이를 금요일 끝까지 밀어 보자. 끝난 일을 네 번 꺼내게 된다. ② “끝난 것을 스스로 알아챈다”를 켜면 0이 된다. ③ “상대가 할 일도 적는다”를 끄면 견적의 답이 장부에서 사라진다. 아무도 기다리는 줄 모르는 채로 한 주가 끝난다. ④ 미리 말하는 시간을 8로 늘리면 헛말은 사라지지만 아홉 고리를 모두 입에 올린다. 그 가운데 여섯은 말하지 않아도 제때 끝날 일이었다.</div>
+    </div>
+  </section>
+
+  <section id="cues">
+    <h2>시간 단서와 사건 단서</h2>
+    <p>할 일을 떠올리게 하는 단서에는 두 가지가 있다. “15시가 되면”처럼 시각이 단서인 경우와 “담당자가 답하면”처럼 사건이 단서인 경우다. 1995년 실험에서 나이 든 참가자는 10분마다 무엇을 하는 시간 단서 과제에서 젊은 참가자보다 자주 놓쳤지만, 정해진 낱말이 나타나면 행동하는 사건 단서 과제에서는 차이가 없었다.<sup class="ref"><a href="#sources">3</a></sup> 시간 단서는 스스로 시계를 떠올려야 하기 때문이다. 에이전트에게는 반대다. 예약은 쉽고, 뜻을 알아보아야 하는 사건이 어렵다.</p>
+    <p>자주 깨어나 살피면 될까? PM-Bench에서 여덟 모델의 평균 점수는 깨어날지를 스스로 정하게 한 설정이 65.1%로 가장 높았다. 30분마다 반드시 깨우는 설정은 57.8%였고, 하지 않아도 될 일을 한 횟수는 178번에서 489번으로 늘었다.<sup class="ref"><a href="#sources">4</a></sup></p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 246" role="img" aria-label="견적의 답을 기다리는 세 가지 방법과 두 가지 결말. 시각만 걸면 답이 왔을 때 끝난 일을 꺼내고 안 왔을 때 제때 재촉한다. 사건만 걸면 왔을 때 바로 알고 안 왔을 때 영영 잠든다. 둘 다 걸면 두 경우 모두 맞다.">
+        <g transform="translate(40,16)"><g text-anchor="middle" class="t-b"><text x="350" y="14">답이 왔다</text><text x="630" y="14">답이 오지 않았다</text></g><g class="t-b"><text y="60">시각만 건다</text><text y="126">사건만 건다</text><text y="192">둘 다 건다</text></g>
+        <g text-anchor="middle" class="t"><g transform="translate(220,28)"><rect width="260" height="54" rx="9" class="soft-guard"/><text x="130" y="32">끝난 일을 재촉한다</text></g><g transform="translate(500,28)"><rect width="260" height="54" rx="9" class="soft-env"/><text x="130" y="32">제때 재촉한다</text></g><g transform="translate(220,94)"><rect width="260" height="54" rx="9" class="soft-env"/><text x="130" y="32">바로 알린다</text></g><g transform="translate(500,94)"><rect width="260" height="54" rx="9" class="soft-guard"/><text x="130" y="32">영영 잠든다</text></g><g transform="translate(220,160)"><rect width="260" height="54" rx="9" class="soft-env"/><text x="130" y="32">바로 알리고 예약을 지운다</text></g><g transform="translate(500,160)"><rect width="260" height="54" rx="9" class="soft-env"/><text x="130" y="32">제때 재촉한다</text></g></g></g>
+      </svg>
+      <figcaption><b>그림 8-3.</b> 견적의 답을 기다리는 세 가지 방법. 둘 다 걸 때는 먼저 온 쪽이 다른 쪽을 지워야 한다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-pm">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>어떤 단서가 어울릴까</h3></div>
+      <div class="sim-body">
+        <div class="sort-card" id="pm-card"></div>
+        <div class="bins">
+          <button data-v="t" style="--k:var(--user)">시각<br><small>정한 때가 되면</small></button><button data-v="e" style="--k:var(--ctx)">사건<br><small>그 일이 생기면</small></button><button data-v="s" style="--k:var(--tool)">상태<br><small>조건이 이어지면</small></button><button data-v="b" style="--k:var(--accent-2)">둘 다<br><small>먼저 오는 쪽</small></button>
+        </div>
+        <div class="verdict" id="pm-fb">하린의 부탁을 무엇에 걸어 둘지 고르세요.</div>
+        <div class="budget"><i id="pm-bar" style="width:0"></i></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">진행</span><span class="v" id="pm-o1">—</span></div>
+        <div class="stat"><span class="k">맞힌 수</span><span class="v" id="pm-o2">0</span></div>
+      </div>
+      <div class="sim-note">“둘 다”가 어울리는 부탁이 뜻밖에 많다. 사건만 걸어 두면 사건이 오지 않을 때 영영 잠들어 있고, 시각만 걸어 두면 이미 끝난 일을 꺼낸다. 시각을 정해 돌리는 방법 자체는 <a href="../../personal-assistant/">AideBook</a>의 예약과 심박 장에 자세히 있다.</div>
+    </div>
+  </section>
+
+  <section id="stale">
+    <h2>때를 놓친 할 일</h2>
+    <p>적어 둔 할 일은 상한다. 화요일에 “항공권이 내리면 사 줘”라고 했는데 수요일에 출장이 취소됐다면, 목요일의 항공권 특가는 떠올려도 되지만 사면 안 된다. 그래서 떠올리기와 실행 사이에 “아직도 맞나”가 들어간다. 확인에도 값이 드니 늘 할 필요는 없다.</p>
+    <div class="formula"><div class="eq">다시 확인한다 &nbsp;⇔&nbsp; (낡았을 확률) × (낡은 채 실행한 손해) &gt; (확인하는 값)</div>
+      <div class="where">하루에 상황이 바뀔 확률이 r이면 n일 뒤에 낡았을 확률은 1 − (1 − r)<sup>n</sup>이다. 확인하면 낡은 것을 모두 알아챈다고 두었다.</div></div>
+    <div class="sim" id="sim-stale">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>아직도 맞는 부탁일까</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="sa-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>부탁</span><div class="seg" id="sa-s"><button data-v="0" class="on">항공권 사기</button><button data-v="1">재촉 메일</button><button data-v="2">생일 선물 알림</button><button data-v="3">코드 고치기</button></div></div>
+          <label class="ctrl"><span>적은 지 며칠째 <output id="sa-n-out"></output></span><input type="range" id="sa-n" min="0" max="30" step="1" value="7"></label>
+          <label class="ctrl"><span>하루에 상황이 바뀔 확률 <output id="sa-r-out"></output></span><input type="range" id="sa-r" min="0" max="0.3" step="0.01" value="0.05"></label>
+          <label class="ctrl"><span>낡은 채 실행한 손해 <output id="sa-l-out"></output></span><input type="range" id="sa-l" min="1" max="200" step="1" value="100"></label>
+          <label class="ctrl"><span>확인하는 값 <output id="sa-c-out"></output></span><input type="range" id="sa-c" min="0.5" max="20" step="0.5" value="3"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">이미 낡았을 확률</span><span class="v" id="sa-o1">—</span></div>
+        <div class="stat"><span class="k">그냥 할 때의 손해(평균)</span><span class="v" id="sa-o2">—</span></div>
+        <div class="stat"><span class="k">며칠째부터 확인할까</span><span class="v" id="sa-o3">—</span></div>
+        <div class="stat"><span class="k">오늘 할 일</span><span class="v" id="sa-o4">—</span></div>
+      </div>
+      <div class="sim-note">① 항공권 사기는 적은 다음 날부터 확인하는 편이 낫다. ② 재촉 메일은 사흘째부터다. 손해는 작아도 답장이 와 있을 확률이 날마다 오른다. ③ 생일 선물 알림은 상황이 거의 바뀌지 않고 틀려도 잃을 것이 적어 한 달 안에는 확인할 필요가 없다. ④ 모든 부탁에 유효 기간을 적어 두면 셈이 더 쉬워진다. 오래 유지해야 하는 기억을 고치고 지우는 법은 <a href="../../agent-memory/">RecallBook</a>에 있다.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>미래 기억은 묻는 사람 없이 스스로 때를 알아차려야 한다. 지난 일을 잘 찾는 기억이 이것을 대신하지 못한다.</li>
+      <li>할 일은 단서와 행동의 짝으로 적는다. 낱말로 적을 수 있는 단서는 낱말로 적는다.</li>
+      <li>열린 고리에는 끝난 것을 알아보는 표시까지 적는다. 없으면 끝난 일을 재촉한다.</li>
+      <li>사건 단서에는 시각을 함께 걸어 둔다. 일어나지 않은 일은 사건을 남기지 않는다.</li>
+      <li>떠올린 뒤에는 아직 맞는 부탁인지 본다. 손해가 크고 오래 묵은 것일수록 꼭 확인한다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. “거래처가 답하면 알려 줘”를 사건 단서로만 걸어 두었다. 빠진 것은?</p><div class="opts">
+        <button class="opt">거래처의 이름</button>
+        <button class="opt" data-correct>답이 오지 않을 때를 위한 시각</button>
+        <button class="opt">알림음</button>
+      </div><div class="quiz-exp">답이 없다는 것은 사건이 아니다. “목요일 정오까지 답이 없으면”을 함께 걸어야 잠들어 있지 않는다.</div></div>
+      <div class="quiz-q"><p>2. 장부에 “끝난 표시” 칸이 없을 때 생기는 일은?</p><div class="opts">
+        <button class="opt" data-correct>이미 끝난 일을 재촉한다</button>
+        <button class="opt">마감을 잊는다</button>
+        <button class="opt">새 일을 적지 못한다</button>
+      </div><div class="quiz-exp">마감 시각만 알면 그때 말할 수는 있다. 끝났는지 모르니 헛말이 섞인다.</div></div>
+      <div class="quiz-q"><p>3. 에이전트를 30분마다 반드시 깨웠더니 PM-Bench에서 어떤 일이 일어났나?</p><div class="opts">
+        <button class="opt">점수가 가장 높았다</button>
+        <button class="opt">아무 차이가 없었다</button>
+        <button class="opt" data-correct>평균 점수가 낮아지고 하지 않아도 될 일을 더 많이 했다</button>
+      </div><div class="quiz-exp">깨울 때마다 무언가 할 거리를 찾는다. 스스로 정하게 한 설정이 65.1%, 강제로 깨운 설정이 57.8%였다.</div></div>
+      <div class="quiz-q"><p>4. 두 달 전에 적은 “특가가 뜨면 바로 결제해 줘”의 단서가 나타났다. 할 일은?</p><div class="opts">
+        <button class="opt">바로 결제한다</button>
+        <button class="opt" data-correct>아직 필요한지 확인한다</button>
+        <button class="opt">지운다</button>
+      </div><div class="quiz-exp">오래 묵었고 틀린 손해가 크다. 확인하는 값은 메시지 하나다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>Pro-Memory, <a href="https://arxiv.org/abs/2611.05731">arXiv:2611.05731</a>(2026-11). PM-Bench와 ProactiveBench에서의 비교</li>
+      <li>P. Gollwitzer, P. Sheeran, <a href="https://doi.org/10.1016/S0065-2601(06)38002-1">Implementation Intentions and Goal Achievement</a>(2006). 94개 검정의 메타분석</li>
+      <li>G. Einstein 외, <a href="https://doi.org/10.1037/0278-7393.21.4.996">Aging and Prospective Memory</a>(1995). 초록만 확인했다.</li>
+      <li>PM-Bench, <a href="https://arxiv.org/abs/2607.12385">arXiv:2607.12385</a>(2026-07). 표 2의 여덟 모델 평균. 초록은 65.1%를 한 모델의 점수로 소개하지만 표에는 평균으로 실려 있어 표를 따랐다.</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 단서를 기록에 돌리기 ---------------- */
+(function () {
+  const W = NB.WEEK, S = W.sig, at = (d, t) => S.findIndex((s) => s.d === d && Math.abs(s.t - t) < 0.01);
+  const I = [["빌드가 정말 깨지면 원인을 찾아 줘. 저절로 풀리는 건 됐어.", [at(1, 10.2)], "빌드 실패"], ["내 일정이 바뀌면 알려 줘.", [at(0, 16.4), at(1, 15.6), at(2, 16.1), at(3, 9.6)], "바뀌었다"], ["월요일에 물어본 견적, 답이 없으면 재촉해 줘.", [at(3, 17.1)], "견적"]];
+  function run(i, kind, text) { const w = text.split(",").map((x) => x.trim()).filter(Boolean), hit = S.filter((s) => (kind === "all" || s.kind === kind) && w.length && w.some((x) => s.s.includes(x))), T = I[i][1]; return { hit, ok: hit.filter((s) => T.includes(s.id)).length, bad: hit.filter((s) => !T.includes(s.id)).length, miss: T.filter((t) => !hit.some((s) => s.id === t)) }; }
+  NB.cue = run;
+  const it = NB.seg("cu-i", (v) => { NB.el("cu-t").value = I[v][2]; up(); }), kd = NB.seg("cu-k", () => up());
+  const row = (s, k, m) => `<div style="--k:var(--${k})"><span>${W.DAYS[s.d]} ${NB.hm(s.t)}</span>${NB.esc(s.s)}<b>${m}</b></div>`;
+  function up() {
+    const i = +it(), r = run(i, kd(), NB.el("cu-t").value); NB.el("cu-w").textContent = `“${I[i][0]}”`;
+    const show = r.hit.slice(0, 8); NB.el("cu-h").innerHTML = (show.map((s) => (I[i][1].includes(s.id) ? row(s, "env", "맞음") : row(s, "guard", "헛것"))).join("") + (r.hit.length > 8 ? `<div style="--k:var(--guard)"><span></span>그 밖에 ${r.hit.length - 8}건<b>…</b></div>` : "") + r.miss.map((id) => row(S[id], "user", "놓침")).join("")) || `<div style="--k:var(--user)"><span></span>걸린 신호가 없다<b></b></div>`;
+    NB.set("cu-o1", r.hit.length + "건"); NB.set("cu-o2", `${r.ok} / ${I[i][1].length}`, r.miss.length ? "" : "good"); NB.set("cu-o3", r.bad + "건", r.bad ? "bad" : "good"); NB.set("cu-o4", r.miss.length + "건", r.miss.length ? "bad" : "good");
+  }
+  NB.el("cu-t").addEventListener("input", up); up();
+})();
+
+/* ---------------- 2. 열린 고리 ---------------- */
+(function () {
+  const h = (d, t) => d * 9 + (t - 9);
+  /* [무엇, 상대 차례인가, 열림, 마감, 닫힘(없으면 null)] 시각은 업무 시간만 이은 0~45 */
+  const L = [["거래처에 견적 회신", 0, h(0, 11.6), h(0, 17.6), h(0, 17.2)], ["물어본 견적의 답", 1, h(0, 13.2), h(3, 12), null], ["계약서 서명", 0, h(1, 9.5), h(1, 17.5), h(1, 14.6)], ["배포 순서 알려 주기", 0, h(1, 16.9), h(2, 12), h(1, 17.2)], ["회의에서 나온 할 일", 0, h(2, 10.6), h(3, 18), h(4, 15)], ["동료의 검토 의견", 1, h(2, 13.2), h(4, 12), h(3, 16.2)], ["발표 자료 초안", 0, h(3, 10.4), h(3, 12.4), h(3, 11.9)], ["발표 뒤 질문 답변", 0, h(3, 15.8), h(4, 11.8), null], ["보안 교육", 0, h(4, 11.2), h(4, 17.7), h(4, 14.5)]];
+  function model(now, them, detect, lead) {
+    let open = 0, over = 0, good = 0, bad = 0; const rows = L.filter((l) => them || !l[1]).map(([n, o, a, due, c]) => { const say = Math.max(a, due - lead), closed = c != null && c <= now; if (a <= now && !closed) { open++; if (now > due) over++; } let said = null; if (say <= now) { if (c == null || c > say) { good++; said = "ok"; } else if (!detect) { bad++; said = "bad"; } } return { n, o, a, due, c, say, said, closed, seen: a <= now }; });
+    return { open, over, good, bad, rows };
+  }
+  NB.loops = model;
+  const g = () => [NB.val("lo-n"), NB.el("lo-a").checked, NB.el("lo-b").checked, NB.val("lo-l")];
+  const cv = NB.canvas("lo-cv", { height: (w) => (w < 560 ? 9 * 42 + 54 : 9 * 30 + 54), draw });
+  function draw(c, w, hh) {
+    const [now, them, det, lead] = g(), m = model(now, them, det, lead), sm = w < 560, l = sm ? 12 : 148, X = (t) => l + (t / 45) * (w - l - 14), rh = sm ? 42 : 30;
+    for (let d = 0; d < 5; d++) { c.fillStyle = NB.alpha(NB.col("user"), d % 2 ? 0.05 : 0.12); c.fillRect(X(d * 9), 24, X(9) - X(0), hh - 46); NB.text(c, NB.WEEK.DAYS[d], (X(d * 9) + X(d * 9 + 9)) / 2, 12, { size: 12, weight: 700, align: "center" }); }
+    m.rows.forEach((r, i) => { const y = 32 + i * rh, by = sm ? y + 18 : y + 5; c.globalAlpha = r.seen ? 1 : 0.35; NB.text(c, r.n, sm ? 14 : 12, sm ? y + 8 : y + 13, { size: 12, weight: r.seen && !r.closed ? 700 : 400, halo: sm ? 1 : 0 });
+      const end = Math.min(r.c == null ? 45 : r.c, 45), a = X(r.a), e = X(Math.min(end, Math.max(now, r.a))); c.fillStyle = NB.alpha(NB.col(r.o ? "accent-2" : "state"), 0.28); c.fillRect(a, by, Math.max(2, X(end) - a), 14); c.fillStyle = NB.col(r.closed ? "env" : now > r.due ? "guard" : r.o ? "accent-2" : "state"); if (r.seen) c.fillRect(a, by, Math.max(2, e - a), 14);
+      c.fillStyle = NB.col("text"); c.fillRect(X(r.due) - 1, by - 3, 2.4, 20); if (r.said) { c.fillStyle = NB.col(r.said === "ok" ? "accent" : "guard"); c.beginPath(); c.moveTo(X(r.say), by - 6); c.lineTo(X(r.say) + 6, by + 1); c.lineTo(X(r.say), by + 8); c.lineTo(X(r.say) - 6, by + 1); c.closePath(); c.fill(); c.strokeStyle = NB.col("canvas-bg"); c.lineWidth = 1; c.stroke(); } c.globalAlpha = 1; });
+    c.strokeStyle = NB.col("accent-2"); c.lineWidth = 2; c.beginPath(); c.moveTo(X(now), 22); c.lineTo(X(now), hh - 22); c.stroke();
+    NB.text(c, sm ? "검은 줄은 마감, 마름모는 꺼낸 말" : "막대는 열려 있던 동안, 검은 줄은 마감, 마름모는 에이전트가 꺼낸 말(붉으면 헛말)", 12, hh - 11, { size: 11, color: NB.col("text-dim") });
+  }
+  const T = (v) => { const d = Math.min(4, Math.floor(v / 9)), t = 9 + v - d * 9; return `${NB.WEEK.DAYS[d]} ${NB.hm(t)}`; };
+  const up = NB.wire(["lo-n", "lo-l"], () => { const m = model(...g()); NB.set("lo-o1", m.open + "개"); NB.set("lo-o2", m.over + "개", m.over ? "bad" : "good"); NB.set("lo-o3", m.good + "번"); NB.set("lo-o4", m.bad + "번", m.bad ? "bad" : "good"); cv.redraw(); }, { "lo-n": T, "lo-l": (v) => v + "시간 전" });
+  ["lo-a", "lo-b"].forEach((i) => NB.el(i).addEventListener("change", up));
+})();
+
+/* ---------------- 3. 시간과 사건 ---------------- */
+NB.sortGame({
+  root: "sim-pm", prefix: "pm", names: { t: "시각", e: "사건", s: "상태", b: "둘 다" },
+  cards: [
+    ["“매주 금요일 네 시에 이번 주 한 일을 모아 줘.”", "t", "때가 정해져 있고 다른 일과 상관이 없다."],
+    ["“계약서가 도착하면 서명할 곳을 표시해 줘.” 도착하지 않아도 급할 것은 없다.", "e", "도착이 단서다. 언제 올지 모르니 시각으로 걸 수 없다."],
+    ["“견적 답이 오면 알려 주고, 목요일까지 없으면 재촉해 줘.”", "b", "사건과 시각 가운데 먼저 오는 쪽이 방아쇠다."],
+    ["“테스트가 사흘 내리 느려지면 말해 줘.”", "s", "한 번의 사건이 아니라 이어지는 모양이다. 2장의 누적합이 이 일을 한다."],
+    ["“비행기 타기 세 시간 전에 출발하라고 해 줘.” 비행 시각은 바뀔 수 있다.", "b", "시각에 걸되, 비행 시각이 바뀌는 사건이 오면 다시 걸어야 한다."],
+    ["“담당자가 바뀌면 소개 메일을 준비해 줘.”", "e", "바뀐 순간이 단서다. 정한 때가 없다."],
+    ["“내일 아침 아홉 시에 회의실을 예약해 줘.”", "t", "예약이 열리는 시각이 정해져 있다."],
+    ["“이틀 넘게 아무도 답하지 않는 질문이 있으면 모아 줘.”", "s", "답이 없는 상태가 이어진 길이를 재야 한다."],
+  ],
+});
+
+/* ---------------- 4. 낡은 할 일 ---------------- */
+(function () {
+  const P = [[7, 0.05, 100, 3], [3, 0.2, 8, 3], [20, 0.01, 4, 3], [5, 0.12, 30, 3]];
+  const stale = (r, n) => 1 - Math.pow(1 - r, n), from = (r, L, c) => { if (r <= 0 || c / L >= 1) return Infinity; const n = Math.ceil(Math.log(1 - c / L) / Math.log(1 - r) + 1e-9); return n; };
+  NB.stale = { stale, from };
+  const g = () => ["n", "r", "l", "c"].map((k) => NB.val("sa-" + k));
+  const cv = NB.canvas("sa-cv", { height: 300, draw });
+  function draw(c, w, h) {
+    const [n, r, L, C] = g(), mx = Math.max(C * 2.2, stale(r, 30) * L * 1.08, 1), A = NB.axes(c, { box: { l: 46, t: 28, r: w - 14, b: h - 42 }, x: [0, 30], y: [0, mx], xt: [0, 7, 14, 21, 30], yt: [0, mx / 2, mx], yf: (v) => (mx < 10 ? v.toFixed(1) : String(Math.round(v))), xl: "적은 지 며칠째" }), f = from(r, L, C), Q = [];
+    NB.text(c, "그냥 할 때의 평균 손해", 46, 12, { size: 12, weight: 700 }); if (f <= 30) { c.fillStyle = NB.alpha(NB.col("tool"), 0.13); c.fillRect(A.X(f), A.box.t, A.X(30) - A.X(f), A.box.b - A.box.t); }
+    for (let d = 0; d <= 30; d += 0.5) Q.push([A.X(d), A.Y(stale(r, d) * L)]); NB.line(c, Q, NB.col("guard"), 3); NB.line(c, [[A.X(0), A.Y(C)], [A.X(30), A.Y(C)]], NB.col("env"), 2.4, [6, 4]); NB.text(c, "확인하는 값", A.X(30) - 6, A.Y(C) + (A.Y(C) > A.box.b - 24 ? -11 : 13), { size: 11.5, weight: 700, color: NB.col("env"), align: "right", halo: 1 });
+    c.fillStyle = NB.col("accent-2"); c.beginPath(); c.arc(A.X(n), A.Y(stale(r, n) * L), 7, 0, 7); c.fill();
+  }
+  const up = NB.wire(["sa-n", "sa-r", "sa-l", "sa-c"], () => { const [n, r, L, C] = g(), p = stale(r, n), f = from(r, L, C); NB.set("sa-o1", NB.pct(p)); NB.set("sa-o2", (p * L).toFixed(1), p * L > C ? "bad" : "good"); NB.set("sa-o3", f > 365 ? "확인 불필요" : f + "일째"); NB.set("sa-o4", p * L > C ? "확인하고 한다" : "그냥 한다"); cv.redraw(); }, { "sa-n": (v) => v + "일", "sa-r": (v) => NB.pct(v), "sa-l": (v) => String(v), "sa-c": (v) => v.toFixed(1) });
+  NB.seg("sa-s", (v) => { ["n", "r", "l", "c"].forEach((k, i) => (NB.el("sa-" + k).value = P[v][i])); up(); });
+})();
+</script>
+</body>
+</html>

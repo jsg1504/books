@@ -1,0 +1,30 @@
+{
+  "title": "먼저 움직이는 에이전트 교과서",
+  "topic": "인공지능",
+  "description": "부탁하지 않았는데 먼저 말을 거는 AI 에이전트, 언제 반갑고 언제 귀찮을까요? 하린의 한 주에 쏟아지는 신호를 따라가며 무엇을 듣고, 필요를 어떻게 짐작하고, 가만히 있을지 물을지 해 둘지를 어떻게 정하는지 직접 만져 봅니다. 끼어들 순간 찾기, 미리 해 두기, 반응에서 배우기, 오경보 재기, 시키지 않은 일의 위험까지 애니메이션 도해와 실험으로 배웁니다.",
+  "published": true,
+  "format": "custom",
+  "cover": "cover.svg",
+  "details": [
+    "12개 장",
+    "48개 실험",
+    "3D 신호의 거름망"
+  ],
+  "links": [
+    {
+      "label": "같은 하루, 두 에이전트",
+      "href": "chapters/initiative.html#sim-day",
+      "kind": "첫 실험"
+    },
+    {
+      "label": "빠진 장치 찾기",
+      "href": "chapters/design.html#sim-incident",
+      "kind": "게임"
+    },
+    {
+      "label": "에이전트가 되어 한 주 살아 보기",
+      "href": "chapters/design.html#sim-play",
+      "kind": "종합"
+    }
+  ]
+}

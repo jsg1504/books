@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>가만히, 묻기, 하기 · NudgeBook</title>
+<meta name="description" content="가만히 있기, 묻기, 하기를 기대효용으로 가르는 법. 두 문턱을 직접 그려 보고, 질문 하나의 값을 셈하고, 싼 문지기를 앞에 두고, 1999년의 LookOut이 되어 본다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+</head>
+<body data-root="../" data-chapter="decide">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 04</div>
+    <h1>가만히, 묻기, 하기</h1>
+    <p class="lead">목요일 오전 10시 24분, 동료가 “자료 언제 볼 수 있어요?”라고 묻는다. 하린은 발표 자료를 만드느라 메시지를 못 보았다. 에이전트는 초안 링크를 알고 있고, 하린이 보내고 싶어 할 확률을 70%쯤으로 본다. 그냥 보낼까, 하린에게 물어볼까, 못 본 척할까? 70%라는 숫자만으로는 답이 나오지 않는다.</p>
+    <ul class="objectives">
+      <li>맞았을 때와 틀렸을 때의 득실을 넣어 묻기와 하기의 문턱을 계산할 수 있다.</li>
+      <li>질문이 언제 제값을 하고 언제 귀찮기만 한지 설명할 수 있다.</li>
+      <li>싼 문지기와 비싼 판단을 이어 붙일 때 무엇을 얻고 잃는지 말할 수 있다.</li>
+    </ul>
+  </header>
+
+  <section id="three">
+    <h2>세 가지 선택과 두 문턱</h2>
+    <p>에이전트가 고를 수 있는 것은 셋이다. 가만히 있거나, 묻거나, 그냥 한다. 어느 것이 나은지는 하린이 정말 원할 확률 p와 네 가지 득실에 달려 있다. 원할 때 하면 이득이고, 원하지 않을 때 하면 손해다. 묻기는 어느 쪽이든 조금 귀찮은 대신 크게 틀리지 않는다.</p>
+    <p>1999년 에릭 호비츠는 이것을 직선으로 그렸다. 가로축은 확률, 세로축은 <span class="term">기대효용</span><span class="en">expected utility</span>이다. 선택마다 직선이 하나씩 생기고, 가장 위에 있는 직선이 그 확률에서 고를 행동이다. 묻기의 직선을 넣으면 문턱이 하나에서 둘로 늘어난다.<sup class="ref"><a href="#sources">1</a></sup></p>
+    <div class="formula"><div class="eq">기대효용(한다) = <var>p</var> × (원할 때 한 값) + (1 − <var>p</var>) × (원하지 않을 때 한 값)</div>
+      <div class="where">원할 때 하면 +1, 원하지 않을 때 하면 −h, 묻기는 늘 q만큼 귀찮고, 원하는데 가만히 있으면 −m이라고 두자. 그러면 묻기와 침묵이 갈리는 곳은 <span class="mono">p₁ = q ∕ (1 + m)</span>, 하기와 묻기가 갈리는 곳은 <span class="mono">p₂ = 1 − q ∕ h</span>다. 논문은 직선만 그리고 식은 싣지 않아서, 이 책이 풀었다.</div></div>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 290" role="img" aria-label="확률에 따른 세 직선. 가로축은 원할 확률, 세로축은 기대효용이다. 침묵 직선은 왼쪽에서 가장 높고, 묻기 직선은 가운데에서 가장 높고, 하기 직선은 오른쪽에서 가장 높다. 두 교차점이 문턱이다. 아래 띠는 침묵, 묻기, 하기 구간으로 나뉜다.">
+        <g transform="translate(70,20)"><path d="M0 0V200H700" stroke="var(--axis)" fill="none" stroke-width="1.6"/>
+        <path d="M0 96L700 130" stroke="var(--user)" stroke-width="3"/><path d="M0 116L700 34" stroke="var(--accent-2)" stroke-width="3"/><path d="M60 196L700 14" stroke="var(--accent)" stroke-width="3"/>
+        <g stroke="var(--axis)" stroke-dasharray="4 4"><path d="M121 102V212"/><path d="M580 48V212"/></g>
+        <circle cx="121" cy="102" r="5" fill="var(--text)"/><circle cx="580" cy="48" r="5" fill="var(--text)"/>
+        <text x="600" y="148" class="t" text-anchor="middle">가만히 있는다</text><text x="330" y="66" class="t" text-anchor="middle">묻는다</text><text x="236" y="172" class="t" text-anchor="middle">한다</text>
+        <g><rect y="212" width="121" height="26" class="soft-user"/><rect x="121" y="212" width="459" height="26" class="f-acc2-soft"/><rect x="580" y="212" width="120" height="26" class="f-acc-soft"/></g>
+        <g text-anchor="middle" class="t-b"><text x="60" y="230">침묵</text><text x="350" y="230">묻기</text><text x="640" y="230">하기</text></g>
+        <text x="121" y="258" text-anchor="middle" class="t-mono">p₁</text><text x="560" y="258" text-anchor="middle" class="t-mono">p₂</text><text x="700" y="258" text-anchor="end" class="t-dim">하린이 원할 확률 →</text></g>
+      <text x="44" y="120" transform="rotate(-90 44 120)" text-anchor="middle" class="t-dim">기대효용 →</text>
+      </svg>
+      <figcaption><b>그림 4-1.</b> 가장 위에 있는 직선을 고른다. 묻기가 들어갈 자리는 두 문턱 사이다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-utility">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>세 직선과 두 문턱</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="ut-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>상황</span><div class="seg" id="ut-s"><button data-v="reply" class="on">초안 링크 보내기</button><button data-v="mute">빌드 소식 묵히기</button><button data-v="pay">대신 결제</button><button data-v="note">메모 남기기</button></div></div>
+          <label class="ctrl"><span>틀렸을 때 손해 h <output id="ut-h-out"></output></span><input type="range" id="ut-h" min="0.1" max="20" step="0.1" value="4"></label>
+          <label class="ctrl"><span>묻는 귀찮음 q <output id="ut-q-out"></output></span><input type="range" id="ut-q" min="0.02" max="1" step="0.02" value="0.2"></label>
+          <label class="ctrl"><span>놓쳤을 때 손해 m <output id="ut-m-out"></output></span><input type="range" id="ut-m" min="0" max="5" step="0.1" value="0.5"></label>
+          <label class="ctrl"><span>원할 확률 p <output id="ut-p-out"></output></span><input type="range" id="ut-p" min="0" max="1" step="0.01" value="0.7"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">지금 고를 행동</span><span class="v" id="ut-o1">—</span></div>
+        <div class="stat"><span class="k">침묵과 묻기의 문턱</span><span class="v" id="ut-o2">—</span></div>
+        <div class="stat"><span class="k">묻기와 하기의 문턱</span><span class="v" id="ut-o3">—</span></div>
+        <div class="stat"><span class="k">묻기를 없애면 문턱은</span><span class="v" id="ut-o4">—</span></div>
+      </div>
+      <div class="sim-note">① 하린의 초안 링크(p = 70%)는 묻는 편이 낫다. 문턱은 13%와 95%다. ② “대신 결제”로 바꾸면 하기의 문턱이 99%까지 올라간다. 같은 70%에서도, 95%에서도 물어야 한다. ③ “메모 남기기”는 틀려도 손해가 거의 없다. 묻는 구간이 사라지고 6%만 넘으면 그냥 한다. ④ 초안 링크로 돌아가 묻는 귀찮음을 1까지 올려 보자. 묻는 구간이 67%와 75% 사이로 쪼그라든다. 하린이 바쁠수록 q가 커지므로, 같은 제안도 한가할 때와 바쁠 때의 답이 다르다.</div>
+    </div>
+  </section>
+
+  <section id="ask">
+    <h2>질문 하나의 값</h2>
+    <p>묻기의 값은 답을 듣고 나서 행동이 달라질 때 생긴다. 어떤 답을 들어도 똑같이 할 거라면 물을 까닭이 없다. 그래서 질문의 값은 “답을 들은 뒤의 기대효용”에서 “지금 그냥 정할 때의 기대효용”과 “묻는 비용”을 뺀 것이다. 이것을 <span class="term">정보의 가치</span><span class="en">value of information</span>라고 한다. 이 규칙을 따른 언어 모델은 ACL 2026에 실린 연구에서 스무 가지 조건 가운데 열여덟에서 가장 좋거나 같은 점수를 냈다.<sup class="ref"><a href="#sources">2</a></sup></p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 250" role="img" aria-label="결정 나무. 지금 정하면 가장 그럴듯한 후보를 골라 맞으면 이득, 틀리면 손해다. 물으면 비용을 치르고 답을 들은 뒤 맞는 후보를 고른다. 두 갈래의 기대효용 차이가 질문의 값이다.">
+        <defs><marker id="a42" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g text-anchor="middle"><g transform="translate(24,94)"><rect width="150" height="60" rx="10" class="f-acc-soft"/><text x="75" y="28" class="t-b">어느 파일일까?</text><text x="75" y="47" class="t-dim">후보 셋</text></g>
+        <g transform="translate(262,22)"><rect width="150" height="60" rx="10" class="soft-tool"/><text x="75" y="28" class="t-b">지금 정한다</text><text x="75" y="47" class="t-dim">1순위를 고른다</text></g><g transform="translate(262,166)"><rect width="150" height="60" rx="10" class="f-acc2-soft"/><text x="75" y="28" class="t-b">묻는다</text><text x="75" y="47" class="t-dim">비용 q를 치른다</text></g>
+        <g transform="translate(508,8)"><rect width="150" height="38" rx="9" class="soft-env"/><text x="75" y="24" class="t">맞음, +1</text></g><g transform="translate(508,58)"><rect width="150" height="38" rx="9" class="soft-guard"/><text x="75" y="24" class="t">틀림, −L</text></g><g transform="translate(508,177)"><rect width="150" height="38" rx="9" class="soft-env"/><text x="75" y="24" class="t">답대로, +1</text></g></g>
+      <g stroke="var(--axis)" stroke-width="1.6" fill="none"><path d="M176 112L256 60" marker-end="url(#a42)"/><path d="M176 136L256 190" marker-end="url(#a42)"/><path d="M414 44L502 28" marker-end="url(#a42)"/><path d="M414 60L502 76" marker-end="url(#a42)"/><path d="M414 196H502" marker-end="url(#a42)"/></g>
+      <g transform="translate(700,52)"><path d="M0 0H20V144H0" stroke="var(--accent-2)" fill="none" stroke-width="1.8"/><text x="32" y="68" class="t-b">차이가</text><text x="32" y="88" class="t-b">질문의 값</text></g>
+      </svg>
+      <figcaption><b>그림 4-2.</b> 질문의 값은 두 갈래의 차이다. 이미 확신한다면 아래 갈래로 갈 까닭이 없다.</figcaption>
+    </figure>
+    <p>언제 묻느냐도 값을 바꾼다. 오래 걸리는 일에서 목표를 확인하는 질문은 일이 10% 진행됐을 때 답을 주면 성공률(세 번 가운데 한 번이라도 성공)이 0.78이었는데, 30%에서는 0.50, 70%에서는 0.39로 떨어졌다. 끝까지 묻지 않은 경우가 0.40이다.<sup class="ref"><a href="#sources">3</a></sup> 늦게 온 답은 없느니만 못했다. 그때쯤이면 틀린 짐작 위에 쌓은 것이 많기 때문이다.</p>
+    <div class="sim" id="sim-ask">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>질문 하나의 값</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="ak-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>1순위가 맞을 확률 <output id="ak-p-out"></output></span><input type="range" id="ak-p" min="0.2" max="1" step="0.01" value="0.6"></label>
+          <label class="ctrl"><span>틀렸을 때 손해 L <output id="ak-l-out"></output></span><input type="range" id="ak-l" min="0" max="10" step="0.25" value="2"></label>
+          <label class="ctrl"><span>묻는 비용 q <output id="ak-q-out"></output></span><input type="range" id="ak-q" min="0" max="1" step="0.05" value="0.2"></label>
+          <label class="ctrl"><span>일이 진행된 정도 <output id="ak-t-out"></output></span><input type="range" id="ak-t" min="0" max="1" step="0.05" value="0"></label>
+          <label class="ctrl"><span>답을 들을 가능성 <output id="ak-r-out"></output></span><input type="range" id="ak-r" min="0.1" max="1" step="0.05" value="1"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">지금 정하면</span><span class="v" id="ak-o1">—</span></div>
+        <div class="stat"><span class="k">물어보면</span><span class="v" id="ak-o2">—</span></div>
+        <div class="stat"><span class="k">질문의 값</span><span class="v" id="ak-o3">—</span></div>
+        <div class="stat"><span class="k">판단</span><span class="v" id="ak-o4">—</span></div>
+      </div>
+      <div class="sim-note">곡선은 1순위의 확률마다 질문이 갖는 값이다. ① 기본값에서 지금 정하면 기대효용이 0(손해 볼 바에야 안 한다)이고, 물으면 0.80이다. 질문의 값은 0.80이다. ② 확률을 0.95로 올리면 값이 마이너스가 된다. 다 아는 것을 물은 셈이다. ③ 확률을 0.6으로 되돌리고 진행 정도를 1로 밀어 보자. 값이 0으로 줄어든다. ④ 진행 정도를 0으로 되돌리고 “답을 들을 가능성”을 0.1로 내린다. 아무도 답하지 않을 때 묻는 것은 비용만 든다. 새벽 세 시의 질문이 그렇다.</div>
+    </div>
+    <p>모델마다 묻는 버릇도 다르다. 위 연구에서 GPT-5.2는 작업의 52%에서 물었고, Claude Sonnet 4.5는 23%에서 물었으며, Gemini 3 Flash는 한 번도 묻지 않았다.<sup class="ref"><a href="#sources">3</a></sup> 많이 묻는 모델이 낫다는 뜻은 아니다. 물을 만한 때에 물었는지를 보아야 한다.</p>
+  </section>
+
+  <section id="gate">
+    <h2>싼 문지기, 비싼 판단</h2>
+    <p>사건마다 큰 모델을 불러 “지금 나설까?”를 물으면 느리고 비싸다. 게다가 큰 모델이 이 판단을 더 잘하는 것도 아니다. 2026년의 한 연구는 최근 사건들을 그래프로 묶어 작은 모델에게 방아쇠를 맡겼다. “꼭 나서야 하는 순간”을 가려내는 솜씨(<span class="term">AUC</span><span class="en">area under the ROC curve</span>)가 0.738로, 80억 매개변수 언어 모델의 0.644보다 높았다. 노트북에서 걸린 시간은 14ms와 1,157ms였다.<sup class="ref"><a href="#sources">4</a></sup></p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 210" role="img" aria-label="사건 천 건이 문지기를 지나며 백오십 건으로 줄고, 큰 모델의 판단을 거쳐 몇 건만 하린에게 간다. 문지기는 건당 14밀리초, 큰 모델은 건당 1157밀리초가 걸린다.">
+        <g><path d="M30 30L240 30L240 170L30 170Z" class="soft-ctx"/><path d="M250 38L430 74V126L250 162Z" class="soft-tool"/><path d="M440 76L640 88V112L440 124Z" class="f-acc-soft"/><rect x="650" y="82" width="180" height="36" rx="9" class="f-acc2-soft"/></g>
+      <g text-anchor="middle"><text x="135" y="94" class="t-b">사건 1,000건</text><text x="135" y="116" class="t-dim">하루치</text><text x="338" y="96" class="t-b">문지기</text><text x="338" y="115" class="t-dim">건당 14ms</text><text x="540" y="104" class="t-b">큰 모델, 건당 1,157ms</text><text x="740" y="105" class="t-b">하린에게 몇 건</text><text x="338" y="194" class="t-dim">여기서 버린 필요는 되찾지 못한다</text><text x="540" y="160" class="t-dim">무엇을 어떻게 말할지까지 정한다</text></g>
+      </svg>
+      <figcaption><b>그림 4-3.</b> 문지기는 “볼 만한가”만 정한다. 두 시간은 같은 논문이 노트북에서 잰 값이다.<sup class="ref"><a href="#sources">4</a></sup></figcaption>
+    </figure>
+    <div class="sim" id="sim-gate">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>문지기를 얼마나 깐깐하게</h3></div>
+      <div class="sim-body side">
+        <div><div class="sim-view"><canvas id="ga-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>문지기</span><div class="seg" id="ga-g"><button data-v="g" class="on">작은 그래프 모델</button><button data-v="l">8B 언어 모델</button><button data-v="r">아무나 통과</button></div></div>
+          <label class="ctrl"><span>통과시킬 비율 <output id="ga-r-out"></output></span><input type="range" id="ga-r" min="0.02" max="1" step="0.01" value="0.15"></label>
+          <label class="ctrl"><span>하루 사건 수 <output id="ga-n-out"></output></span><input type="range" id="ga-n" min="100" max="5000" step="100" value="1000"></label>
+          <label class="ctrl"><span>정말 필요한 비율 <output id="ga-b-out"></output></span><input type="range" id="ga-b" min="0.01" max="0.3" step="0.01" value="0.05"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">큰 모델이 볼 사건</span><span class="v" id="ga-o1">—</span></div>
+        <div class="stat"><span class="k">문지기가 버린 필요</span><span class="v" id="ga-o2">—</span></div>
+        <div class="stat"><span class="k">하루 계산 시간</span><span class="v" id="ga-o3">—</span></div>
+        <div class="stat"><span class="k">문지기가 없다면</span><span class="v" id="ga-o4">—</span></div>
+      </div>
+      <div class="sim-note">위 논문의 AUC 두 값만 가져와 정규분포 둘로 되살린 곡선이다. 실제 곡선의 모양은 다를 수 있다. ① 기본값에서는 사건의 15%만 통과하고 계산 시간이 19.3분에서 3.1분으로 준다. 그 대신 필요의 58%를 문 앞에서 잃는다. ② 통과 비율을 50%로 올리면 잃는 필요는 20%로 준다. ③ “아무나 통과”는 비율만큼만 건진다. 15%를 통과시키면 필요의 85%를 잃는다. ④ 8B 모델을 문지기로 쓰면 더 많이 놓치면서 시간도 더 든다. 문지기 자신이 사건마다 1초 넘게 걸리기 때문이다. 이 솜씨로는 문을 깐깐하게 닫기 어렵다. 싼 문지기가 값을 하려면 느슨하게 두고, 정밀한 판단은 뒤에 맡겨야 한다.</div>
+    </div>
+  </section>
+
+  <section id="lookout">
+    <h2>1999년의 LookOut</h2>
+    <p>호비츠의 논문에는 실제로 돌아간 에이전트가 나온다. LookOut은 아웃룩에서 메일을 읽는 사람 곁에 있다가, 약속을 잡으려는 메일 같으면 달력을 열어 날짜를 채워 넣었다. 메일 약 1,000통으로 배운 분류기가 “약속을 잡고 싶어 할 확률”을 냈고, 그 값에 따라 셋 중 하나를 했다. 가만히 있거나, 도와줄지 묻거나, 바로 달력을 열었다.<sup class="ref"><a href="#sources">1</a></sup></p>
+    <p>나설 순간도 따로 배웠다. 메일이 길수록 읽는 데 오래 걸리므로, 메일 길이에 따라 2초에서 9초쯤 기다린 뒤 나타났다. 제안을 했는데 사람이 못 본 척하면 미안하다는 몸짓을 하고 물러났다.<sup class="ref"><a href="#sources">1</a></sup> 논문에 실린 열두 원칙에는 “사용자의 주의가 머무는 곳을 헤아려 때를 맞춘다”, “의심스러우면 대화로 풀어 본다”, “쉽게 물리칠 수 있게 한다”가 들어 있다. 지금 읽어도 고칠 데가 거의 없다.</p>
+    <figure class="diagram wide">
+      <svg viewBox="0 0 860 200" role="img" aria-label="LookOut의 시간 순서. 메일을 열고, 길이에 맞춰 2초에서 9초를 기다리고, 확률을 보고 침묵, 묻기, 열기 가운데 하나를 고르고, 무시당하면 물러난다.">
+        <defs><marker id="a44" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g text-anchor="middle"><g transform="translate(20,56)"><rect width="140" height="70" rx="10" class="soft-ctx"/><text x="70" y="32" class="t-b">메일을 연다</text><text x="70" y="52" class="t-dim">“화요일 어때요?”</text></g><g transform="translate(206,56)"><rect width="140" height="70" rx="10" class="soft-user"/><text x="70" y="32" class="t-b">읽을 틈을 준다</text><text x="70" y="52" class="t-dim">2~9초, 길이에 맞춰</text></g>
+        <g transform="translate(392,56)"><rect width="140" height="70" rx="10" class="soft-tool"/><text x="70" y="32" class="t-b">확률을 본다</text><text x="70" y="52" class="t-dim">약속 메일일까</text></g>
+        <g transform="translate(590,14)"><rect width="110" height="42" rx="9" class="f-acc-soft"/><text x="55" y="27" class="t">달력을 연다</text></g><g transform="translate(590,70)"><rect width="110" height="42" rx="9" class="f-acc2-soft"/><text x="55" y="27" class="t">묻는다</text></g><g transform="translate(590,126)"><rect width="110" height="42" rx="9" class="soft-user"/><text x="55" y="27" class="t">가만히</text></g><g transform="translate(740,70)"><rect width="104" height="42" rx="9" class="soft-user"/><text x="52" y="27" class="t">물러난다</text></g></g>
+      <g stroke="var(--axis)" stroke-width="1.6" fill="none"><path d="M162 91H200" marker-end="url(#a44)"/><path d="M348 91H386" marker-end="url(#a44)"/><path d="M534 84L584 42" marker-end="url(#a44)"/><path d="M534 91H584" marker-end="url(#a44)"/><path d="M534 98L584 142" marker-end="url(#a44)"/><path d="M702 91H734" marker-end="url(#a44)"/></g><text x="718" y="130" class="t-dim">못 본 척하면</text>
+      </svg>
+      <figcaption><b>그림 4-4.</b> LookOut이 메일 하나를 다루는 순서. 확률을 보기 전에 읽을 틈부터 준다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-lookout">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>LookOut이 되어 보기</h3></div>
+      <div class="sim-body">
+        <div class="sort-card" id="lk-card"></div>
+        <div class="bins">
+          <button data-v="act" style="--k:var(--accent)">연다<br><small>달력을 채운다</small></button><button data-v="ask" style="--k:var(--accent-2)">묻는다<br><small>도와 드릴까요</small></button><button data-v="no" style="--k:var(--user)">가만히<br><small>기다린다</small></button>
+        </div>
+        <div class="verdict" id="lk-fb">메일을 읽고 무엇을 할지 고르세요.</div>
+        <div class="budget"><i id="lk-bar" style="width:0"></i></div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">진행</span><span class="v" id="lk-o1">—</span></div>
+        <div class="stat"><span class="k">맞힌 수</span><span class="v" id="lk-o2">0</span></div>
+      </div>
+      <div class="sim-note">1999년의 LookOut은 달력을 열 뿐 초대장을 보내지는 않았다. 창 하나를 닫으면 되니 틀려도 손해가 작다. 문제마다 약속 메일일 확률과 틀렸을 때의 손해를 함께 어림해 보자. 답은 이 책이 매긴 것이다. 여섯째와 여덟째 문제는 확률이 높아도 답이 “연다”가 아니다.</div>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>확률만으로는 답이 나오지 않는다. 맞았을 때와 틀렸을 때의 득실이 문턱을 정한다.</li>
+      <li>묻기가 들어갈 자리는 두 문턱 사이다. 틀린 손해가 클수록 넓어지고, 묻는 일이 귀찮을수록 좁아진다.</li>
+      <li>질문은 답에 따라 행동이 달라질 때만 값이 있다. 같은 질문도 일찍 물을수록 값지다.</li>
+      <li>싼 문지기를 앞에 두면 계산이 크게 준다. 문지기가 버린 필요는 뒤에서 되찾지 못하므로 느슨하게 둔다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 틀렸을 때의 손해만 커지고 나머지는 그대로다. 묻는 구간은 어떻게 될까?</p><div class="opts">
+        <button class="opt" data-correct>넓어진다. 하기의 문턱이 오른다</button>
+        <button class="opt">좁아진다. 침묵의 문턱이 오른다</button>
+        <button class="opt">그대로다</button>
+      </div><div class="quiz-exp">p₂ = 1 − q ∕ h이므로 h가 크면 1에 가까워진다. p₁은 h와 상관없다.</div></div>
+      <div class="quiz-q"><p>2. 어떤 답이 와도 에이전트가 할 행동이 같다. 이 질문의 값은?</p><div class="opts">
+        <button class="opt">답이 확실할수록 커진다</button>
+        <button class="opt">0보다 크다</button>
+        <button class="opt" data-correct>묻는 비용만큼 마이너스다</button>
+      </div><div class="quiz-exp">행동이 바뀌지 않으면 답을 들은 뒤의 기대효용도 그대로다. 귀찮음만 남는다.</div></div>
+      <div class="quiz-q"><p>3. 문지기의 AUC가 0.74다. 큰 모델을 거의 부르지 않도록 사건의 5%만 통과시키면?</p><div class="opts">
+        <button class="opt">계산도 줄고 필요도 거의 다 잡는다</button>
+        <button class="opt" data-correct>계산은 줄지만 필요의 많은 부분을 문 앞에서 잃는다</button>
+        <button class="opt">정밀도가 0이 된다</button>
+      </div><div class="quiz-exp">이 정도 솜씨로는 좁은 문으로 필요를 다 들여보낼 수 없다. 뒤에 아무리 좋은 모델이 있어도 못 본 사건은 판단할 수 없다.</div></div>
+      <div class="quiz-q"><p>4. LookOut이 메일을 열자마자 묻지 않고 몇 초를 기다린 까닭은?</p><div class="opts">
+        <button class="opt">분류기가 느려서</button>
+        <button class="opt">사용자를 놀라게 하려고</button>
+        <button class="opt" data-correct>사람이 메일을 읽는 동안에는 주의가 거기 있기 때문에</button>
+      </div><div class="quiz-exp">읽는 시간은 메일이 길수록 길어진다. LookOut은 그 시간을 배워서 맞췄다. 5장에서 이 생각을 넓힌다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>E. Horvitz, <a href="https://erichorvitz.com/chi99horvitz.pdf">Principles of Mixed-Initiative User Interfaces</a>(CHI 1999). 문턱의 식은 이 책이 풀었다.</li>
+      <li><a href="https://arxiv.org/abs/2601.06407">arXiv:2601.06407</a>(ACL 2026). 언어 모델이 정보의 가치로 물을지 정하는 방법</li>
+      <li>Ask Early, <a href="https://arxiv.org/abs/2605.07937">arXiv:2605.07937</a>(2026-05). 질문의 시점과 모델별 묻는 비율</li>
+      <li><a href="https://arxiv.org/abs/2605.30152">arXiv:2605.30152</a>(2026-05, 2판). 그래프 방아쇠의 AUC와 지연. 같은 논문에서 확률의 보정은 단순한 회귀보다 나빴다(보정 오차 0.334와 0.201).</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 세 직선 ---------------- */
+(function () {
+  function model(p, h, q, m) {
+    const U = { no: (x) => -m * x, ask: (x) => x - q, act: (x) => x - (1 - x) * h }, solo = h / (1 + h + m);
+    let a = q / (1 + m), b = 1 - q / h; const ask = a < b; if (!ask) a = b = solo;
+    const e = { no: U.no(p), ask: U.ask(p), act: U.act(p) }, best = Object.keys(e).sort((x, y) => e[y] - e[x])[0];
+    return { U, a, b, solo, ask, e, best };
+  }
+  NB.utility = model;
+  const S = { reply: [4, 0.2, 0.5, 0.7], mute: [0.5, 0.2, 1, 0.3], pay: [20, 0.2, 0.5, 0.95], note: [0.1, 0.2, 0.5, 0.4] }, NM = { no: "가만히", ask: "묻는다", act: "한다" }, CO = { no: "user", ask: "accent-2", act: "accent" };
+  const g = () => [NB.val("ut-p"), NB.val("ut-h"), NB.val("ut-q"), NB.val("ut-m")];
+  const cv = NB.canvas("ut-cv", { height: 330, draw });
+  function draw(c, w, h) {
+    const p = g(), m = model(...p), lo = -1.2, A = NB.axes(c, { box: { l: 44, t: 24, r: w - 14, b: h - 82 }, x: [0, 1], y: [lo, 1.05], xt: [0, 0.25, 0.5, 0.75, 1], yt: [-1, -0.5, 0, 0.5, 1], xf: (v) => NB.pct(v) }), b = A.box;
+    NB.text(c, "기대효용", 44, 11, { size: 12, weight: 700 });
+    c.save(); c.beginPath(); c.rect(b.l, b.t - 2, b.r - b.l, b.b - b.t + 4); c.clip();
+    ["no", "ask", "act"].forEach((k) => { c.globalAlpha = k === "ask" && !m.ask ? 0.35 : 1; NB.line(c, [[A.X(0), A.Y(m.U[k](0))], [A.X(1), A.Y(m.U[k](1))]], NB.col(CO[k]), 3); }); c.globalAlpha = 1; c.restore();
+    c.save(); c.setLineDash([4, 4]); c.strokeStyle = NB.col("text"); c.beginPath(); c.moveTo(A.X(p[0]), b.t); c.lineTo(A.X(p[0]), h - 56); c.stroke(); c.restore();
+    ["no", "ask", "act"].forEach((k) => { if (m.e[k] < lo) return; c.fillStyle = NB.col(CO[k]); c.beginPath(); c.arc(A.X(p[0]), A.Y(m.e[k]), k === m.best ? 8 : 4.5, 0, 7); c.fill(); });
+    const y = h - 54, seg = [["no", 0, m.a], ["ask", m.a, m.b], ["act", m.b, 1]]; seg.forEach(([k, s, e]) => { if (e - s < 0.002) return; const x0 = A.X(s), x1 = A.X(e); c.fillStyle = NB.alpha(NB.col(CO[k]), 0.24); c.fillRect(x0, y, x1 - x0, 26); if (x1 - x0 > 52) NB.text(c, NM[k], (x0 + x1) / 2, y + 13, { size: 12, weight: 700, align: "center" }); });
+    NB.text(c, "하린이 원할 확률", (b.l + b.r) / 2, h - 11, { size: 11.5, align: "center", color: NB.col("text-dim") });
+  }
+  const up = NB.wire(["ut-h", "ut-q", "ut-m", "ut-p"], () => { const m = model(...g()); NB.set("ut-o1", NM[m.best]); NB.set("ut-o2", m.ask ? NB.pct(m.a) : "묻기 없음"); NB.set("ut-o3", m.ask ? NB.pct(m.b) : NB.pct(m.solo)); NB.set("ut-o4", NB.pct(m.solo)); cv.redraw(); }, { "ut-h": (v) => v.toFixed(1), "ut-q": (v) => v.toFixed(2), "ut-m": (v) => v.toFixed(1), "ut-p": (v) => NB.pct(v) });
+  NB.seg("ut-s", (v) => { ["h", "q", "m", "p"].forEach((k, i) => (NB.el("ut-" + k).value = S[v][i])); up(); });
+})();
+
+/* ---------------- 2. 질문의 값 ---------------- */
+(function () {
+  /* 지금 정하기: 맞으면 1, 틀리면 -L, 안 하면 0. 묻기: 답이 오면 맞는 쪽으로 하되 틀린 짐작으로 진행한 만큼 다시 한다 */
+  function model(p, L, q, t, r) { const now = Math.max(0, p - (1 - p) * L), ans = 1 - t * (1 - p) * (1 + L * 0.5), ask = r * Math.max(0, ans) + (1 - r) * now - q; return { now, ask, v: ask - now }; }
+  NB.voi = model;
+  const g = () => ["p", "l", "q", "t", "r"].map((k) => NB.val("ak-" + k));
+  const cv = NB.canvas("ak-cv", { height: 320, draw });
+  function draw(c, w, h) {
+    const a = g(), m = model(...a), b1 = 16;
+    [["지금 정하면", m.now, "tool"], ["물어보면", m.ask, "accent-2"]].forEach(([s, v, k], i) => { const y = 22 + i * 38, x0 = 112, W = w - x0 - 62, z = x0 + W * 0.25; NB.text(c, s, b1, y, { size: 12.5, weight: 700 }); c.fillStyle = NB.col("surface-2"); NB.rrect(c, x0, y - 10, W, 20, 5); c.fill(); const x = z + NB.clamp(v, -0.33, 1) * W * 0.75; c.fillStyle = NB.col(k); c.fillRect(Math.min(z, x), y - 10, Math.max(2, Math.abs(x - z)), 20); c.strokeStyle = NB.col("axis"); c.beginPath(); c.moveTo(z, y - 13); c.lineTo(z, y + 13); c.stroke(); NB.text(c, v.toFixed(2).replace("-", "−"), w - 12, y, { size: 13, weight: 700, mono: true, align: "right" }); });
+    const A = NB.axes(c, { box: { l: 44, t: 120, r: w - 14, b: h - 40 }, x: [0.2, 1], y: [-1, 1], xt: [0.2, 0.4, 0.6, 0.8, 1], yt: [-1, 0, 1], xf: (v) => NB.pct(v), xl: "1순위가 맞을 확률" }), P = []; for (let x = 0.2; x <= 1.0001; x += 0.01) P.push([x, model(x, ...a.slice(1)).v]);
+    NB.text(c, "질문의 값", 44, 104, { size: 12, weight: 700 }); NB.line(c, [[A.X(0.2), A.Y(0)], [A.X(1), A.Y(0)]], NB.col("axis"), 1.2);
+    P.forEach(([x, v], i) => { if (!i) return; const [x0, v0] = P[i - 1]; NB.line(c, [[A.X(x0), A.Y(NB.clamp(v0, -1, 1))], [A.X(x), A.Y(NB.clamp(v, -1, 1))]], NB.col((v + v0) / 2 > 0 ? "env" : "guard"), 3); });
+    c.fillStyle = NB.col("accent-2"); c.beginPath(); c.arc(A.X(a[0]), A.Y(NB.clamp(m.v, -1, 1)), 7, 0, 7); c.fill();
+  }
+  NB.wire(["ak-p", "ak-l", "ak-q", "ak-t", "ak-r"], () => { const m = model(...g()), f = (v) => v.toFixed(2).replace("-", "−"); NB.set("ak-o1", f(m.now)); NB.set("ak-o2", f(m.ask)); NB.set("ak-o3", f(m.v), m.v > 0 ? "good" : "bad"); NB.set("ak-o4", m.v > 0 ? "묻는다" : m.now > 0 ? "그냥 한다" : "묻지도 않는다"); cv.redraw(); }, { "ak-p": (v) => NB.pct(v), "ak-l": (v) => v.toFixed(2), "ak-q": (v) => v.toFixed(2), "ak-t": (v) => NB.pct(v), "ak-r": (v) => NB.pct(v) });
+})();
+
+/* ---------------- 3. 문지기 ---------------- */
+(function () {
+  const inv = (p) => { let a = -8, b = 8; for (let i = 0; i < 60; i++) { const m = (a + b) / 2; NB.ncdf(m) < p ? (a = m) : (b = m); } return (a + b) / 2; };
+  const G = { g: [0.738, 14], l: [0.644, 1157], r: [0.5, 0] };
+  const dp = (auc) => Math.SQRT2 * inv(auc), tpr = (auc, f) => 1 - NB.ncdf(inv(1 - f) - dp(auc));
+  function model(k, rate, n, base) { const [auc, ms] = G[k]; let a = 1e-6, b = 1 - 1e-6; for (let i = 0; i < 50; i++) { const f = (a + b) / 2; base * tpr(auc, f) + (1 - base) * f < rate ? (a = f) : (b = f); } const f = (a + b) / 2, t = rate >= 1 ? 1 : tpr(auc, f), pass = n * rate; return { f: rate >= 1 ? 1 : f, t, pass, miss: 1 - t, sec: (n * ms + pass * 1157) / 1000, full: n * 1.157 }; }
+  NB.gate = model;
+  const pick = NB.seg("ga-g", () => up()), g = () => [pick(), NB.val("ga-r"), NB.val("ga-n"), NB.val("ga-b")];
+  const cv = NB.canvas("ga-cv", { height: (w) => Math.min(340, Math.max(280, w * 0.6)), draw });
+  function draw(c, w, h) {
+    const A = NB.axes(c, { box: { l: 50, t: 16, r: w - 14, b: h - 42 }, x: [0, 1], y: [0, 1], xt: [0, 0.25, 0.5, 0.75, 1], yt: [0, 0.5, 1], xf: (v) => NB.pct(v), yf: (v) => NB.pct(v), xl: "필요 없는 사건이 통과한 비율", yl: "필요가 통과한 비율" }), K = { g: "accent", l: "tool", r: "user" }, LB = { g: "그래프 0.738", l: "8B 0.644", r: "아무나 0.5" };
+    Object.keys(G).forEach((k) => { const P = []; for (let i = 0; i <= 80; i++) { const f = i / 80; P.push([A.X(f), A.Y(f <= 0 ? 0 : f >= 1 ? 1 : tpr(G[k][0], f))]); } c.globalAlpha = k === pick() ? 1 : 0.4; NB.line(c, P, NB.col(K[k]), k === pick() ? 3.4 : 2); c.globalAlpha = 1; });
+    let y = h - 104; Object.keys(G).forEach((k) => { c.fillStyle = NB.col(K[k]); c.fillRect(w - 128, y - 5, 14, 10); NB.text(c, LB[k], w - 108, y, { size: 11.5, weight: k === pick() ? 700 : 400, halo: 1 }); y += 18; });
+    const m = model(...g()), x = A.X(m.f), yy = A.Y(m.t); c.fillStyle = NB.col("accent-2"); c.beginPath(); c.arc(x, yy, 7, 0, 7); c.fill();
+  }
+  const T = (s) => (s < 90 ? Math.round(s) + "초" : (s / 60).toFixed(1) + "분");
+  const up = NB.wire(["ga-r", "ga-n", "ga-b"], () => { const m = model(...g()); NB.set("ga-o1", NB.fmt(Math.round(m.pass)) + "건"); NB.set("ga-o2", NB.pct(m.miss), m.miss > 0.5 ? "bad" : m.miss < 0.2 ? "good" : "warn"); NB.set("ga-o3", T(m.sec), m.sec < m.full * 0.5 ? "good" : m.sec > m.full ? "bad" : ""); NB.set("ga-o4", T(m.full)); cv.redraw(); }, { "ga-r": (v) => NB.pct(v), "ga-n": (v) => NB.fmt(v) + "건", "ga-b": (v) => NB.pct(v) });
+})();
+
+/* ---------------- 4. LookOut ---------------- */
+NB.sortGame({
+  root: "sim-lookout", prefix: "lk", names: { act: "연다", ask: "묻는다", no: "가만히" },
+  cards: [
+    ["“다음 주 화요일 오후 2시에 만날까요?” 짧은 메일이고 날짜와 시간이 모두 있다.", "act", "거의 확실한 약속 메일이고, 틀려도 창 하나를 닫으면 된다."],
+    ["“지난 회의 때 말씀하신 자료입니다.” 첨부 파일이 하나 있다.", "no", "회의라는 말이 있지만 지난 일이다. 낱말만 보고 나서면 자주 틀린다."],
+    ["“조만간 얼굴 한번 봐요. 다음 달쯤 괜찮아요?”", "ask", "약속이긴 한데 날짜가 없다. 다음 달 달력을 보여 드릴지 물어볼 만하다."],
+    ["사내 소식지. “금요일 오후 3시 전체 모임이 열립니다”가 여러 소식 가운데 하나로 들어 있다.", "ask", "날짜는 뚜렷하지만 가고 싶은지는 모른다."],
+    ["세 쪽짜리 메일을 연 지 1초가 지났다. 끝에 “목요일 어때요?”가 있다.", "no", "아직 읽지 못했다. 지금은 기다린다. 다 읽을 때쯤이면 열어도 된다."],
+    ["“화요일 2시로 확정합니다.” 이번에는 LookOut이 달력을 여는 대신 상대에게 수락 메일을 보낼 수 있다고 하자.", "ask", "확률은 높아도 보낸 메일은 거둘 수 없다. 손해가 커지면 문턱이 오른다."],
+    ["“점심 먹었어?” 친구가 보낸 메일이다.", "no", "안부다. 약속이라고 볼 단서가 약하다."],
+    ["“수요일 10시 회의 어떠세요?” 하린은 방금 똑같은 제안 창을 두 번 연달아 닫았다.", "no", "두 번 물리친 직후다. 이 메일이 약속 메일이어도 지금은 원하지 않는다는 뜻이다. 9장에서 다룬다."],
+  ],
+});
+</script>
+</body>
+</html>
