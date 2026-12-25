@@ -1,0 +1,30 @@
+{
+  "title": "에이전트의 '완료'를 믿는 법",
+  "topic": "인공지능",
+  "description": "코딩 에이전트가 “완료했습니다”라고 말하면 무엇을 보고 믿어야 할까요? 작은 컴파일러 과제 하나를 따라가며 테스트를 고치거나 예에만 맞춘 결과를 가려내고, 채점기 점검, 숨긴 입력, 잠금, 구조 검사, 실패 기록, 개선 판단, 증명까지 에이전트가 고칠 수 없는 검사를 하나씩 세웁니다. 실제 에이전트 실행 서른 번의 기록도 나온 그대로 싣습니다.",
+  "published": true,
+  "format": "custom",
+  "cover": "cover.svg",
+  "details": [
+    "11개 장",
+    "45개 실험",
+    "3D 완료의 관문"
+  ],
+  "links": [
+    {
+      "label": "돌아온 PR 살펴보기",
+      "href": "chapters/task.html#sim-deliver",
+      "kind": "첫 실험"
+    },
+    {
+      "label": "바꿀까, 말까",
+      "href": "chapters/better.html#sim-decide",
+      "kind": "게임"
+    },
+    {
+      "label": "내 저장소의 검증 장치 설계하기",
+      "href": "chapters/rollout.html#sim-play",
+      "kind": "종합"
+    }
+  ]
+}

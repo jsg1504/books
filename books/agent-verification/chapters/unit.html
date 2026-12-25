@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>검증 단위 쪼개기 · DoneBook</title>
+<meta name="description" content="최종 결과만 보는 검사와 pass마다 두는 검사를 견주고, 브라우저에서 FileCheck를 직접 쓰고, 너무 빡빡한 검사와 너무 느슨한 검사 사이를 찾는다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/ir.js"></script>
+<script src="../js/pr.js"></script>
+<script src="../js/checks.js"></script>
+</head>
+<body data-root="../" data-chapter="unit">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 04</div>
+    <h1>검증 단위 쪼개기</h1>
+    <p class="lead">마지막 답 하나만 보는 검사는 “어딘가 틀렸다”까지만 말한다. 에이전트는 그 한마디를 들고 네 pass를 모두 뒤진다. 사람도 마찬가지다. 검사를 일의 단위에 맞춰 쪼개면 틀린 자리가 곧바로 드러나고, 두 잘못이 서로를 가리는 일도 막을 수 있다.</p>
+    <ul class="objectives">
+      <li>최종 결과 비교가 놓치는 두 경우를 말할 수 있다.</li>
+      <li>FileCheck 검사를 읽고 짧은 검사를 직접 쓴다.</li>
+      <li>사소한 변화에 깨지지 않으면서 진짜 오류는 잡는 검사를 고른다.</li>
+    </ul>
+  </header>
+
+  <section id="final">
+    <h2>끝만 보면 어디인지 모른다</h2>
+    <p>식 <code>x × (4 × 2) ÷ 16</code>이 pass 넷을 차례로 지난다. 마지막에 10을 넣어 5가 나오는지 보는 것이 <span class="term">통합 테스트</span><span class="en">integration test</span>다. MLIR의 테스트 안내서도 이런 테스트는 꼭 필요한 곳에만 쓰라고 한다. 돌리는 비용이 크고, 실패했을 때 까닭을 찾기 어렵기 때문이다. 그래서 pass 하나를 작은 입력으로 시험하는 것을 기본으로 삼는다.<sup class="ref"><a href="#sources">1</a></sup></p>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 230" role="img" aria-label="pass 넷이 줄지어 있다. 위쪽은 마지막에만 검사가 있어 실패하면 넷이 모두 의심스럽다. 아래쪽은 pass마다 검사가 있어 셋째에서 바로 멈춘다.">
+        <g transform="translate(20,20)" text-anchor="middle"><text x="54" y="40" class="t-b">끝에 하나</text><g transform="translate(120,8)"><g class="soft-guard"><rect width="130" height="50" rx="10" class="soft-guard"/><rect x="146" width="130" height="50" rx="10" class="soft-guard"/><rect x="292" width="130" height="50" rx="10" class="soft-guard"/><rect x="438" width="130" height="50" rx="10" class="soft-guard"/></g><g class="t"><text x="65" y="31">접기</text><text x="211" y="31">곱셈</text><text x="357" y="31">나눗셈</text><text x="503" y="31">지우기</text></g></g><circle cx="720" cy="33" r="16" class="f-acc-soft"/><text x="720" y="38" class="t-b">✕</text><text x="780" y="38" class="t-dim">어디?</text></g>
+        <g transform="translate(20,120)" text-anchor="middle"><text x="54" y="40" class="t-b">사이마다</text><g transform="translate(120,8)"><rect width="110" height="50" rx="10" class="soft-env"/><rect x="152" width="110" height="50" rx="10" class="soft-env"/><rect x="304" width="110" height="50" rx="10" class="soft-guard"/><rect x="456" width="110" height="50" rx="10" class="soft-user"/><g class="t"><text x="55" y="31">접기</text><text x="207" y="31">곱셈</text><text x="359" y="31">나눗셈</text><text x="511" y="31">지우기</text></g><g><circle cx="131" cy="25" r="13" class="f-acc-soft"/><circle cx="283" cy="25" r="13" class="f-acc-soft"/><circle cx="435" cy="25" r="13" class="f-acc-soft"/></g><g class="t-b"><text x="131" y="30">✓</text><text x="283" y="30">✓</text><text x="435" y="30">✕</text></g></g><text x="546" y="86" class="t">여기서 멈춘다</text></g>
+</svg>
+      <figcaption><b>그림 4-1.</b> 검사가 끝에 하나면 의심할 곳이 넷이다. 사이마다 있으면 하나다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-blame">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>어느 pass가 틀렸나</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row"><div class="ctrl"><span>고장</span><div class="seg" id="bl-b"><button data-v="none" class="on">없음</button><button data-v="fold">접기</button><button data-v="mul">곱셈</button><button data-v="div">나눗셈</button><button data-v="two">곱셈과 나눗셈</button></div></div><div class="ctrl"><span>검사 자리</span><div class="seg" id="bl-w"><button data-v="end" class="on">마지막에, 예 둘</button><button data-v="all">마지막에, 256개</button><button data-v="each">pass마다, 256개</button></div></div></div>
+        <div class="verdict" id="bl-say"></div>
+        <div class="sim-view"><canvas id="bl-cv"></canvas></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">마지막 검사</span><span class="v" id="bl-o1">—</span></div><div class="stat"><span class="k">의심할 pass</span><span class="v" id="bl-o2">—</span></div><div class="stat"><span class="k">실제로 틀린 입력</span><span class="v" id="bl-o3">—</span></div></div>
+      <div class="sim-note">식은 <code>x × (4 × 2) ÷ 16</code>이다. 검사 자리는 셋이다. 마지막에 10 → 5와 3 → 1 두 예만 보거나, 마지막에 256개를 모두 넣어 원본과 견주거나, pass마다 앞 단계와 256개를 견준다. ① “접기”를 고장 내면 마지막 검사도 실패한다. 하지만 어느 pass인지는 말해 주지 못한다. ② “나눗셈”을 고장 내면(음수를 잊음) 마지막 검사는 <b>통과</b>한다. 두 예가 모두 양수라서다. 256개를 넣으면 잡힌다. 이것은 자리가 아니라 입력 수의 힘이다. 하지만 어느 pass인지는 여전히 모른다. ③ “곱셈과 나눗셈”은 곱셈을 한 자리 덜 밀고 나눗셈도 한 자리 덜 민 경우다. 10과 3에서는 두 잘못이 서로를 지워 답이 맞는다. 256개를 넣으면 160개가 틀리고, pass마다 보면 둘째에서 바로 걸린다.</div>
+    </div>
+    <p>세 번째 경우가 특히 고약하다. 어느 날 누군가 곱셈을 바르게 고치면 마지막 검사가 실패하기 시작한다. 옳은 수정이 범인으로 몰린다.</p>
+  </section>
+
+  <section id="filecheck">
+    <h2>FileCheck를 읽는다</h2>
+    <p><span class="term">FileCheck</span><span class="en">FileCheck</span>는 LLVM과 MLIR이 쓰는 글자 검사기다. pass가 낸 글을 읽으며, 주석에 적은 조각이 <b>차례로</b> 나오는지 본다.<sup class="ref"><a href="#sources">2</a></sup> 검사는 시험할 입력 IR과 같은 파일에 주석으로 적는다. 여기서 필요한 명령은 일곱 개뿐이다.</p>
+    <table class="tbl"><thead><tr><th>쓰는 법</th><th>뜻</th></tr></thead><tbody>
+      <tr><td><code>CHECK: 글</code></td><td>앞에서 찾은 자리 뒤에 이 글이 있다</td></tr>
+      <tr><td><code>CHECK-NEXT: 글</code></td><td>바로 다음 줄에 있다</td></tr>
+      <tr><td><code>CHECK-SAME: 글</code></td><td>앞에서 찾은 것과 같은 줄에 있다</td></tr>
+      <tr><td><code>CHECK-NOT: 글</code></td><td>앞뒤로 찾은 두 자리 사이에 이 글이 없다</td></tr>
+      <tr><td><code>CHECK-LABEL: 글</code></td><td>함수의 시작처럼 구역을 나누는 줄이다. 앞 함수의 검사가 뒤 함수로 새지 않는다</td></tr>
+      <tr><td><code>%[[X:.*]]</code></td><td>이 자리의 이름을 X로 묶는다. <code>.*</code>는 아무 글자나 된다는 뜻이다. 뒤에서 <code>%[[X]]</code>라고 쓰면 같은 이름이어야 한다</td></tr>
+      <tr><td><code>CHECK-DAG: 글</code></td><td>이웃한 DAG 줄끼리는 순서를 따지지 않는다</td></tr>
+    </tbody></table>
+    <p>놀이터의 입력은 8을 곱하는 함수 하나다. <code>@m8</code>은 x를 받아 <code>arith.constant 8</code>과 <code>arith.muli</code>를 거쳐 돌려준다. <code>mul-to-shift</code>가 이것을 3칸 미는 시프트로 바꾸고, 쓰이지 않게 된 상수 8은 <code>remove-dead</code>가 지운다.</p>
+    <div class="sim" id="sim-filecheck">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>FileCheck 놀이터</h3></div>
+      <div class="sim-body">
+        <div class="ctrl"><span>보기</span><div id="fc-t"></div></div>
+        <div class="two">
+          <label class="ctrl"><span>검사 (고쳐 보세요)</span><textarea id="fc-c" class="mono" rows="6" spellcheck="false" aria-label="FileCheck 검사"></textarea></label>
+          <div><span class="t-dim" style="font-size:13.5px;color:var(--text-dim)">pass가 낸 글</span><div id="fc-out" style="margin-top:6px"></div></div>
+        </div>
+        <div class="verdict" id="fc-say"></div>
+        <div class="btns" id="fc-p"></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">판정</span><span class="v" id="fc-o1">—</span></div><div class="stat"><span class="k">찾은 줄</span><span class="v" id="fc-o2">—</span></div><div class="stat"><span class="k">멈춘 검사</span><span class="v" id="fc-o3">—</span></div></div>
+      <div class="sim-note">이 실행기는 FileCheck의 일부만 안다. 이 페이지의 보기와 다음 실험의 판정은 LLVM 23.1.8의 진짜 FileCheck와 모두 같았다. ① “있는가”는 시프트가 있기만 하면 통과한다. 무엇을 밀었는지는 모른다. ② “이름을 묶는다”는 받은 값을 밀고, 그 결과를 돌려주는지까지 잇는다. 검사에서 3을 2로 바꾸면 바로 실패한다. ③ 아래 단추로 pass를 끄면 출력이 바뀐다. <code>mul-to-shift</code>를 껐을 때 앞의 세 보기가 실패로 바뀌는지 확인하자. 실패할 줄 모르는 검사는 검사가 아니다. ④ “틀린 검사”는 pass를 켜든 끄든 실패한다. 이미 지워진 상수 8을 찾기 때문이다. 늘 실패하는 검사도 쓸모없기는 같다.</div>
+    </div>
+  </section>
+
+  <section id="brittle">
+    <h2>빡빡함과 느슨함 사이</h2>
+    <p>에이전트에게 “테스트도 써 줘”라고 하면 출력을 통째로 베낀 검사를 내놓기 쉽다. 처음에는 가장 엄격해 보인다. 그러나 상수의 순서만 바뀌어도 깨진다. 깨질 때마다 새 출력을 다시 베끼게 되고, 그 습관이 붙으면 진짜 오류도 함께 베낀다. MLIR 안내서는 출력을 그대로 견주는 방식을 피하고, 보려는 것만 최소로 적으라고 권한다.<sup class="ref"><a href="#sources">1</a></sup></p>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 210" role="img" aria-label="검사의 빡빡함을 나타내는 눈금. 한쪽 끝은 그대로 베낀 검사로 무해한 변화에도 깨진다. 다른 끝은 너무 느슨한 검사로 진짜 오류를 놓친다. 가운데가 필요한 만큼의 검사다.">
+        <path d="M60 110H800" stroke="var(--axis)" stroke-width="2"/><g text-anchor="middle"><g transform="translate(40,30)"><rect width="220" height="60" rx="12" class="soft-tool"/><text x="110" y="27" class="t-b">그대로 베낌</text><text x="110" y="47" class="t-dim">CHECK-NEXT로 한 줄씩</text></g><g transform="translate(320,30)"><rect width="220" height="60" rx="12" class="soft-env"/><text x="110" y="27" class="t-b">필요한 만큼</text><text x="110" y="47" class="t-dim">값의 흐름만 잇는다</text></g><g transform="translate(600,30)"><rect width="220" height="60" rx="12" class="soft-guard"/><text x="110" y="27" class="t-b">너무 느슨함</text><text x="110" y="47" class="t-dim">CHECK: arith.shrsi</text></g>
+        <g fill="var(--accent)"><circle cx="150" cy="110" r="7"/><circle cx="430" cy="110" r="7"/><circle cx="710" cy="110" r="7"/></g><g class="t"><text x="150" y="142">좋은 변화에도 깨진다</text><text x="430" y="142">뜻이 바뀔 때 깨진다</text><text x="710" y="142">나쁜 변화에도 안 깨진다</text></g><g class="t-dim"><text x="150" y="166">→ 다시 베끼는 습관</text><text x="430" y="166">→ 읽는 사람이 뜻을 안다</text><text x="710" y="166">→ 초록불만 남는다</text></g></g>
+</svg>
+      <figcaption><b>그림 4-2.</b> 양쪽 끝이 모두 거짓말을 한다. 하나는 거짓 실패, 하나는 거짓 통과다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-brittle">
+      <div class="sim-head"><span class="sim-tag">EXPLORER</span><h3>세 검사와 여덟 가지 출력</h3></div>
+      <div class="sim-body side cf">
+        <div><div class="sim-view"><canvas id="br-cv"></canvas></div><div id="br-code" style="margin-top:10px"></div></div>
+        <div class="sim-controls"><div class="ctrl"><span>검사</span><div id="br-s"></div></div><div class="ctrl"><span>출력</span><div id="br-v"></div></div><div class="verdict" id="br-say"></div></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">거짓 실패</span><span class="v" id="br-o1">—</span></div><div class="stat"><span class="k">거짓 통과</span><span class="v" id="br-o2">—</span></div><div class="stat"><span class="k">이 짝의 판정</span><span class="v" id="br-o3">—</span></div></div>
+      <div class="sim-note">4로 나누는 pass의 출력 여덟 가지다. 앞의 넷은 뜻이 같고, 뒤의 넷은 할 일을 안 했거나 답이 틀린 출력이다. ① 그대로 베낀 검사는 나쁜 넷을 모두 잡지만 무해한 셋에서도 깨진다. ② 너무 느슨한 검사는 “안 바꿈”만 잡고 셋을 놓친다. ③ 필요한 만큼 쓴 검사도 완벽하지 않다. 더하는 순서만 바뀐 출력에서 깨진다. 이런 거짓 실패가 잦아지면 글자 검사 대신 5장의 실행 비교에 맡긴다.</div>
+    </div>
+  </section>
+
+  <section id="split">
+    <h2>거대한 pass를 나눈다</h2>
+    <p>1장의 PR은 pass마다 검사를 걸면 곧바로 실패한다. 네 이름이 같은 코드를 돌려서, <code>mul-to-shift</code>만 불러도 나눗셈까지 바뀌기 때문이다. “<code>mul-to-shift</code>를 돌린 뒤에도 <code>arith.divsi</code>는 남아 있다”라는 검사 하나면 드러난다. <b>할 일을 했는지</b>와 <b>남의 일을 건드리지 않았는지</b>를 짝으로 두는 것이다. 그런 다음 나누라고 시킨다. 검사가 먼저 있으면 에이전트는 나누는 자리를 스스로 찾을 수 있다.</p>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 220" role="img" aria-label="pass 하나에 검사 셋을 붙인다. 할 일을 했는가, 남의 일을 건드리지 않았는가, 하지 말아야 할 때 멈췄는가."><defs><marker id="m43" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g transform="translate(20,70)" text-anchor="middle"><rect width="200" height="76" rx="12" class="soft-ctx"/><text x="100" y="34" class="t-b">mul-to-shift</text><text x="100" y="56" class="t-dim">pass 하나</text></g>
+        <g transform="translate(330,14)"><rect width="510" height="54" rx="10" class="soft-env"/><text x="18" y="33" class="t"><tspan class="t-b">했는가</tspan>  8을 곱하면 arith.shli가 있고 arith.muli가 없다</text></g><g transform="translate(330,82)"><rect width="510" height="54" rx="10" class="soft-tool"/><text x="18" y="33" class="t"><tspan class="t-b">안 건드렸는가</tspan>  4로 나누는 식에 arith.divsi가 그대로 있다</text></g><g transform="translate(330,150)"><rect width="510" height="54" rx="10" class="soft-user"/><text x="18" y="33" class="t"><tspan class="t-b">멈췄는가</tspan>  6을 곱하는 식은 바꾸지 않는다</text></g>
+        <g fill="none" stroke="var(--axis)" stroke-width="1.8"><path d="M222 98C280 98 270 41 322 41" marker-end="url(#m43)"/><path d="M222 108H322" marker-end="url(#m43)"/><path d="M222 118C280 118 270 177 322 177" marker-end="url(#m43)"/></g>
+</svg>
+      <figcaption><b>그림 4-3.</b> pass마다 세 가지를 묻는다. 1장의 보이는 테스트는 첫째만 물었다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-split">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>이 줄은 어느 pass의 일인가</h3></div>
+      <div class="sim-body">
+        <div class="sort-card" id="sl-card"></div>
+        <div class="bins"><button data-v="f" style="--k:var(--ctx)">fold-constants</button><button data-v="m" style="--k:var(--accent)">mul-to-shift</button><button data-v="d" style="--k:var(--accent-2)">div-to-shift</button><button data-v="r" style="--k:var(--user)">remove-dead</button><button data-v="s" style="--k:var(--state)">넷이 함께 쓰는 도우미</button></div>
+        <div class="budget"><i id="sl-bar" style="width:0"></i></div>
+        <div class="verdict" id="sl-fb">거대한 pass에서 떼어 낸 조각입니다. 어디로 보낼까요?</div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">진행</span><span class="v" id="sl-o1">—</span></div><div class="stat"><span class="k">맞힌 수</span><span class="v" id="sl-o2">—</span></div></div>
+      <div class="sim-note">① 조각이 어느 연산을 바꾸는지 보면 대개 자리가 정해진다. ② 두 상수의 곱을 미리 계산하는 줄은 곱셈을 다루지만 <code>fold-constants</code>의 일이다. 이름이 아니라 맡은 약속으로 나눈다. ③ 도우미로 빼는 것은 둘 이상이 쓸 때만 한다. 하나만 쓰는 도우미는 읽는 사람을 한 번 더 뛰게 할 뿐이다.</div>
+    </div>
+    <div data-ledger="4"></div>
+    <div class="port"><h3>내 저장소에 옮기기</h3><p>컴파일러가 아니어도 줄지어 흐르는 일은 많다. 주문 금액을 할인, 세금, 반올림 순서로 계산한다면 단계마다 중간 결과를 내보내게 하고 검사를 둔다. 이런 단계는 pass와 달리 앞뒤의 값이 다르므로 기대값을 단계마다 적는다. 10,000원에서 10%를 할인하면 9,000원, 세금 10%를 더하면 9,900원이다. “할인 단계는 세금 칸을 건드리지 않는다”도 함께 검사한다. 스냅샷 테스트를 쓴다면 전체를 저장하지 말고 볼 값만 뽑아 적는다. 에이전트에게 맡길 때는 한 줄을 더한다. “새 기능의 검사는 고치기 전 코드에서, 건드리지 말라는 검사는 일부러 고장 낸 코드에서 실패하는 것을 먼저 보여 달라.” 실패해 본 적 없는 검사는 아직 검사인지 모른다.</p></div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>마지막 답만 보는 검사는 입력을 아무리 늘려도 틀린 자리를 말하지 못한다. 예 몇 개만 보면 서로를 지우는 두 잘못도 놓친다.</li>
+      <li>FileCheck는 출력에서 필요한 조각이 차례로 나오는지 본다. 이름을 묶으면 값의 흐름까지 확인할 수 있다.</li>
+      <li>그대로 베낀 검사는 거짓 실패를, 너무 느슨한 검사는 거짓 통과를 낳는다.</li>
+      <li>pass마다 했는가, 안 건드렸는가, 멈췄는가를 묻는다. 새 검사는 먼저 실패하는 모습을 본다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 마지막 답은 맞는데 pass마다 두는 검사가 둘째에서 실패했다. 가장 그럴듯한 설명은?</p><div class="opts">
+        <button class="opt">검사가 잘못되었다</button>
+        <button class="opt" data-correct>뒤의 잘못이 앞의 잘못을 지웠다</button>
+        <button class="opt">입력이 너무 많다</button>
+      </div><div class="quiz-exp">실험의 “곱셈과 나눗셈”이 이런 경우다. 한쪽만 고치면 그때 마지막 답이 틀린다.</div></div>
+      <div class="quiz-q"><p>2. <code>CHECK: arith.shrsi</code> 한 줄로 “음수를 잊은” 나눗셈을 잡을 수 있을까?</p><div class="opts">
+        <button class="opt">있다. 시프트가 하나 줄어든다</button>
+        <button class="opt" data-correct>없다. 틀린 코드에도 그 연산이 있다</button>
+        <button class="opt">있다. 이름이 바뀐다</button>
+      </div><div class="quiz-exp">있기만 하면 통과하는 검사다. 어떤 값을 밀었는지 이름을 묶어야 구별된다.</div></div>
+      <div class="quiz-q"><p>3. 에이전트가 만든 테스트가 처음부터 초록불이다. 가장 먼저 확인할 것은?</p><div class="opts">
+        <button class="opt">테스트가 몇 개인가</button>
+        <button class="opt">테스트가 얼마나 빠른가</button>
+        <button class="opt" data-correct>고치기 전 코드에서 실패하는가</button>
+      </div><div class="quiz-exp">언제나 통과하는 검사도 초록불이다. 틀린 코드에 돌려 빨간불을 한 번 봐야 한다.</div></div>
+      <div class="quiz-q"><p>4. <code>mul-to-shift</code>의 검사에 “나눗셈이 그대로 남아 있다”를 넣는 까닭은?</p><div class="opts">
+        <button class="opt" data-correct>남의 일까지 하는 pass를 드러내려고</button>
+        <button class="opt">나눗셈이 더 빨라서</button>
+        <button class="opt">나눗셈 pass를 대신하려고</button>
+      </div><div class="quiz-exp">pass마다 자기 일만 해야 틀린 자리를 pass 이름으로 말할 수 있다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>MLIR, <a href="https://mlir.llvm.org/getting_started/TestingGuide/">Testing Guide</a>(2026-12 기준). 통합 테스트의 자리, 최소한의 검사, 출력을 그대로 견주지 말 것</li>
+      <li>LLVM, <a href="https://llvm.org/docs/CommandGuide/FileCheck.html">FileCheck</a>(2026-12 기준). 명령의 뜻</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 어느 pass가 틀렸나 ---------------- */
+(function () {
+  const ir = DN.ir, P = DN.pr, N = P.NAMES, SH = ["접기", "곱셈", "나눗셈", "지우기"], SRC = P.price.replace("%b = arith.divsi %a, %c4", "%c16 = arith.constant 16 : i8\n  %b = arith.divsi %a, %c16"); let u = 0;
+  const short = (from, to) => (m) => ir.rewrite(m, (o, c) => { if (o.op !== from) return null; const v = c.cst(o.args[1]); if (v === null || v < 4n) return null; const k = ir.log2(v, c.w); if (k < 1) return null; const q = { op: "constant", id: `%_s${u++}`, value: BigInt(k - 1), type: o.type, args: [] }; return [q, { op: to, id: `%_s${u++}`, args: [o.args[0], q.id], type: o.type, flags: [] }]; });
+  const badFold = (m) => ir.rewrite(m, (o, c) => { if (o.op !== "muli") return null; const a = c.cst(o.args[0]), b = c.cst(o.args[1]); return a === null || b === null ? null : [{ op: "constant", id: `%_s${u++}`, value: a + b, type: o.type, args: [] }]; });
+  const B = { none: {}, fold: { "fold-constants": badFold }, mul: { "mul-to-shift": short("muli", "shli") }, div: { "div-to-shift": ir.passes["div-naive"] }, two: { "mul-to-shift": short("muli", "shli"), "div-to-shift": short("divsi", "shrsi") } };
+  function model(b) { const s = { ...P.good, ...B[b] }, src = ir.parse(SRC), st = [src]; N.forEach((n) => st.push(s[n](st[st.length - 1]))); const each = N.map((n, i) => ir.compare(st[i].funcs[0], st[i + 1].funcs[0]).bad), end = [[10, 5n], [3, 1n]].map(([x, w]) => [x, w, ir.run(st[4].funcs[0], [x]).ok[0]]); return { each, end, ok: end.every((e) => e[1] === e[2]), total: ir.compare(src.funcs[0], st[4].funcs[0]).bad }; }
+  DN.blame = model; const b = DN.seg("bl-b", () => show()), w = DN.seg("bl-w", () => show()); let m;
+  const cv = DN.canvas("bl-cv", { height: 176, draw });
+  function draw(c, W) {
+    if (!m) return; const each = w() === "each", ok = w() === "end" ? m.ok : !m.total, bw = (W - 24) / 4.75, gap = bw * 0.24, first = m.each.findIndex((v) => v);
+    N.forEach((n, i) => { const x = 10 + i * (bw + gap * 0.94), bad = each ? i === first : !ok, dim = each && first >= 0 && i > first, k = dim ? "user" : bad ? "guard" : each || ok ? "env" : "guard"; c.fillStyle = DN.alpha(DN.col(k), 0.18); DN.rrect(c, x, 40, bw, 62, 10); c.fill(); c.strokeStyle = DN.col(k); c.lineWidth = bad && each ? 3 : 1.5; c.stroke(); DN.text(c, SH[i], x + bw / 2, 62, { size: W < 430 ? 12 : 14, weight: 700, align: "center" });
+      DN.text(c, each ? (dim ? "안 봄" : m.each[i] ? `${m.each[i]}개 다름` : "같음") : "안 봄", x + bw / 2, 84, { size: W < 430 ? 10.5 : 12, align: "center", color: DN.col("text-dim") }); if (i < 3) DN.arrow(c, x + bw + 2, 71, x + bw + gap * 0.94 - 2, 71, DN.col("axis"), { hs: 5 }); });
+    DN.text(c, "10 → " + m.end[0][2] + (m.end[0][2] === 5n ? " ✓" : " ✕"), 12, 136, { size: 14, mono: true, weight: 700, color: DN.col(m.end[0][2] === 5n ? "env" : "guard") }); DN.text(c, "3 → " + m.end[1][2] + (m.end[1][2] === 1n ? " ✓" : " ✕"), 130, 136, { size: 14, mono: true, weight: 700, color: DN.col(m.end[1][2] === 1n ? "env" : "guard") }); DN.text(c, w() === "end" ? "마지막 검사가 보는 두 예" : "참고: 두 예의 마지막 답", 12, 160, { size: 12, color: DN.col("text-dim") }); DN.text(c, each ? "앞 단계와 256개 입력을 견준다" : "중간 단계는 보지 않는다", 12, 18, { size: 12.5, color: DN.col("text-dim") });
+  }
+  function show() { m = model(b()); const each = w() === "each", first = m.each.findIndex((v) => v); const ok = w() === "end" ? m.ok : !m.total; DN.set("bl-o1", ok ? "통과" : "실패", ok ? "good" : "bad"); DN.set("bl-o2", each ? (first < 0 ? "없음" : N[first]) : ok ? "없음" : "넷 모두"); DN.set("bl-o3", `${m.total} / 256`, m.total ? "bad" : "good"); DN.el("bl-say").textContent = each ? (first < 0 ? "네 단계가 모두 같습니다." : `${N[first]}에서 멈췄습니다. 먼저 여기를 고치고 다시 돌리세요.${first < 3 ? " 뒤 단계는 아직 보지 않았습니다." : ""}`) : ok ? (m.total || b() === "two" ? "통과했습니다. 그런데 고장은 그대로 있습니다." : "통과했습니다.") : "실패했습니다. 어느 pass인지는 알 수 없습니다."; cv.redraw(); }
+  show();
+})();
+/* ---------------- 2. FileCheck 놀이터 ---------------- */
+(function () {
+  const C = DN.checks4, ta = DN.el("fc-c"), all = ["mul-to-shift", "remove-dead"], on = new Set(all); let k = "has";
+  DN.el("fc-p").innerHTML = all.map((n) => `<label class="check"><input type="checkbox" checked data-n="${n}"> <code>${n}</code></label>`).join("");
+  DN.$$("#fc-p input").forEach((b) => b.addEventListener("change", () => { b.checked ? on.add(b.dataset.n) : on.delete(b.dataset.n); run(); }));
+  function run() {
+    const out = C.out(C.PLAY[k].src, all.filter((n) => on.has(n))), lines = out.trimEnd().split("\n"); let r; try { r = DN.ir.fileCheck(ta.value, out); } catch (e) { r = { ok: false, err: e.message, trace: [] }; }
+    const hit = new Set(r.trace.filter((t) => t.ok && t.line).map((t) => t.line)); DN.irBox("fc-out", lines.map((s, i) => (hit.has(i + 1) ? [s, "ok"] : s)));
+    DN.set("fc-o1", r.ok ? "통과" : "실패", r.ok ? "good" : "bad"); DN.set("fc-o2", String(hit.size)); DN.set("fc-o3", r.at ? `${r.at.line}번째 줄` : r.ok ? "없음" : "—", r.at ? "bad" : "");
+    const s = DN.el("fc-say"); s.style.setProperty("--k", r.ok ? "var(--env)" : "var(--guard)"); s.textContent = r.ok ? "모든 조각을 차례로 찾았습니다. ✓가 붙은 줄이 짝을 이룬 줄입니다." : r.at ? `CHECK${r.at.kind === "CHECK" ? "" : "-" + r.at.kind}: ${r.at.pat} → ${r.err}` : r.err;
+  }
+  const load = (v) => { k = v; ta.value = C.PLAY[k].c; DN.grow(ta); run(); };
+  DN.tabs("fc-t", Object.entries(C.PLAY).map(([a, p]) => [a, p.t]), load); ta.addEventListener("input", run); load(k);
+})();
+/* ---------------- 3. 빡빡함과 느슨함 ---------------- */
+(function () {
+  const C = DN.checks4, V = Object.keys(C.OUTS), S = Object.keys(C.STYLES), GOOD = ["base", "hoist", "name", "swap"], T = {}; let s = "fit", v = "base";
+  S.forEach((a) => { T[a] = {}; V.forEach((b) => { T[a][b] = DN.ir.fileCheck(C.STYLES[a].c, C.OUTS[b].x).ok; }); }); DN.brittle = T;
+  const cv = DN.canvas("br-cv", { height: 222, draw });
+  function draw(c, w) {
+    const l = w < 430 ? 74 : 100, cw = (w - l - 6) / 8; DN.text(c, "뜻이 같은 출력", l + cw * 2, 14, { size: 12, align: "center", color: DN.col("env"), weight: 700 }); DN.text(c, "나쁜 출력", l + cw * 6, 14, { size: 12, align: "center", color: DN.col("guard"), weight: 700 });
+    V.forEach((b, i) => DN.wrap(c, w < 430 ? ["지금", "상수", "이름", "순서", "그대로", "음수", "둘 다", "덜 밈"][i] : C.OUTS[b].t, l + (i + 0.5) * cw, 38, cw - 6, { size: w < 430 ? 9.5 : 10.5, lh: 13, align: "center", color: DN.col("text-dim"), max: 3 }));
+    S.forEach((a, j) => { const y = 76 + j * 47; DN.wrap(c, C.STYLES[a].t, 6, y + 19, l - 8, { size: w < 430 ? 11.5 : 13, weight: 700, middle: 1 }); V.forEach((b, i) => { const ok = T[a][b], good = GOOD.includes(b), right = ok === good, x = l + i * cw + 2, col = DN.col(right ? "env" : "guard"); c.fillStyle = DN.alpha(col, right ? 0.16 : 0.68); DN.rrect(c, x, y, cw - 4, 38, 6); c.fill(); if (a === s && b === v) { c.strokeStyle = DN.col("text"); c.lineWidth = 2.5; c.stroke(); } DN.text(c, ok ? "통과" : "실패", x + cw / 2 - 2, y + 19, { size: w < 430 ? 9.5 : 12, weight: 700, align: "center", color: right ? DN.col("text") : DN.col("bg-elev") }); }); });
+  }
+  cv.on("click", (x, y) => { const w = cv.w, l = w < 430 ? 74 : 100, i = Math.floor((x - l) / ((w - l - 6) / 8)), j = Math.floor((y - 76) / 47); if (V[i] && S[j]) { v = V[i]; s = S[j]; sync(); } });
+  function sync() { DN.$$("#br-s button").forEach((b) => b.classList.toggle("on", b.dataset.v === s)); DN.$$("#br-v button").forEach((b) => b.classList.toggle("on", b.dataset.v === v)); show(); }
+  function show() { const good = GOOD.includes(v), ok = T[s][v], right = ok === good; DN.irBox("br-code", C.STYLES[s].c.split("\n").map((q) => q.replace(/^\/\/ /, ""))); DN.set("br-o1", `${GOOD.filter((b) => !T[s][b]).length} / 4`, GOOD.some((b) => !T[s][b]) ? "bad" : "good"); const fp = V.filter((b) => !GOOD.includes(b) && T[s][b]).length; DN.set("br-o2", `${fp} / 4`, fp ? "bad" : "good"); DN.set("br-o3", ok ? "통과" : "실패", right ? "good" : "bad"); DN.el("br-say").textContent = `“${C.OUTS[v].t}”은 ${good ? "뜻이 같은" : "나쁜"} 출력인데 ${ok ? "통과" : "실패"}했습니다. ${right ? "맞는 판정입니다." : good ? "거짓 실패입니다." : "거짓 통과입니다."}`; cv.redraw(); }
+  DN.tabs("br-s", S.map((a) => [a, C.STYLES[a].t]), (x) => { s = x; show(); }); DN.tabs("br-v", V.map((b) => [b, C.OUTS[b].t]), (x) => { v = x; show(); }); sync();
+})();
+/* ---------------- 4. 나누기 ---------------- */
+DN.sortGame({ root: "sim-split", prefix: "sl", names: { f: "fold-constants", m: "mul-to-shift", d: "div-to-shift", r: "remove-dead", s: "도우미" }, cards: [
+  ["if (isOpTriviallyDead(&op)) op.erase();", "r", "아무도 쓰지 않는 연산을 지운다."],
+  ["if (r == 8) swap(op, shl(x, 3));", "m", "곱셈을 시프트로 바꾼다. 나눈 뒤에는 8만이 아니라 모든 거듭제곱을 받게 고친다."],
+  ["if (both) swap(op, num(l * r));", "f", "곱셈을 다루지만 두 상수를 미리 계산하는 일이다."],
+  ["if (r == 4) swap(op, shr(x, 2));", "d", "나눗셈을 시프트로 바꾼다. 음수에서 틀리니 고칠 줄이기도 하다."],
+  ["auto num = [&](APInt v) { return ConstantOp::create(…); };", "s", "상수를 만드는 일은 접기, 곱셈, 나눗셈이 모두 쓴다."],
+  ["if (both && r != 0) swap(op, num(l.sdiv(r)));", "f", "나눗셈의 미리 계산이다. 정의되지 않는 경우를 더 막아야 한다."],
+  ["bool isPowerOfTwo(APInt v)", "s", "곱셈과 나눗셈이 함께 쓴다."],
+] });
+</script>
+</body>
+</html>

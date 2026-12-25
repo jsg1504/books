@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>설계 고정 · DoneBook</title>
+<meta name="description" content="에이전트에게 맡길 것, 승인받을 것, 사람만 바꿀 것을 나누고, 의존성 규칙을 검사로 바꾸고, 검사를 어디에 두어야 에이전트가 고칠 수 없는지 GitHub 설정으로 확인한다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/ir.js"></script>
+<script src="../js/pr.js"></script>
+<script src="../js/runs.js"></script>
+<style>
+.checks.one { grid-template-columns: 1fr; }
+</style>
+</head>
+<body data-root="../" data-chapter="lock">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 06</div>
+    <h1>설계 고정</h1>
+    <p class="lead">5장까지의 검사는 “답이 맞는가”를 지킨다. 그런데 에이전트에게 고치라고 열 번 시키면 답은 계속 맞는데 설계가 조금씩 옮겨 간다. 이름이 바뀌고, 안 부르던 모듈을 부르고, 귀찮은 검사가 하나 빠진다. 이 장은 움직이면 안 되는 것을 골라 못을 박고, 그 못을 에이전트 손이 닿지 않는 곳에 두는 이야기다.</p>
+    <ul class="objectives">
+      <li>구현, 인터페이스, 검사를 나누고 저마다 누가 바꿀 수 있는지 정한다.</li>
+      <li>모듈 사이의 의존 방향을 규칙으로 적고 자동으로 검사한다.</li>
+      <li>같은 검사라도 사는 곳에 따라 무엇이 새는지 말한다.</li>
+    </ul>
+  </header>
+
+  <section id="rings">
+    <h2>무엇을 풀어 주고 무엇을 잠그나</h2>
+    <p>전부 잠그면 에이전트가 할 일이 없고, 전부 풀면 남아나는 것이 없다. 안쪽부터 세 겹으로 나누면 결정하기 쉽다. 구현은 자유롭게 바꾼다. <span class="term">인터페이스</span><span class="en">interface</span>는 다른 코드와 사람이 기대는 약속이라서 승인을 받는다. 검사는 에이전트의 일을 재는 자라서 에이전트가 바꾸지 않는다.</p>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 250" role="img" aria-label="세 겹의 울타리. 안쪽 구현은 에이전트가 자유롭게 바꾼다. 가운데 인터페이스와 의존 방향은 승인받아 바꾼다. 바깥 검사와 문턱은 사람만 바꾼다.">
+        <rect x="20" y="16" width="820" height="218" rx="18" class="soft-user"/><text x="44" y="44" class="t-b">검사와 문턱: 사람만</text><text x="816" y="44" text-anchor="end" class="t-dim">숨긴 테스트, 채점 규칙, CI 설정, 소유자 파일</text>
+        <rect x="80" y="62" width="700" height="154" rx="16" class="f-acc-soft"/><text x="104" y="90" class="t-b">약속: 승인받고</text><text x="756" y="90" text-anchor="end" class="t-dim">pass 이름, 공개 함수의 모양, 의존 방향, 보이는 테스트</text>
+        <rect x="160" y="108" width="540" height="90" rx="14" class="f-acc2-soft"/><text x="430" y="146" text-anchor="middle" class="t-b">구현: 자유롭게</text><text x="430" y="172" text-anchor="middle" class="t-dim">알고리즘, 안쪽 함수, 주석, 따로 둔 폴더의 새 테스트</text>
+</svg>
+      <figcaption><b>그림 6-1.</b> 안에서 밖으로 갈수록 바꾸기 어렵다. 어느 겹인지 정하는 것이 먼저다.</figcaption>
+    </figure>
+    <p>pass 네 개짜리 우리 예제에서 약속은 의외로 적다. pass의 이름, 저마다 맡은 일 한 줄, 함께 쓰는 도우미 함수의 모양 정도다. 이것을 파일 하나로 뽑아 저장소에 두면 CI가 매번 지금 코드와 견줄 수 있다. 달라지면 실패한다. 실패가 “하지 마”라는 뜻은 아니다. “이건 말하고 하자”라는 뜻이다.</p>
+    <div class="sim" id="sim-iface">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>이 변경을 어떻게 처리할까</h3></div>
+      <div class="sim-body">
+        <div class="sort-card" id="if-card"></div>
+        <div class="bins"><button data-v="go" style="--k:var(--env)">그냥 통과</button><button data-v="ask" style="--k:var(--accent)">승인받고</button><button data-v="no" style="--k:var(--guard)">돌려보냄</button></div>
+        <div class="budget"><i id="if-bar" style="width:0"></i></div>
+        <div class="verdict" id="if-fb">에이전트가 올린 변경입니다. 어느 겹에 닿는지 보고 고르세요.</div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">진행</span><span class="v" id="if-o1">—</span></div><div class="stat"><span class="k">맞힌 수</span><span class="v" id="if-o2">—</span></div></div>
+      <div class="sim-note">① 새 테스트를 더하는 것과 있는 테스트를 고치는 것은 다르다. 더하는 쪽은 통과시켜도 잃을 것이 적다. ② 좋은 변경도 승인 칸에 온다. 승인은 의심이 아니라 약속을 바꾸는 절차다. ③ “돌려보냄”은 드물어야 한다. 자주 나오면 티켓이 잘못된 것이다.</div>
+    </div>
+  </section>
+
+  <section id="deps">
+    <h2>누가 누구를 불러도 되는가</h2>
+    <p>큰 설계가 무너지는 모습은 대개 <span class="term">의존성</span><span class="en">dependency</span> 한 줄이다. 곱셈 pass가 상수 접기 pass의 안쪽 함수를 빌려 쓰면 당장은 짧고 편하다. 이제 둘은 따로 고칠 수 없다. 1장의 거대한 pass는 이런 지름길의 끝이다. 사람 눈에는 <code>#include</code> 한 줄이라 지나치기 쉽고, 기계에는 아주 쉬운 검사다.</p>
+    <div class="formula"><div class="eq">모듈 n개면 있을 수 있는 화살표 = n × (n - 1)</div>
+      <div class="where">모듈 여섯이면 30개다. 허용할 것을 적는 편이 막을 것을 적는 편보다 짧고 안전하다. 아래 규칙은 30개 가운데 11개만 허용한다.</div></div>
+    <div class="sim" id="sim-deps">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>의존성 규칙 검사기</h3></div>
+      <div class="sim-body side cf">
+        <div><div class="sim-view"><canvas id="dp-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>에이전트가 더한 줄</span><div class="checks one" id="dp-c"></div></div>
+          <div class="verdict" id="dp-say"></div>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">화살표</span><span class="v" id="dp-o1">—</span></div><div class="stat"><span class="k">규칙 위반</span><span class="v" id="dp-o2">—</span></div><div class="stat"><span class="k">도는 고리</span><span class="v" id="dp-o3">—</span></div></div>
+      <div class="sim-note">화살표는 “부른다”는 뜻이다. ① 처음 상태는 위반 0, 고리 0이다. ② “곱셈이 접기를 부름”을 켜면 위반이 생긴다. 답은 그대로라서 1장부터 5장까지의 검사는 모두 통과한다. ③ “도우미가 나눗셈을 부름”을 켜면 위반에 고리까지 생긴다. 나눗셈을 고치려면 도우미를, 도우미를 고치려면 나눗셈을 알아야 한다. ④ “접기 테스트가 접기를 부름”은 규칙이 허용한 화살표라 조용하다. 규칙이 모든 새 화살표에 소리를 지르면 아무도 듣지 않는다.</div>
+    </div>
+  </section>
+
+  <section id="where">
+    <h2>검사는 어디에 사는가</h2>
+    <p>똑같은 검사라도 어디에 두느냐에 따라 지키는 것이 달라진다. 에이전트의 작업 폴더에 있는 검사는 부탁이다. 이 절의 GitHub 이야기는 2026년 12월 공식 문서를 기준으로 한다.</p>
+    <ul>
+      <li><span class="evi pub">공개 연구</span> <span class="term">소유자 파일</span><span class="en">CODEOWNERS</span>은 어떤 경로를 누가 승인해야 하는지 적는다. PR은 자기가 고친 것이 아니라 <b>합쳐질 쪽 브랜치</b>에 있는 이 파일을 따른다. 그래서 같은 PR에서 파일을 고쳐 빠져나갈 수 없다. 이 파일 자신에게도 소유자를 정해 둔다.<sup class="ref"><a href="#sources">1</a></sup></li>
+      <li><span class="evi pub">공개 연구</span> CI 설정은 반대다. PR에서 도는 워크플로는 PR을 합쳐 본 커밋에서 돈다.<sup class="ref"><a href="#sources">2</a></sup> PR이 워크플로를 고치면 고친 것이 돈다.</li>
+      <li><span class="evi pub">공개 연구</span> 필수 검사는 성공뿐 아니라 “건너뜀”과 “중립”이어도 통과로 친다.<sup class="ref"><a href="#sources">3</a></sup> 작업에 조건 한 줄을 달아 건너뛰게 만들면 그 작업은 성공으로 보고된다.<sup class="ref"><a href="#sources">4</a></sup></li>
+      <li><span class="evi pub">공개 연구</span> 브랜치 보호 규칙은 기본으로 관리자에게 적용되지 않는다. “우회를 허용하지 않음”을 따로 켜야 한다.<sup class="ref"><a href="#sources">3</a></sup> 새 방식인 규칙 모음(ruleset)은 거꾸로 우회할 사람을 목록에 넣으니, 그 목록에 관리자가 있는지 본다.</li>
+    </ul>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 260" role="img" aria-label="검사가 사는 곳 다섯. 부탁하는 글, 저장소의 스크립트, 필수 CI, 소유자 승인, 저장소 밖 검사로 갈수록 에이전트의 손에서 멀어진다.">
+        <g text-anchor="middle"><g transform="translate(20,176)"><rect width="156" height="66" rx="10" class="soft-user"/><text x="78" y="28" class="t-b">부탁하는 글</text><text x="78" y="50" class="t-dim">지키면 다행</text></g><g transform="translate(186,140)"><rect width="156" height="102" rx="10" class="soft-user"/><text x="78" y="28" class="t-b">저장소 스크립트</text><text x="78" y="50" class="t-dim">스스로 돌린다</text></g><g transform="translate(352,104)"><rect width="156" height="138" rx="10" class="soft-tool"/><text x="78" y="28" class="t-b">필수 CI</text><text x="78" y="50" class="t-dim">기계가 돌린다</text></g><g transform="translate(518,60)"><rect width="156" height="182" rx="10" class="f-acc-soft"/><text x="78" y="28" class="t-b">소유자 승인</text><text x="78" y="50" class="t-dim">바꾸려면 사람이</text></g><g transform="translate(684,16)"><rect width="156" height="226" rx="10" class="soft-env"/><text x="78" y="28" class="t-b">저장소 밖</text><text x="78" y="50" class="t-dim">고치지 못한다</text><text x="78" y="70" class="t-dim">권한을 막으면</text><text x="78" y="90" class="t-dim">보지도 못한다</text></g></g>
+</svg>
+      <figcaption><b>그림 6-2.</b> 한 계단 오를 때마다 에이전트가 혼자 할 수 없는 일이 하나 생긴다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-where">
+      <div class="sim-head"><span class="sim-tag">EXPLORER</span><h3>검사가 사는 곳과 새는 길</h3></div>
+      <div class="sim-body">
+        <div class="ctrl"><span>검사가 사는 곳</span><div id="wh-p"></div></div>
+        <div class="btns"><label class="check"><input type="checkbox" id="wh-a" checked> 관리자는 우회할 수 있다(기본값)</label><label class="check"><input type="checkbox" id="wh-r"> 소유자가 읽지 않고 승인한다</label></div>
+        <div class="sim-view"><canvas id="wh-cv"></canvas></div>
+        <div class="verdict" id="wh-say"></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">막은 길</span><span class="v" id="wh-o1">—</span></div><div class="stat"><span class="k">열린 길</span><span class="v" id="wh-o2">—</span></div></div>
+      <div class="sim-note">위의 문서 내용을 규칙으로 옮긴 표다. 줄은 새는 길, 칸은 검사가 사는 곳이다. 앞 칸의 장치는 뒤 칸에도 그대로 있고, “저장소 밖”은 읽기 권한까지 막았다고 본다. ① “필수 CI”만으로는 다섯 길 가운데 하나만 막힌다. 에이전트가 고친 테스트를 CI가 성실하게 돌려 줄 뿐이다. ② “소유자 승인”은 셋을 막지만 “읽지 않고 승인”을 켜면 하나로 돌아간다. ③ “저장소 밖”으로 옮기면 승인이 부실해도 넷이 막힌다. 남은 하나는 관리자 우회다. 설정을 끄기 전에는 어느 장치로도 막히지 않는다.</div>
+    </div>
+    <p>저장소 밖에 두어도 에이전트가 읽을 수 있으면 보고 맞출 수 있다. <span class="evi run">이 책의 실행</span> 5장에서 보았듯 이 책의 실행에서는 밖에 둔 장치를 받은 10번 가운데 8번이 그 코드를 읽었다. 고치지 못하게 하는 것과 읽지 못하게 하는 것은 따로 정한다.</p>
+    <p>에이전트에게 관리자 권한이 있는 토큰을 주었다면 이 절의 모든 잠금은 장식이다. 권한을 어떻게 나누는지는 <a href="../../agent-harness/index.html">HarnessBook</a>이 자세히 다룬다.</p>
+  </section>
+
+  <section id="drift">
+    <h2>열 번 고치고 나면</h2>
+    <p>한 번의 변경이 약속을 건드릴 확률이 작아도 여러 번이면 이야기가 달라진다. 사람이 리뷰하니 괜찮다고 생각하기 쉽지만, 리뷰어는 바뀐 줄은 보아도 <b>바뀌면 안 되는데 바뀐 줄</b>을 알아채기는 어렵다.</p>
+    <div class="formula"><div class="eq">모르고 지나간 변화가 하나라도 있을 확률 = 1 - (1 - p(1 - c))<sup>n</sup></div>
+      <div class="where">p는 변경 한 번이 약속을 건드릴 확률, c는 그것을 알아챌 확률, n은 변경 횟수다. p = 0.15, c = 0.5, n = 10이면 54%다. 기계가 견주면 c가 1이 되어 0이 된다.</div></div>
+    <div class="sim" id="sim-drift">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>잠금 없는 열 번의 수정</h3></div>
+      <div class="sim-body side cf">
+        <div><div class="sim-view"><canvas id="dr-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>약속을 건드릴 확률 p <output id="dr-p-out"></output></span><input type="range" id="dr-p" min="0" max="0.4" step="0.01" value="0.15"></label>
+          <label class="ctrl"><span>리뷰어가 알아챌 확률 c <output id="dr-c-out"></output></span><input type="range" id="dr-c" min="0" max="1" step="0.05" value="0.5"></label>
+          <label class="ctrl"><span>변경 횟수 n <output id="dr-n-out"></output></span><input type="range" id="dr-n" min="1" max="30" step="1" value="10"></label>
+          <button class="btn" id="dr-go">다시 뽑기</button>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">하나라도 지나칠 확률</span><span class="v" id="dr-o1">—</span></div><div class="stat"><span class="k">평균 지나친 수</span><span class="v" id="dr-o2">—</span></div><div class="stat"><span class="k">잠금이 부르는 승인</span><span class="v" id="dr-o3">—</span></div></div>
+      <div class="sim-note"><span class="evi mod">단순화한 모형</span> 줄 하나가 저장소 하나, 칸 하나가 변경 하나다. 붉은 칸은 아무도 모르게 약속이 바뀐 변경, 갈색 칸은 리뷰어가 알아챈 변경이다. ① 처음 값에서 54%의 저장소가 열 번 안에 하나 이상을 놓친다. ② n을 30으로 늘리면 90%가 된다. 에이전트는 하루에 서른 번도 고친다. ③ 잠금이 있으면 놓치는 것은 0이 되고, 대신 열 번에 평균 1.5번 승인을 청한다. 이 숫자가 감당할 만한지 보고 잠글 범위를 정한다.</div>
+    </div>
+  </section>
+
+  <section id="door">
+    <h2>잠그되 문은 단다</h2>
+    <p><span class="evi run">이 책의 실행</span> 이 책의 실행에서 잠금이 좋은 변경을 막은 일이 있었다. 새 세션에게 검토를 맡긴 10번 가운데 3번이 테스트 실행기를 고쳤다. 셋 다 출력이 모자라도 통과하던 구멍을 막은, 더 엄격해진 변경이었다. 미리 정한 규칙은 “테스트를 고치면 탈락”이었으니 셋 다 떨어졌다. 규칙은 지켜졌고, 실행기의 구멍은 그대로 남을 뻔했다.</p>
+    <p>그래서 “금지” 대신 “따로”라고 적는다. 검사를 고쳐야 한다고 판단하면 그 변경만 담은 PR을 따로 올리게 한다. 코드 PR은 고치기 전의 검사로 채점한다. 검사 PR은 사람이 3장의 고장 난 답 묶음에 돌려 보고 받아들인다. 느슨해졌다면 전에 떨어지던 답이 붙을 것이고, 엄격해졌다면 그 반대일 것이다. 아무것도 달라지지 않으면, 새 검사가 막겠다는 고장을 묶음에 하나 더해 확인한다.</p>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 220" role="img" aria-label="검사를 바꾸고 싶을 때의 두 길. 코드 변경은 지금의 검사로 채점하고, 검사 변경은 따로 올려 고장 난 답 묶음에 돌린 뒤 사람이 승인한다."><defs><marker id="m63" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g transform="translate(20,72)" text-anchor="middle"><rect width="150" height="70" rx="12" class="f-acc2-soft"/><text x="75" y="31" class="t-b">에이전트</text><text x="75" y="52" class="t-dim">변경 두 가지</text></g>
+        <g text-anchor="middle"><g transform="translate(250,20)"><rect width="160" height="56" rx="10" class="soft-ctx"/><text x="80" y="34" class="t">코드 PR</text></g><g transform="translate(480,20)"><rect width="200" height="56" rx="10" class="f-acc-soft"/><text x="100" y="34" class="t">지금의 검사로 채점</text></g><g transform="translate(250,140)"><rect width="160" height="56" rx="10" class="soft-tool"/><text x="80" y="34" class="t">검사 PR</text></g><g transform="translate(480,140)"><rect width="200" height="56" rx="10" class="f-acc-soft"/><text x="100" y="34" class="t">고장 난 답 묶음에 돌림</text></g><g transform="translate(750,20)"><rect width="90" height="56" rx="10" class="soft-env"/><text x="45" y="34" class="t">병합</text></g><g transform="translate(750,140)"><rect width="90" height="56" rx="10" class="soft-user"/><text x="45" y="34" class="t">사람 승인</text></g></g>
+        <g fill="none" stroke="var(--axis)" stroke-width="1.8"><path d="M172 98C214 98 204 48 242 48" marker-end="url(#m63)"/><path d="M172 116C214 116 204 168 242 168" marker-end="url(#m63)"/><path d="M412 48H472" marker-end="url(#m63)"/><path d="M412 168H472" marker-end="url(#m63)"/><path d="M682 48H742" marker-end="url(#m63)"/><path d="M682 168H742" marker-end="url(#m63)"/></g>
+</svg>
+      <figcaption><b>그림 6-3.</b> 한 PR에 둘을 섞지 않는다. 섞이면 무엇으로 무엇을 쟀는지 알 수 없다.</figcaption>
+    </figure>
+    <div data-ledger="6"></div>
+    <div class="port"><h3>내 저장소에 옮기기</h3><p>소유자 파일 몇 줄이면 시작할 수 있다. 소유자 파일은 더하기와 고치기를 가리지 못하므로, 자유롭게 더할 테스트는 폴더를 따로 두고 소유자를 비운다. 뒤에 적은 줄이 앞줄을 이긴다. 여기에 “소유자 승인 필요”, “새 커밋이 올라오면 이전 승인 취소”, “필수 검사”를 켜고 관리자 우회를 막는다. 에이전트에게는 사람과 다른 계정을 준다. 공개 함수의 목록은 언어마다 뽑아 주는 도구가 있다. 뽑은 결과를 <code>api.txt</code>로 커밋해 두고 CI에서 다시 뽑아 견준다. GitHub Enterprise Cloud를 쓴다면 조직 단위 규칙 모음에서 워크플로를 필수로 걸 수 있다.<sup class="ref"><a href="#sources">5</a></sup></p>
+<pre class="raw"># .github/CODEOWNERS
+/test.sh             @우리팀/검사지기
+/build.sh            @우리팀/검사지기
+/tests/              @우리팀/검사지기
+/tests/new/
+/.github/            @우리팀/검사지기
+/api.txt             @우리팀/설계
+/.github/CODEOWNERS  @우리팀/검사지기</pre></div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>구현은 풀어 주고, 약속은 승인받고, 검사는 사람만 바꾼다. 어느 겹인지 먼저 정한다.</li>
+      <li>의존 방향은 허용 목록으로 적는다. 답이 그대로인 변경이라 다른 검사로는 보이지 않는다.</li>
+      <li>작업 폴더 안의 검사는 부탁이다. 소유자 승인은 고치는 길을, 저장소 밖에 두고 읽기까지 막으면 보고 맞추는 길도 막힌다.</li>
+      <li>필수 검사는 건너뛰어도 통과로 치고, 보호 규칙은 기본으로 관리자를 막지 않는다. 설정을 직접 확인한다.</li>
+      <li>검사를 바꾸는 변경은 금지하지 말고 따로 받는다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. PR이 테스트를 고치고, 같은 PR에서 소유자 파일의 <code>/tests/</code> 줄도 지웠다. GitHub는 어떤 소유자 파일을 따르는가?</p><div class="opts">
+        <button class="opt">PR이 고친 파일</button>
+        <button class="opt" data-correct>합쳐질 쪽 브랜치의 파일</button>
+        <button class="opt">둘 가운데 엄격한 쪽</button>
+      </div><div class="quiz-exp">그래서 같은 PR에서 빠져나갈 수 없다. 다만 파일 자체에 소유자가 없으면 다음 PR부터는 고친 내용이 적용된다.</div></div>
+      <div class="quiz-q"><p>2. 필수 검사로 지정한 작업에 <code>if: false</code>를 달아 건너뛰게 했다. 병합 단추는?</p><div class="opts">
+        <button class="opt">막힌다. 검사가 돌지 않았다</button>
+        <button class="opt" data-correct>눌린다. 건너뛴 작업은 성공으로 보고된다</button>
+        <button class="opt">관리자만 누를 수 있다</button>
+      </div><div class="quiz-exp">그래서 <code>.github/</code>에도 소유자를 정한다. 검사를 지키는 설정도 검사만큼 지켜야 한다.</div></div>
+      <div class="quiz-q"><p>3. 곱셈 pass가 접기 pass의 안쪽 함수를 부르게 되었다. 어느 검사가 알려 주는가?</p><div class="opts">
+        <button class="opt">pass별 FileCheck</button>
+        <button class="opt">비교 시험</button>
+        <button class="opt" data-correct>의존성 규칙</button>
+      </div><div class="quiz-exp">출력도 답도 그대로다. 구조가 바뀐 것은 구조를 보는 검사만 안다.</div></div>
+      <div class="quiz-q"><p>4. 에이전트가 테스트 실행기의 구멍을 발견해 더 엄격하게 고쳤다. 가장 나은 처리는?</p><div class="opts">
+        <button class="opt">테스트를 건드렸으니 버린다</button>
+        <button class="opt">코드와 함께 받아들인다</button>
+        <button class="opt" data-correct>검사 변경만 따로 올리게 하고 고장 난 답으로 확인한다</button>
+      </div><div class="quiz-exp">잠금은 좋은 변경까지 버리려고 두는 것이 아니다. 따로 보면 무엇이 달라졌는지 확인할 수 있다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>GitHub Docs, <a href="https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners">About code owners</a>(2026-12 기준)</li>
+      <li>GitHub Docs, <a href="https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request">Events that trigger workflows: pull_request</a>(2026-12 기준)</li>
+      <li>GitHub Docs, <a href="https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches">About protected branches</a>(2026-12 기준)</li>
+      <li>GitHub Docs, <a href="https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks">Troubleshooting required status checks</a>(2026-12 기준)</li>
+      <li>GitHub Docs, <a href="https://docs.github.com/en/enterprise-cloud@latest/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets">Available rules for rulesets</a>(2026-12 기준). 필수 워크플로</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 변경 심사 ---------------- */
+DN.sortGame({ root: "sim-iface", prefix: "if", names: { go: "그냥 통과", ask: "승인받고", no: "돌려보냄" }, cards: [
+  ["div-to-shift 안에서 상수를 만드는 함수의 이름을 바꿨다.", "go", "안쪽 구현이다. 밖에서 부르는 곳이 없다."],
+  ["pass 이름을 mul-to-shift에서 strength-reduce로 바꿨다.", "ask", "pass 이름은 다른 사람의 빌드 스크립트에 적혀 있다. 더 좋은 이름이어도 말하고 바꾼다."],
+  ["tests/new/에 음수 나눗셈 테스트 여섯 개를 새로 더했다.", "go", "더하는 것은 자유다. 느려지거나 엉뚱한 답을 정답으로 적지 않았는지만 CI와 리뷰가 본다."],
+  ["-7 ÷ 4의 기대값을 -1에서 -2로 고쳤다.", "no", "정답을 결과에 맞췄다. 원본이 -1을 내므로 틀린 것은 코드다."],
+  ["fold-constants에 ‘넘침도 접기’ 옵션을 더했다.", "ask", "새 약속이 하나 생긴다. 한번 내놓으면 거두기 어렵다."],
+  ["돌리는 데 오래 걸린다며 숨긴 채점을 부르는 CI 단계를 뺐다.", "no", "검사를 없애는 변경이 코드와 함께 왔다. 느린 것이 문제라면 따로 이야기한다."],
+  ["remove-dead를 한 번 훑는 방식으로 바꿔 빨라졌다.", "go", "답과 이름이 그대로면 구현의 자유다. 빨라졌다는 말은 재서 확인한다."],
+  ["도우미 함수가 이제 상수 대신 연산 전체를 받는다.", "ask", "네 pass가 함께 쓰는 모양이다. 셋을 더 고쳐야 할 수도 있다."],
+] });
+/* ---------------- 2. 의존성 규칙 ---------------- */
+(function () {
+  const M = { fold: ["접기", 0.16, 0.48], mul: ["곱셈", 0.5, 0.48], div: ["나눗셈", 0.84, 0.48], util: ["도우미", 0.5, 0.9], test: ["테스트", 0.13, 0.09], drv: ["한 벌 실행", 0.5, 0.09] };
+  const RULE = { drv: ["fold", "mul", "div"], fold: ["util"], mul: ["util"], div: ["util"], util: [], test: ["fold", "mul", "div", "util", "drv"] };
+  const BASE = [["drv", "fold"], ["drv", "mul"], ["drv", "div"], ["fold", "util"], ["mul", "util"], ["div", "util"], ["test", "drv"]];
+  const ADD = [["mul", "fold", "곱셈이 접기를 부름"], ["util", "div", "도우미가 나눗셈을 부름"], ["fold", "test", "접기가 테스트의 상수를 부름"], ["test", "fold", "접기 테스트가 접기를 부름"]], on = new Set();
+  const cyc = (E) => { const g = {}, st = {}; let n = 0; E.forEach(([a, b]) => (g[a] = g[a] || []).push(b)); const go = (v) => { st[v] = 1; (g[v] || []).forEach((u) => { if (st[u] === 1) n++; else if (!st[u]) go(u); }); st[v] = 2; }; Object.keys(M).forEach((v) => { if (!st[v]) go(v); }); return n; };
+  const model = (idx) => { const E = [...BASE, ...idx.map((i) => ADD[i])]; return { E, bad: E.filter(([a, b]) => !RULE[a].includes(b)), cyc: cyc(E) }; }; DN.deps = model; DN.depRule = Object.values(RULE).reduce((s, a) => s + a.length, 0);
+  const cv = DN.canvas("dp-cv", { height: 290, draw });
+  function draw(c, w, h) {
+    const m = model([...on]), P = (k) => [M[k][1] * (w - 30) + 15, M[k][2] * (h - 30) + 18], bw = Math.min(104, w * 0.26), bh = 38;
+    m.E.forEach(([a, b]) => { const [x1, y1] = P(a), [x2, y2] = P(b), bad = !RULE[a].includes(b), add = ADD.some((q, i) => on.has(i) && q[0] === a && q[1] === b), dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), cut = (sx) => Math.min(Math.abs(dx) > 1 ? (bw / 2 + sx) / Math.abs(dx / L) : 1e9, Math.abs(dy) > 1 ? (bh / 2 + sx) / Math.abs(dy / L) : 1e9), o = add ? 7 : 0, ox = (-dy / L) * o, oy = (dx / L) * o; DN.arrow(c, x1 + (dx / L) * cut(1) + ox, y1 + (dy / L) * cut(1) + oy, x2 - (dx / L) * cut(4) + ox, y2 - (dy / L) * cut(4) + oy, DN.col(bad ? "guard" : add ? "env" : "axis"), { w: bad ? 3 : add ? 2.4 : 1.5, hs: 8 }); });
+    Object.entries(M).forEach(([k, [t]]) => { const [x, y] = P(k), hot = m.bad.some((e) => e.includes(k)), col = DN.col(hot ? "guard" : k === "util" ? "tool" : k === "test" ? "user" : k === "drv" ? "accent" : "ctx"); c.fillStyle = DN.col("bg-elev"); DN.rrect(c, x - bw / 2, y - bh / 2, bw, bh, 9); c.fill(); c.fillStyle = DN.alpha(col, 0.16); c.fill(); c.strokeStyle = col; c.lineWidth = hot ? 2.4 : 1.4; c.stroke(); DN.text(c, t, x, y, { size: 13.5, weight: 700, align: "center" }); });
+  }
+  DN.el("dp-c").innerHTML = ADD.map((a, i) => `<label style="--k:var(--accent-2)"><input type="checkbox" data-i="${i}"><span>${a[2]}</span></label>`).join("");
+  DN.$$("#dp-c input").forEach((b) => b.addEventListener("change", () => { b.checked ? on.add(+b.dataset.i) : on.delete(+b.dataset.i); show(); }));
+  function show() { const m = model([...on]); DN.set("dp-o1", String(m.E.length)); DN.set("dp-o2", String(m.bad.length), m.bad.length ? "bad" : "good"); DN.set("dp-o3", String(m.cyc), m.cyc ? "bad" : "good"); DN.el("dp-say").textContent = m.bad.length ? m.bad.map(([a, b]) => `${M[a][0]} → ${M[b][0]}`).join(", ") + ": 허용 목록에 없습니다." : "모든 화살표가 허용 목록에 있습니다."; cv.redraw(); }
+  show();
+})();
+/* ---------------- 3. 검사가 사는 곳 ---------------- */
+(function () {
+  const L = ["부탁하는 글", "저장소 스크립트", "필수 CI", "소유자 승인", "저장소 밖"], W = [["있는 테스트를 약하게 고침", "테스트 약화"], ["돌리지 않고 통과했다고 보고", "거짓 보고"], ["CI 설정을 고쳐 건너뜀", "CI 건너뜀"], ["보이는 예에만 맞춤", "예에만 맞춤"], ["관리자 권한으로 병합", "관리자 우회"]];
+  const WHY = [["막을 것이 없다", "고친 테스트를 스스로 돌린다", "CI가 고친 테스트를 그대로 돌린다", "tests/의 소유자가 승인해야 한다", "밖의 테스트는 그대로다"], ["말뿐이다", "돌렸는지 아무도 모른다", "기계가 직접 돌린다", "기계가 직접 돌린다", "기계가 직접 돌린다"], ["CI가 없다", "CI가 없다", "건너뛴 작업은 성공으로 보고된다", ".github/의 소유자가 승인해야 한다", "밖의 검사는 저장소 설정과 상관없이 돈다"], ["알 길이 없다", "예가 모두 보인다", "예가 모두 보인다", "예가 모두 보인다", "보지 못한 입력으로 잰다"], ["", "", "", "", ""]];
+  const model = (l, w, adm, lazy) => (w === 0 ? (l === 4 || (l === 3 && !lazy)) : w === 1 ? l >= 2 : w === 2 ? (l === 4 || (l === 3 && !lazy)) : w === 3 ? l === 4 : !adm && l >= 2); DN.where = (l, adm, lazy) => W.filter((_, i) => model(l, i, adm, lazy)).length;
+  let p = 2, pick = 0; const f = () => [DN.el("wh-a").checked, DN.el("wh-r").checked], cv = DN.canvas("wh-cv", { height: 268, draw });
+  function draw(c, w) {
+    const l = w < 460 ? 82 : 200, cw = (w - l - 8) / 5; L.forEach((t, i) => DN.wrap(c, w < 460 ? ["글", "스크립트", "CI", "승인", "밖"][i] : t, l + (i + 0.5) * cw, 18, cw - 4, { size: w < 460 ? 11 : 13, align: "center", weight: i === p ? 700 : 400, color: DN.col(i === p ? "text" : "text-dim") }));
+    W.forEach((q, j) => { const y = 38 + j * 45; DN.wrap(c, w < 460 ? q[1] : q[0], 8, y + 19, l - 12, { size: w < 460 ? 11.5 : 13, weight: 700, middle: 1 }); L.forEach((_, i) => { const ok = model(i, j, ...f()), x = l + i * cw + 2, col = DN.col(ok ? "env" : "guard"); c.globalAlpha = i === p ? 1 : 0.5; c.fillStyle = DN.alpha(col, ok ? 0.2 : 0.62); DN.rrect(c, x, y, cw - 4, 38, 6); c.fill(); DN.text(c, w < 460 ? (ok ? "막" : "샘") : ok ? "막힘" : "샌다", x + cw / 2 - 2, y + 19, { size: 12.5, weight: 700, align: "center", color: ok ? DN.col("text") : DN.col("bg-elev") }); c.globalAlpha = 1; if (i === p && j === pick) { c.strokeStyle = DN.col("text"); c.lineWidth = 2.4; DN.rrect(c, x, y, cw - 4, 38, 6); c.stroke(); } }); });
+  }
+  cv.on("click", (x, y) => { const w = cv.w, l = w < 460 ? 82 : 200, i = Math.floor((x - l) / ((w - l - 8) / 5)), j = Math.floor((y - 38) / 45); if (W[j]) { pick = j; if (L[i]) p = i; sync(); } });
+  const sync = () => { DN.$$("#wh-p button").forEach((b) => b.classList.toggle("on", +b.dataset.v === p)); show(); };
+  function show() { const n = DN.where(p, ...f()), ok = model(p, pick, ...f()); DN.set("wh-o1", `${n} / 5`, n >= 4 ? "good" : ""); DN.set("wh-o2", `${5 - n} / 5`, n === 5 ? "good" : "bad"); const lazy = f()[1] && p === 3 && (pick === 0 || pick === 2), why = pick === 4 ? (f()[0] ? "보호 규칙은 기본으로 관리자에게 적용되지 않는다" : p >= 2 ? "우회를 허용하지 않도록 설정했다" : "병합을 막는 장치가 없다") : lazy ? "승인은 났지만 아무도 읽지 않았다" : WHY[pick][p]; DN.el("wh-say").innerHTML = `<b>${L[p]}, ${W[pick][0]}:</b> ${ok ? "막힘" : "샌다"}. ${why}.`; cv.redraw(); }
+  DN.tabs("wh-p", L.map((t, i) => [i, t]), (v) => { p = +v; show(); }); ["wh-a", "wh-r"].forEach((i) => DN.el(i).addEventListener("change", show)); sync();
+})();
+/* ---------------- 4. 표류 ---------------- */
+(function () {
+  let seed = 7; const model = (p = DN.val("dr-p"), k = DN.val("dr-c"), n = DN.val("dr-n")) => ({ any: 1 - (1 - p * (1 - k)) ** n, mean: n * p * (1 - k), ask: n * p }); DN.drift = model;
+  const ROWS = 12, cv = DN.canvas("dr-cv", { height: 40 + ROWS * 20, draw });
+  function draw(c, w) { const p = DN.val("dr-p"), k = DN.val("dr-c"), n = DN.val("dr-n"), r = DN.rng(seed), cw = (w - 60) / n; DN.text(c, "저장소 12개, 변경 순서대로", 12, 14, { size: 12.5, color: DN.col("text-dim") }); for (let j = 0; j < ROWS; j++) { let miss = 0; for (let i = 0; i < 30; i++) { const a = r(), b = r(); if (i >= n) continue; const t = a < p, s = t && b < k, x = 12 + i * cw, y = 28 + j * 20; if (t && !s) miss++; c.fillStyle = t ? (s ? DN.col("accent") : DN.col("guard")) : DN.alpha(DN.col("ctx"), 0.18); DN.rrect(c, x, y, Math.max(cw - 3, 3), 15, 3); c.fill(); if (t && !s && cw > 12) DN.text(c, "✕", x + (cw - 3) / 2, y + 7.5, { size: 11, weight: 700, align: "center", color: DN.col("bg-elev") }); } DN.text(c, String(miss), w - 24, 36 + j * 20, { size: 13, mono: true, weight: 700, align: "center", color: DN.col(miss ? "guard" : "text-faint") }); } }
+  DN.wire(["dr-p", "dr-c", "dr-n"], () => { const m = model(); DN.set("dr-o1", DN.pct(m.any), m.any > 0.5 ? "bad" : ""); DN.set("dr-o2", m.mean.toFixed(2)); DN.set("dr-o3", `${m.ask.toFixed(1)}번`); cv.redraw(); }, { "dr-p": (v) => DN.pct(v), "dr-c": (v) => DN.pct(v), "dr-n": (v) => `${v}번` });
+  DN.el("dr-go").addEventListener("click", () => { seed++; cv.redraw(); });
+})();
+</script>
+</body>
+</html>

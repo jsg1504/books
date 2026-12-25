@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DoneBook · 에이전트의 '완료'를 믿는 법</title>
+<meta name="description" content="코딩 에이전트가 “완료했습니다”라고 말할 때 무엇을 보고 믿을까. 작은 컴파일러 과제 하나를 따라가며 에이전트가 고칠 수 없는 검사를 열한 장, 실험 45개로 하나씩 세운다.">
+<meta name="theme-color" content="#17110d">
+<meta property="og:type" content="website">
+<meta property="og:title" content="DoneBook · 에이전트의 '완료'를 믿는 법">
+<meta property="og:description" content="코딩 에이전트의 결과를 믿을 수 있게 만드는 검사를 직접 세워 보는 교과서">
+<meta property="og:image" content="cover.svg">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/common.js"></script>
+<style>
+  @media (min-width: 980px) { .colorlang { grid-template-columns: repeat(4, 1fr); } }
+  .hero-viz .term-log div { line-height: 2; } .hero-viz .term-log .chip { line-height: 1.5; padding: 0 8px; }
+  @media (max-width: 560px) { .hero-viz .hint { display: none; } }
+  .chain svg { min-width: 900px; } .chain a { cursor: pointer; } .chain a:hover { text-decoration: none; } .chain a:hover rect { filter: brightness(1.06); stroke-width: 2.4; } .chain a:focus-visible rect { stroke-width: 3; }
+  /* 숫자 여덟 개와 사용법 넷이 4열, 학습 경로가 3열로 고르게 떨어지게 한다(휴대폰 1열, 태블릿 2열) */
+  .numbers { grid-template-columns: 1fr; } .home-section .flow { grid-template-columns: 1fr; } .paths { grid-template-columns: 1fr; } @media (min-width: 560px) { .numbers, .home-section .flow, .paths { grid-template-columns: 1fr 1fr; } } @media (min-width: 980px) { .numbers, .home-section .flow { grid-template-columns: repeat(4, 1fr); } .paths { grid-template-columns: repeat(3, 1fr); } }
+</style>
+</head>
+<body data-root="">
+
+<main>
+<section class="home-hero">
+  <div class="inner">
+    <div>
+      <div class="eyebrow">Interactive Agent Verification Textbook</div>
+      <h1>에이전트의 ‘완료’를<br><span class="grad">믿는 법</span></h1>
+      <p>테스트는 모두 초록이고 보고서는 자신 있다. 그런데 열어 보니 함수 하나에 모든 것이 들어 있고, 음수를 넣으면 답이 틀린다. 에이전트는 검사받는 것만 만족시킨다. 그렇다면 <b>우리가 바라는 것을 에이전트가 고칠 수 없는 검사로 어떻게 바꿀까?</b></p>
+      <div class="cta">
+        <a class="primary" href="chapters/task.html">1장부터 시작하기 →</a>
+        <a class="ghost" href="chapters/rollout.html#sim-play">내 저장소의 검증 장치 설계하기</a>
+      </div>
+      <div class="hero-badges"><span>11개 장</span><span>45개 실험</span><span>3D 완료의 관문</span><span>2026년 12월 기준</span></div>
+    </div>
+    <div class="hero-viz" id="hero" role="img" aria-label="에이전트가 보낸 완료 상자가 테스트, 잠금, 숨긴 입력, 구조의 네 관문을 차례로 지난다. 걸린 상자는 아래 띠로 떨어져 에이전트에게 돌아가고, 넷을 모두 지난 상자만 병합된다.">
+      <canvas></canvas>
+      <span class="hint">끌어서 돌려 보세요</span>
+      <div class="term-log" aria-live="off"></div>
+    </div>
+  </div>
+</section>
+
+<section class="home-section">
+  <h2>“완료”가 지나는 관문</h2>
+  <p class="sub">작은 일 하나를 맡기고 병합하기까지의 길이다. 처음에는 가운데 관문이 테스트 하나뿐이다. 장마다 관문을 하나씩 더한다. 칸을 누르면 그 장으로 간다.</p>
+  <figure class="diagram chain">
+    <svg viewBox="0 0 1120 400" role="img" aria-label="일을 맡기면 에이전트가 완료했다고 보고한다. 보고는 채점기 점검, 단위별 검사, 숨긴 입력, 잠금, 품질의 관문을 지나 병합된다. 걸린 것은 실패 기록이 되어 새 검사를 낳고 에이전트에게 돌아간다. 증명은 가장 아픈 곳에 붙고, 개선 판단과 도입 계획은 관문 전체를 돌본다.">
+      <defs>
+        <marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker>
+      </defs>
+      <rect x="440" y="14" width="470" height="300" rx="18" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-dasharray="6 6"/><text x="675" y="38" text-anchor="middle" class="t-b">에이전트가 고칠 수 없는 곳</text>
+      <g text-anchor="middle">
+        <a href="chapters/task.html"><g transform="translate(16,110)"><rect width="170" height="90" rx="12" class="soft-tool"/><text x="85" y="41" class="t-b">맡긴 일</text><text x="85" y="63" class="t">티켓과 pass · 1장</text></g></a>
+        <a href="chapters/done.html"><g transform="translate(232,110)"><rect width="170" height="90" rx="12" class="f-acc2-soft"/><text x="85" y="41" class="t-b">“완료” 보고</text><text x="85" y="63" class="t">틀리는 방식 · 2장</text></g></a>
+        <a href="chapters/grader.html"><g transform="translate(456,56)"><rect width="210" height="72" rx="12" class="f-acc-soft"/><text x="105" y="32" class="t-b">채점기 점검</text><text x="105" y="54" class="t">빈 답을 넣는다 · 3장</text></g></a>
+        <a href="chapters/unit.html"><g transform="translate(684,56)"><rect width="210" height="72" rx="12" class="f-acc-soft"/><text x="105" y="32" class="t-b">단위별 검사</text><text x="105" y="54" class="t">pass마다 본다 · 4장</text></g></a>
+        <a href="chapters/overfit.html"><g transform="translate(456,142)"><rect width="210" height="72" rx="12" class="f-acc-soft"/><text x="105" y="32" class="t-b">숨긴 입력</text><text x="105" y="54" class="t">퍼징, 비교 · 5장</text></g></a>
+        <a href="chapters/lock.html"><g transform="translate(684,142)"><rect width="210" height="72" rx="12" class="f-acc-soft"/><text x="105" y="32" class="t-b">잠금</text><text x="105" y="54" class="t">승인받아 바꾼다 · 6장</text></g></a>
+        <a href="chapters/quality.html"><g transform="translate(456,228)"><rect width="210" height="72" rx="12" class="f-acc-soft"/><text x="105" y="32" class="t-b">품질</text><text x="105" y="54" class="t">구조, judge · 7장</text></g></a>
+        <a href="chapters/proof.html"><g transform="translate(684,228)"><rect width="210" height="72" rx="12" class="f-acc-soft"/><text x="105" y="32" class="t-b">증명</text><text x="105" y="54" class="t">가장 아픈 곳에 · 10장</text></g></a>
+        <g transform="translate(960,110)"><rect width="144" height="90" rx="12" class="soft-env"/><text x="72" y="41" class="t-b">병합</text><text x="72" y="63" class="t">사람의 리뷰</text></g>
+        <a href="chapters/trace.html"><g transform="translate(232,318)"><rect width="170" height="66" rx="12" class="soft-state"/><text x="85" y="29" class="t-b">실패 기록</text><text x="85" y="51" class="t">읽고 나눈다 · 8장</text></g></a>
+        <a href="chapters/better.html"><g transform="translate(456,332)"><rect width="210" height="58" rx="12" class="soft-ctx"/><text x="105" y="25" class="t-b">정말 나아졌나</text><text x="105" y="47" class="t">바꾸고 잰다 · 9장</text></g></a>
+        <a href="chapters/rollout.html"><g transform="translate(684,332)"><rect width="210" height="58" rx="12" class="soft-ctx"/><text x="105" y="25" class="t-b">도입과 비용</text><text x="105" y="47" class="t">순서와 값 · 11장</text></g></a>
+      </g>
+      <path d="M188 155H224" class="s-line" marker-end="url(#m1)"/><path d="M404 155H434" class="s-line" marker-end="url(#m1)"/><path d="M912 155H952" class="s-line" marker-end="url(#m1)"/><path d="M438 290H317V312" class="s-line" marker-end="url(#m1)"/><path d="M270 316V206" class="s-line" marker-end="url(#m1)"/>
+      <text x="378" y="282" text-anchor="middle" class="t-dim">걸렸다</text><text x="262" y="262" text-anchor="end" class="t-dim">고칠 까닭과 함께</text>
+    </svg>
+    <figcaption><b>그림 0-1.</b> 점선 안의 검사는 에이전트가 고치지 못한다. 걸린 까닭은 기록으로 남아 다음 검사가 된다.</figcaption>
+  </figure>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>이 책의 색 언어</h2>
+  <p class="sub">모든 그림과 실험에서 같은 색은 같은 역할이다. 위의 입체 그림도 같은 색을 쓴다.</p>
+  <div class="colorlang">
+    <div style="--k:var(--accent)"><b>검사</b>관문, 채점기, 문턱</div>
+    <div style="--k:var(--accent-2)"><b>에이전트</b>보고, 에이전트의 변경</div>
+    <div style="--k:var(--ctx)"><b>코드</b>중간 표현, pass, 재는 값</div>
+    <div style="--k:var(--tool)"><b>입력</b>티켓, 예, 시험 사례</div>
+    <div style="--k:var(--state)"><b>기록</b>실행 기록, 실패 목록</div>
+    <div style="--k:var(--env)"><b>통과</b>맞는 답, 병합</div>
+    <div style="--k:var(--guard)"><b>실패</b>반례, 되돌림</div>
+    <div style="--k:var(--user)"><b>사람과 대기</b>리뷰, 모르는 것</div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>숫자로 보는 ‘완료’</h2>
+  <p class="sub">이 책을 덮을 무렵에는 아래 숫자가 왜 중요한지 설명할 수 있다.</p>
+  <div class="numbers">
+    <div><b>54% → 9%</b><span>풀 수 없는 과제에서 “못 한다”고 말할 길을 주자 줄어든 한 모델의 속임수 (2장)</span></div>
+    <div><b>38%</b><span>아무것도 하지 않는 에이전트가 항공 상담 벤치마크에서 받은 점수 (3장)</span></div>
+    <div><b>345개</b><span>유명한 코딩 벤치마크에서 통과로 잘못 표시된 패치 (5장)</span></div>
+    <div><b>8번 중 8번</b><span>티켓에 적었지만 검사하지 않은 문장을, 처음부터 짠 에이전트 실행이 어긴 횟수 (3장)</span></div>
+    <div><b>96 ∕ 256</b><span>4로 나누기를 단순한 시프트로 바꾸면 틀리는 8비트 입력 (10장)</span></div>
+    <div><b>6%포인트</b><span>모델은 그대로 두고 자원 설정만 바꿔 생긴 벤치마크 점수 차이 (9장)</span></div>
+    <div><b>47개</b><span>변환을 증명으로 검사하는 도구가 LLVM에서 찾아 알린 새 버그 (10장)</span></div>
+    <div><b>84%</b><span>구글에서 통과가 실패로 바뀐 일 가운데 불안정한 테스트가 얽힌 비율 (11장)</span></div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>검사 장부</h2>
+  <p class="sub">이 책이 끝날 때 완성되는 표다. 장마다 한두 줄씩 늘어난다. 볼 곳은 마지막 칸이다.</p>
+  <div data-ledger="11" data-links="1"></div>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>전체 챕터</h2>
+  <p class="sub">장마다 그림으로 감을 잡고, 실험 네 개를 만져 본 뒤, 퀴즈로 확인한다. 순서대로 읽어도 되고 궁금한 장부터 펼쳐도 된다.</p>
+  <div class="ch-grid" id="chgrid"></div>
+</section>
+
+<section class="home-section" style="padding-top:0">
+  <h2>추천 학습 경로</h2>
+  <p class="sub">필요에 따라 골라 읽을 수 있다.</p>
+  <div class="paths">
+    <div class="path"><h3>한 시간만 있다면</h3><p>실험 네 개만 만져 보아도 큰 그림이 잡힌다.</p><div class="steps"><a href="chapters/grader.html#sim-null">빈 에이전트</a><a href="chapters/overfit.html#sim-fuzz">퍼징</a><a href="chapters/better.html#sim-noise">같은 설정 두 번</a><a href="chapters/rollout.html#sim-play">내 검증 장치</a></div></div>
+    <div class="path"><h3>이번 주에 검사를 넣고 싶다면</h3><p>CI에 무엇을 어떤 순서로 넣을지 정한다.</p><div class="steps"><a href="chapters/grader.html">03</a><a href="chapters/overfit.html">05</a><a href="chapters/lock.html">06</a><a href="chapters/rollout.html">11</a></div></div>
+    <div class="path"><h3>모델이나 하네스를 바꾸려 한다면</h3><p>바꾼 것이 정말 나은지 재는 법을 먼저 본다.</p><div class="steps"><a href="chapters/grader.html">03</a><a href="chapters/trace.html">08</a><a href="chapters/better.html">09</a></div></div>
+    <div class="path"><h3>리뷰가 밀려 있다면</h3><p>기계에 넘길 지적과 사람이 볼 것을 나눈다.</p><div class="steps"><a href="chapters/done.html">02</a><a href="chapters/lock.html">06</a><a href="chapters/quality.html">07</a></div></div>
+    <div class="path"><h3>컴파일러가 궁금하다면</h3><p>중간 표현과 pass를 읽고 증명까지 가 본다.</p><div class="steps"><a href="chapters/task.html">01</a><a href="chapters/unit.html">04</a><a href="chapters/overfit.html">05</a><a href="chapters/proof.html">10</a></div></div>
+    <div class="path"><h3>함께 읽으면 좋은 책</h3><p>벤치마크의 통계, 하네스의 구조, 에이전트의 원리를 다룬다.</p><div class="steps"><a href="../eval-methods/">EvalBook ↗</a><a href="../agent-harness/">HarnessBook ↗</a><a href="../coding-agents/">LoopBook ↗</a></div></div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:0;padding-bottom:20px">
+  <h2>이 사이트 사용법</h2>
+  <div class="flow">
+    <div><b>읽는다</b>글은 짧게 썼다. 처음 나오는 낱말은 굵은 글씨로 쓰고 영어 이름을 붙였다.</div>
+    <div><b>짐작한다</b>버튼을 누르기 전에 결과를 먼저 예상해 본다. 틀린 짐작이 오래 남는다.</div>
+    <div><b>끝까지 돌린다</b>슬라이더를 양 끝까지 옮겨 본다. 무너지는 자리에서 원리가 보인다.</div>
+    <div><b>의심한다</b>숫자마다 꼬리표가 있다. 공개 연구인지, 이 책의 실행인지, 모형인지, 재구성인지 보고 읽는다.</div>
+  </div>
+</section>
+</main>
+
+<script src="js/hero.js"></script>
+<script>
+(function () {
+  /* 장 카드의 작은 그림(74×54). 장 slug마다 하나씩, 색 언어의 클래스와 변수를 쓴다 */
+  const ICON = {
+    task: '<rect x="14" y="8" width="46" height="38" rx="5" class="soft-ctx"/><path d="M21 18h20M21 27h30M21 36h14" stroke="var(--ctx)" stroke-width="2.4" stroke-linecap="round"/>',
+    done: '<rect x="12" y="10" width="50" height="30" rx="8" class="f-acc2-soft"/><path d="M24 25l7 7 13-14" fill="none" stroke="var(--accent-2)" stroke-width="3"/><circle cx="58" cy="40" r="8" fill="var(--guard)"/><path d="M58 35.5v5M58 43.5v.6" stroke="var(--bg-elev)" stroke-width="2.2" stroke-linecap="round"/>',
+    grader: '<rect x="10" y="12" width="24" height="30" rx="4" fill="none" stroke="var(--user)" stroke-width="1.8" stroke-dasharray="3 3"/><path d="M38 27h8" stroke="var(--axis)" stroke-width="2"/><rect x="48" y="9" width="7" height="36" rx="2" fill="var(--accent)"/><path d="M61 20l7 7M68 20l-7 7" stroke="var(--guard)" stroke-width="2.4"/>',
+    unit: '<rect x="7" y="17" width="16" height="20" rx="3" class="f-acc-soft"/><rect x="29" y="17" width="16" height="20" rx="3" class="soft-guard"/><rect x="51" y="17" width="16" height="20" rx="3" class="f-acc-soft"/><path d="M23 27h6M45 27h6" stroke="var(--axis)" stroke-width="2"/>',
+    overfit: '<path d="M8 42C20 8 28 44 38 24S56 14 66 12" fill="none" stroke="var(--accent)" stroke-width="2.4"/><g fill="var(--tool)"><circle cx="14" cy="28" r="3.2"/><circle cx="31" cy="33" r="3.2"/><circle cx="50" cy="16" r="3.2"/></g><circle cx="58" cy="37" r="4" fill="var(--guard)"/>',
+    lock: '<rect x="21" y="24" width="32" height="22" rx="5" class="f-acc-soft"/><path d="M28 24v-6a9 9 0 0 1 18 0v6" fill="none" stroke="var(--accent)" stroke-width="3"/><circle cx="37" cy="35" r="3.4" fill="var(--accent)"/>',
+    quality: '<path d="M12 12h24M18 21h26M24 30h28M18 39h20" stroke="var(--ctx)" stroke-width="3" stroke-linecap="round"/><circle cx="55" cy="18" r="8" fill="none" stroke="var(--accent)" stroke-width="2.6"/><path d="M60 24l6 7" stroke="var(--accent)" stroke-width="3"/>',
+    trace: '<path d="M12 27h50" stroke="var(--state)" stroke-width="2"/><g fill="var(--state)"><circle cx="14" cy="27" r="4"/><circle cx="28" cy="27" r="4"/><circle cx="60" cy="27" r="4"/></g><circle cx="44" cy="27" r="7" fill="var(--guard)"/><path d="M58 13C52 7 48 9 45 16" fill="none" stroke="var(--axis)" stroke-width="2"/>',
+    better: '<path d="M37 7v40" stroke="var(--axis)" stroke-width="1.8" stroke-dasharray="3 3"/><path d="M20 19h38M42 36h22" stroke-width="3" stroke="var(--accent-2)"/><circle cx="39" cy="19" r="4.5" fill="var(--user)"/><circle cx="53" cy="36" r="4.5" fill="var(--env)"/>',
+    proof: '<g fill="var(--env)" opacity=".55"><rect x="15" y="9" width="7.5" height="7.5" rx="1.5"/><rect x="15" y="18" width="7.5" height="7.5" rx="1.5"/><rect x="15" y="27" width="7.5" height="7.5" rx="1.5"/><rect x="15" y="36" width="7.5" height="7.5" rx="1.5"/><rect x="24" y="9" width="7.5" height="7.5" rx="1.5"/><rect x="24" y="18" width="7.5" height="7.5" rx="1.5"/><rect x="24" y="27" width="7.5" height="7.5" rx="1.5"/><rect x="24" y="36" width="7.5" height="7.5" rx="1.5"/><rect x="33" y="9" width="7.5" height="7.5" rx="1.5"/><rect x="33" y="18" width="7.5" height="7.5" rx="1.5"/><rect x="33" y="27" width="7.5" height="7.5" rx="1.5"/><rect x="33" y="36" width="7.5" height="7.5" rx="1.5"/><rect x="42" y="9" width="7.5" height="7.5" rx="1.5"/><rect x="42" y="18" width="7.5" height="7.5" rx="1.5"/><rect x="42" y="27" width="7.5" height="7.5" rx="1.5"/><rect x="42" y="36" width="7.5" height="7.5" rx="1.5"/><rect x="51" y="9" width="7.5" height="7.5" rx="1.5"/><rect x="51" y="18" width="7.5" height="7.5" rx="1.5"/><rect x="51" y="27" width="7.5" height="7.5" rx="1.5"/><rect x="51" y="36" width="7.5" height="7.5" rx="1.5"/></g><rect x="42" y="27" width="7.5" height="7.5" rx="1.5" fill="var(--guard)"/>',
+    rollout: '<rect x="8" y="34" width="13" height="12" rx="2" class="f-acc-soft"/><rect x="24" y="26" width="13" height="20" rx="2" class="f-acc-soft"/><rect x="40" y="17" width="13" height="29" rx="2" class="f-acc-soft"/><rect x="56" y="8" width="13" height="38" rx="2" class="soft-env"/>',
+  };
+  const tag = { sim: "실험", anim: "애니메이션", viz: "시각화", game: "게임" };
+  DN.el("chgrid").innerHTML = DN.CHAPTERS.map((c) => `<a class="ch-card" href="chapters/${c.slug}.html"><svg class="ico" viewBox="0 0 74 54" aria-hidden="true">${ICON[c.slug] || ""}</svg><span class="num">CHAPTER ${c.num}</span><h3>${c.title}</h3><p>${c.desc}</p><span class="tags">${c.tags.map((t) => `<span>${tag[t] || t}</span>`).join("")}</span></a>`).join("");
+})();
+</script>
+</body>
+</html>

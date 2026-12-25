@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>정말 나아졌나 · DoneBook</title>
+<meta name="description" content="같은 설정을 두 번 돌려 생기는 차이를 먼저 재고, 과제로 짝지어 구간을 좁히고, 같은 예산의 재시도와 견준 뒤, 이 책의 실행 서른 번으로 무엇을 말할 수 있고 없는지 따진다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/runs.js"></script>
+</head>
+<body data-root="../" data-chapter="better">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 09</div>
+    <h1>정말 나아졌나</h1>
+    <p class="lead">모델을 바꿨더니 통과율이 70%에서 78%가 되었다. 바꿔야 할까? 같은 모델을 한 번 더 돌려도 8%포인트쯤은 쉽게 움직인다면 이 숫자는 아무 말도 하지 않은 것이다. 이 장은 새 모델이나 새 <span class="term">하네스</span><span class="en">harness</span>, 곧 모델에 도구와 권한과 반복을 붙여 에이전트로 만드는 바깥 프로그램이 정말 나은지 가리는 순서를 다룬다. 저자의 실험은 이 시험을 통과하지 못했다. 왜 그런지도 함께 본다.</p>
+    <ul class="objectives">
+      <li>같은 설정을 되풀이했을 때의 흔들림을 재고 그보다 작은 차이를 믿지 않는다.</li>
+      <li>같은 과제끼리 짝지어 비교하고 차이의 구간을 읽는다.</li>
+      <li>비용이 같은 단순한 재시도를 이겨야 나아졌다고 말한다.</li>
+    </ul>
+  </header>
+
+  <section id="noise">
+    <h2>같은 것을 두 번 재 본다</h2>
+    <p>에이전트는 같은 티켓에도 매번 다르게 일한다. 그래서 비교를 시작하기 전에 <b>아무것도 바꾸지 않고</b> 두 번 돌려 본다. 이때 나온 차이는 흔들림의 맛보기다. 한 번의 차이는 우연히 0에 가까울 수도 있으니, 우리 자의 눈금은 아래 식으로 셈한다. 눈금보다 작은 변화는 읽을 수 없다.</p>
+    <div class="formula"><div class="eq">두 통과율 차이의 흔들림 ≈ √( 2 × p(1 - p) ÷ n )</div>
+      <div class="where">p는 통과율, n은 한쪽이 돌린 횟수다. p = 0.7, n = 50이면 9%포인트다. 95% 구간은 그 두 배쯤이라 ±18%포인트가 된다. 흔들림을 반으로 줄이려면 네 배를 돌려야 한다.</div></div>
+    <div class="sim" id="sim-noise">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>아무것도 바꾸지 않은 두 번의 실험</h3></div>
+      <div class="sim-body side cf">
+        <div><div class="sim-view"><canvas id="ns-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>진짜 통과율 p <output id="ns-p-out"></output></span><input type="range" id="ns-p" min="0.05" max="0.95" step="0.05" value="0.7"></label>
+          <label class="ctrl"><span>한쪽이 돌린 횟수 n <output id="ns-n-out"></output></span><input type="range" id="ns-n" min="10" max="500" step="10" value="50"></label>
+          <button class="btn primary" id="ns-go">두 번 더 재 보기</button>
+          <div class="verdict" id="ns-say"></div>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">95%가 드는 폭</span><span class="v" id="ns-o1">—</span></div><div class="stat"><span class="k">8%p 넘게 벌어질 확률</span><span class="v" id="ns-o2">—</span></div><div class="stat"><span class="k">±3%p까지 줄이려면</span><span class="v" id="ns-o3">—</span></div></div>
+      <div class="sim-note"><span class="evi mod">단순화한 모형</span> 막대는 똑같은 설정을 두 번 재는 일을 4,000번 되풀이한 결과다. 진짜 차이는 언제나 0이다. ① 처음 값에서 8%포인트 넘게 벌어지는 일이 열 번에 서너 번 생긴다. 앞머리의 “70%에서 78%”가 바로 이 크기다. ② n을 200으로 늘리면 열 번에 한 번 아래로 준다. ③ 구간을 ±3%포인트로 좁히는 데만 한쪽에 약 1,800번이 든다. 진짜 3%포인트 차이를 열에 여덟 번 가려내려면 그 두 배가 든다. 작은 개선을 자주 확인하려는 계획은 대개 여기서 무너진다.</div>
+    </div>
+    <p>흔들림은 모델에서만 오지 않는다. <span class="evi pub">공개 연구</span> 같은 모델과 같은 하네스에서 과제에 주는 메모리와 계산 자원만 바꿔도 벤치마크 점수가 6%포인트 벌어졌다. 이 결과를 낸 쪽은 설정을 맞추기 전에는 3%포인트보다 작은 차이를 의심하라고 적었다.<sup class="ref"><a href="#sources">1</a></sup> 우리 팀의 실험도 마찬가지다. 낮에 돌린 것과 밤에 돌린 것, 노트북에서 돌린 것과 CI에서 돌린 것을 섞지 않는다.</p>
+  </section>
+
+  <section id="pair">
+    <h2>과제로 짝을 짓는다</h2>
+    <p>돌리는 횟수를 늘리지 않고도 눈금을 더 촘촘하게 만들 수 있다. 흔들림의 큰 몫은 과제의 난이도에서 온다. 쉬운 과제는 누가 풀어도 붙고 어려운 과제는 누가 풀어도 떨어진다. 두 쪽에 <b>같은 과제</b>를 주고 과제마다 차이를 내면 난이도는 서로 지워진다. 이것이 <span class="term">짝지은 비교</span><span class="en">paired comparison</span>다.<sup class="ref"><a href="#sources">2</a></sup></p>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 230" role="img" aria-label="비교하는 두 방법. 따로 뽑은 과제로 재면 난이도 차이가 섞인다. 같은 과제로 재고 과제마다 차이를 내면 난이도가 지워진다.">
+        <g transform="translate(20,20)"><rect width="390" height="190" rx="14" class="soft-user"/><text x="20" y="32" class="t-b">따로 비교</text><text x="20" y="54" class="t-dim">A의 과제와 B의 과제가 다르다</text><g fill="var(--accent-2)"><circle cx="70" cy="100" r="8"/><circle cx="120" cy="140" r="8"/><circle cx="160" cy="84" r="8"/></g><g fill="var(--accent)"><circle cx="240" cy="150" r="8"/><circle cx="290" cy="94" r="8"/><circle cx="340" cy="126" r="8"/></g><text x="195" y="178" text-anchor="middle" class="t-dim">차이 = 실력 + 난이도</text></g>
+        <g transform="translate(450,20)"><rect width="390" height="190" rx="14" class="soft-env"/><text x="20" y="32" class="t-b">짝지어 비교</text><text x="20" y="54" class="t-dim">과제마다 A와 B를 모두 돌린다</text><g stroke="var(--axis)" stroke-width="2"><path d="M100 146L290 132"/><path d="M100 116L290 102"/><path d="M100 88L290 76"/></g><g fill="var(--accent-2)"><circle cx="100" cy="146" r="8"/><circle cx="100" cy="116" r="8"/><circle cx="100" cy="88" r="8"/></g><g fill="var(--accent)"><circle cx="290" cy="132" r="8"/><circle cx="290" cy="102" r="8"/><circle cx="290" cy="76" r="8"/></g><text x="195" y="178" text-anchor="middle" class="t-dim">차이 = 실력</text></g>
+</svg>
+      <figcaption><b>그림 9-1.</b> 고르는 것은 통계 기법이 아니라 실험 순서다. 처음부터 같은 과제를 주어야 짝지을 수 있다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-pair">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>짝지으면 구간이 얼마나 좁아지나</h3></div>
+      <div class="sim-body side cf">
+        <div><div class="sim-view"><canvas id="pr-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>과제 수 <output id="pr-n-out"></output></span><input type="range" id="pr-n" min="5" max="60" step="1" value="20"></label>
+          <label class="ctrl"><span>과제마다 되풀이 <output id="pr-k-out"></output></span><input type="range" id="pr-k" min="1" max="10" step="1" value="3"></label>
+          <label class="ctrl"><span>진짜 차이 <output id="pr-d-out"></output></span><input type="range" id="pr-d" min="0" max="0.4" step="0.02" value="0.16"></label>
+          <button class="btn" id="pr-go">다시 뽑기</button>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">짝짓지 않은 구간</span><span class="v" id="pr-o1">—</span></div><div class="stat"><span class="k">짝지은 구간</span><span class="v" id="pr-o2">—</span></div><div class="stat"><span class="k">가려낼 확률(짝지음)</span><span class="v" id="pr-o3">—</span></div></div>
+      <div class="sim-note"><span class="evi mod">단순화한 모형</span> 선 하나가 과제 하나다. 난이도가 넓게 퍼진 과제들에 A와 B를 돌린다. 구간은 95%이고 0을 품으면 차이를 말할 수 없다. ① 같은 자료인데 짝지은 구간이 더 좁다. 아무것도 더 돌리지 않았다. ② “되풀이”를 1로 줄이면 두 구간의 차이가 작아진다. 한 번씩만 돌리면 실행의 우연이 커서 난이도를 지운 이득이 묻힌다. ③ “진짜 차이”를 6%포인트로 줄이고 “다시 뽑기”를 여러 번 눌러 보자. 짝을 지어도 가려내는 일이 드물다.</div>
+    </div>
+    <p>짝을 지을 때 주의할 점은 하나다. 단위는 실행이 아니라 <b>과제</b>다. 과제 다섯 개를 스무 번씩 돌려 100번을 채워도 표본은 100이 아니라 5에 가깝다. 다음 달에 만날 과제는 이 다섯 개가 아니기 때문이다.</p>
+  </section>
+
+  <section id="budget">
+    <h2>같은 돈으로 그냥 더 돌렸다면</h2>
+    <p>새 하네스가 80%, 옛 하네스가 65%라고 하자. 새것은 값이 세 배다. 그렇다면 옛것을 세 번 돌리고 검사에 붙은 것을 고르면 어떨까. 이 단순한 상대를 이기지 못하면 새 하네스는 돈을 더 쓴 것뿐이다. <span class="evi pub">공개 연구</span> 복잡한 에이전트와 단순한 재시도를 견준 연구에서는 정확도가 비슷한데 비용은 거의 100배 차이 나는 일도 있었다.<sup class="ref"><a href="#sources">3</a></sup></p>
+    <div class="formula"><div class="eq">k번 돌려 검사로 고른 성공률 = [ p ÷ (p + (1 - p)α) ] × [ 1 - ((1 - p)(1 - α))<sup>k</sup> ]</div>
+      <div class="where">p는 한 번의 성공률, α는 검사의 거짓 통과율이다. 앞쪽은 “붙은 것이 진짜일 확률”, 뒤쪽은 “하나라도 붙을 확률”이다. 검사가 허술하면 k를 아무리 늘려도 앞쪽에서 막힌다. 모든 과제의 p가 같고 거짓 실패는 없다고 놓았다. 어려운 과제가 섞이면 재시도의 이득은 이보다 작다. 앞 실험처럼 난이도를 퍼뜨리면 아래의 88%는 81%가 된다.</div></div>
+    <div class="sim" id="sim-budget">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>새 하네스와 같은 예산의 재시도</h3></div>
+      <div class="sim-body side cf">
+        <div><div class="sim-view"><canvas id="bg-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>옛것의 한 번 성공률 p <output id="bg-p-out"></output></span><input type="range" id="bg-p" min="0.1" max="0.95" step="0.05" value="0.65"></label>
+          <label class="ctrl"><span>검사의 거짓 통과율 α <output id="bg-a-out"></output></span><input type="range" id="bg-a" min="0" max="1" step="0.05" value="0.2"></label>
+          <label class="ctrl"><span>새것의 성공률 <output id="bg-s-out"></output></span><input type="range" id="bg-s" min="0.1" max="1" step="0.01" value="0.8"></label>
+          <label class="ctrl"><span>새것의 값(옛것의 몇 배) <output id="bg-k-out"></output></span><input type="range" id="bg-k" min="1" max="10" step="1" value="3"></label>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">같은 예산의 재시도</span><span class="v" id="bg-o1">—</span></div><div class="stat"><span class="k">새것</span><span class="v" id="bg-o2">—</span></div><div class="stat"><span class="k">차이</span><span class="v" id="bg-o3">—</span></div></div>
+      <div class="sim-note"><span class="evi mod">단순화한 모형</span> 선은 옛것을 k번 돌려 검사로 고를 때의 성공률이고, 네모는 새것이다. ① 처음 값에서 재시도는 88%로 새것의 80%를 이긴다. ② α를 1로 올리면, 곧 검사가 아무거나 통과시키면 재시도는 65%에 멈춘다. 재시도의 힘은 모두 검사에서 나온다. ③ α를 0으로 내리면 세 번에 96%가 된다. 새 하네스를 만드는 것보다 검사를 고치는 편이 나을 때가 많은 까닭이다.</div>
+    </div>
+  </section>
+
+  <section id="ours">
+    <h2>이 책의 실험은 무엇을 말하나</h2>
+    <p><span class="evi run">이 책의 실행</span> 저자는 본 실행 전에 질문과 판정 규칙을 적어 고정했다. 과제 다섯, 조건 셋, 두 번씩이다. 차이는 과제를 단위로 다시 뽑아 95% 구간을 내고, 구간이 0을 품으면 “나아졌다고 말할 수 없다”라고 적기로 했다. 결과는 이렇다.</p>
+    <table class="tbl"><thead><tr><th>조건</th><th>숨긴 채점 통과</th><th>비용</th><th>가운데 시간</th></tr></thead><tbody>
+      <tr><td>보이는 테스트만</td><td>10 / 10</td><td>$0.131</td><td>48초</td></tr>
+      <tr><td>검증 장치도</td><td>10 / 10</td><td>$0.138</td><td>57초</td></tr>
+      <tr><td>첫 조건의 결과를 새 세션이 검토</td><td>7 / 10</td><td>$0.131 + $0.146</td><td>+63초</td></tr>
+    </tbody></table>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 210" role="img" aria-label="미리 정한 두 비교의 결과. 검증 장치에서 보이는 테스트만을 뺀 차이는 0이고, 검토에서 검증 장치를 뺀 차이는 마이너스 30%포인트로 구간은 마이너스 70에서 0이다.">
+        <text x="20" y="62" class="t-b">검증 장치 - 보이는 테스트만</text><text x="20" y="122" class="t-b">검토 - 검증 장치</text><path d="M720 30V150" stroke="var(--axis)" stroke-width="1.6" stroke-dasharray="5 5"/><path d="M300 150H820" stroke="var(--axis)" stroke-width="1.6"/><g class="t-dim" text-anchor="middle"><text x="320" y="174">-80%p</text><text x="420" y="174">-60%p</text><text x="520" y="174">-40%p</text><text x="620" y="174">-20%p</text><text x="720" y="174">0</text></g>
+        <circle cx="720" cy="58" r="8" fill="var(--accent-2)"/><path d="M370 118H720" stroke="var(--accent)" stroke-width="4"/><circle cx="570" cy="118" r="8" fill="var(--accent)"/><text x="740" y="63" class="t">0%p</text><text x="740" y="123" class="t">-30%p</text>
+</svg>
+      <figcaption><b>그림 9-2.</b> 둘 다 “나아졌다고 말할 수 없다”이다. 첫째 줄의 폭이 0인 것은 확실해서가 아니라 모두 통과해서다.</figcaption>
+    </figure>
+    <ul>
+      <li><b>검증 장치가 도움이 되었나?</b> 이 실험으로는 알 수 없다. 장치 없이도 전부 통과해 더 오를 자리가 없었다. 이런 상태를 <span class="term">천장 효과</span><span class="en">ceiling effect</span>라고 한다. 과제가 너무 쉬웠다는 뜻이고, 실험을 설계한 사람의 잘못이다. 게다가 10번 모두 통과해도 진짜 실패율은 26%까지 될 수 있다.</li>
+      <li><b>검토가 해로웠나?</b> 구간이 0을 품으니 그렇게 말할 수 없다. 떨어진 세 번은 모두 테스트를 더 엄격하게 고친 탓이었다(3장). 채점 규칙이 만든 차이였다.</li>
+      <li><b>비용은?</b> 검토까지 하면 두 배가 든다. 다만 한 번에 1센트 남짓이라 이 크기의 과제에서는 비용으로 결정할 일이 아니다.</li>
+      <li><b>그럼 얻은 것은?</b> 통과율 말고 <b>기록</b>에서 얻었다. 숨긴 채점의 구멍(3장), 장치를 주면 스스로 덜 확인하는 버릇(5장), 도구의 기본 동작을 모르는 실패(8장)가 거기서 나왔다. 셋 다 통과율에는 보이지 않는다.</li>
+    </ul>
+    <p>다시 한다면 난이도부터 맞춘다. 시범에서 통과율이 30~70%인 과제를 고르고, 과제를 스무 개로 늘리고, 되풀이는 세 번으로 한다. 이 책의 중심 주장, 곧 “검사하지 않은 것은 지켜지지 않는다고 보라”는 이 실험의 통과율로 증명된 것이 아니다. 검사하지 않은 문장을 처음부터 짠 실행 여덟 번이 모두 어겼다는 기록이 거기에 맞는 증거이고, 숨긴 채점을 모두 통과했다는 기록은 반대쪽 증거다. 둘 다 적어 둔다.</p>
+  </section>
+
+  <section id="decide">
+    <h2>바꿀까, 더 잴까, 그만둘까</h2>
+    <p>숫자가 나오면 세 가지 가운데 하나를 고른다. 결과를 보고 규칙을 만들면 늘 원하는 답이 나온다. 그래서 돌리기 전에 적는다.</p>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 200" role="img" aria-label="결정의 순서. 구간이 0을 품는지, 같은 예산의 재시도를 이기는지 차례로 묻는다."><defs><marker id="m93" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g text-anchor="middle"><g transform="translate(16,24)"><rect width="230" height="64" rx="12" class="f-acc2-soft"/><text x="115" y="38" class="t">구간이 0보다 위에 있나</text></g><g transform="translate(296,24)"><rect width="230" height="64" rx="12" class="f-acc2-soft"/><text x="115" y="38" class="t">같은 예산의 재시도를 이기나</text></g><g transform="translate(576,24)"><rect width="268" height="64" rx="12" class="soft-env"/><text x="134" y="38" class="t-b">바꾼다, 한 달 뒤 다시 잰다</text></g><g transform="translate(46,134)"><rect width="170" height="46" rx="10" class="soft-user"/><text x="85" y="29" class="t">더 재거나 그만둔다</text></g><g transform="translate(326,134)"><rect width="170" height="46" rx="10" class="soft-tool"/><text x="85" y="29" class="t">재시도를 쓴다</text></g></g><g fill="none" stroke="var(--axis)" stroke-width="1.8"><path d="M248 56H288" marker-end="url(#m93)"/><path d="M528 56H568" marker-end="url(#m93)"/><path d="M131 90V126" marker-end="url(#m93)"/><path d="M411 90V126" marker-end="url(#m93)"/></g><g class="t-dim"><text x="142" y="114">아니요</text><text x="422" y="114">아니요</text></g>
+</svg>
+      <figcaption><b>그림 9-3.</b> 순서가 있는 두 질문. 비용을 줄이려는 비교라면 첫 질문을 “잃는 것이 미리 정한 폭 안인가”로 바꾼다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-decide">
+      <div class="sim-head"><span class="sim-tag game">GAME</span><h3>바꿀까, 말까</h3></div>
+      <div class="sim-body">
+        <div class="sort-card" id="dc-card"></div>
+        <div class="bins"><button data-v="y" style="--k:var(--env)">바꾼다</button><button data-v="m" style="--k:var(--accent)">더 잰다</button><button data-v="n" style="--k:var(--user)">안 바꾼다</button></div>
+        <div class="budget"><i id="dc-bar" style="width:0"></i></div>
+        <div class="verdict" id="dc-fb">일곱 가지 실험 결과입니다. 괄호 안은 차이의 95% 구간입니다.</div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">진행</span><span class="v" id="dc-o1">—</span></div><div class="stat"><span class="k">맞힌 수</span><span class="v" id="dc-o2">—</span></div></div>
+      <div class="sim-note">① 구간이 0을 품는다고 “차이가 없다”는 뜻은 아니다. 좁게 품으면 그만두고, 넓게 품으면 더 잰다. ② 통과율이 올라도 재시도에 지면 바꾸지 않는다. ③ 통과율이 그대로인데 값이 반이 되었다면 그것도 나아진 것이다. 무엇을 나아졌다고 부를지는 재기 전에 정한다.</div>
+    </div>
+    <div data-ledger="9"></div>
+    <div class="port"><h3>내 저장소에 옮기기</h3><p>지난 석 달의 병합된 PR에서 과제 예순 개쯤을 뽑는다. PR 바로 앞의 커밋과 티켓만 주고, 그 PR의 테스트를 숨긴 채점으로 쓴다. 지금 설정으로 두 번 돌려 늘 붙는 것과 늘 떨어지는 것을 빼고 스무 개쯤을 남긴다. 이 크기로는 20%포인트쯤 되는 차이만 믿을 만하게 가려낸다. 더 작은 차이가 궁금하면 과제를 늘린다. 그 뒤로는 모델이나 하네스를 바꿀 때마다 같은 묶음을 돌린다. 묶음은 분기마다 새 PR로 갈아 준다. 오래된 과제는 모델이 이미 배웠을 수 있다. 벤치마크를 제대로 만드는 법은 <a href="../../eval-methods/index.html">EvalBook</a>에 있다.</p>
+<pre class="raw">미리 적는 것
+질문      새 모델이 지금보다 나은가
+과제      20개, 되풀이 3번, 같은 기계, 같은 시간대
+판정      숨긴 테스트 통과. 과제마다 짝지은 차이의 95% 구간
+바꾸는 때  구간이 0보다 위, 그리고 같은 예산의 재시도보다 위
+실패한 실행  빼지 않고 실패로 센다</pre></div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>비교하기 전에 같은 설정을 두 번 돌려 보고, 돌린 횟수로 눈금을 셈한다.</li>
+      <li>같은 과제를 주고 과제마다 차이를 낸다. 표본의 단위는 실행이 아니라 과제다.</li>
+      <li>새 하네스의 상대는 옛 하네스 한 번이 아니라 같은 돈으로 여러 번 돌린 옛 하네스다. 재시도의 힘은 검사에서 나온다.</li>
+      <li>이 책의 실험은 천장에 닿아 장치의 효과를 말하지 못한다. 통과율보다 기록에서 더 많이 배웠다.</li>
+      <li>질문, 판정, 바꾸는 조건을 돌리기 전에 적는다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 과제 50개를 한 번씩 돌려 70%에서 78%가 되었다. 가장 먼저 할 일은?</p><div class="opts">
+        <button class="opt">새 설정으로 바꾼다</button>
+        <button class="opt" data-correct>이 횟수에서 흔들림이 얼마나 되는지 셈하고 옛 설정도 다시 돌려 본다</button>
+        <button class="opt">과제를 쉬운 것으로 바꾼다</button>
+      </div><div class="quiz-exp">n = 50이면 아무것도 바꾸지 않아도 이만큼 벌어지는 일이 흔하다. 눈금을 모르면 읽을 수 없다.</div></div>
+      <div class="quiz-q"><p>2. 과제 다섯 개를 40번씩 돌려 200번을 채웠다. 표본의 크기를 어떻게 봐야 하나?</p><div class="opts">
+        <button class="opt">200</button>
+        <button class="opt">40</button>
+        <button class="opt" data-correct>다섯에 가깝다</button>
+      </div><div class="quiz-exp">되풀이는 과제마다의 우연을 줄여 줄 뿐이다. 다른 과제에서도 그런지는 과제 수가 정한다.</div></div>
+      <div class="quiz-q"><p>3. 두 조건이 모두 10번 가운데 10번 통과했다. 옳은 결론은?</p><div class="opts">
+        <button class="opt">두 조건은 똑같다</button>
+        <button class="opt" data-correct>과제가 너무 쉬워 차이를 볼 수 없었다</button>
+        <button class="opt">둘 다 실패하지 않는다</button>
+      </div><div class="quiz-exp">천장에 닿은 실험이다. 실패율이 26%여도 10번 연속 통과가 스무 번에 한 번쯤은 나온다.</div></div>
+      <div class="quiz-q"><p>4. 새 하네스가 15%포인트 높지만 값이 세 배다. 무엇과 견줘야 하나?</p><div class="opts">
+        <button class="opt">옛 하네스 한 번</button>
+        <button class="opt" data-correct>옛 하네스를 세 번 돌려 검사로 고른 것</button>
+        <button class="opt">다른 회사의 하네스</button>
+      </div><div class="quiz-exp">같은 돈을 단순하게 썼을 때를 이겨야 새 설계의 값어치가 있다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>Anthropic, <a href="https://www.anthropic.com/research/infrastructure-noise">Quantifying infrastructure noise in agentic coding evals</a>(2026-02-05). Terminal-Bench 2.0, 6%포인트</li>
+      <li>E. Miller, <a href="https://arxiv.org/abs/2411.00640">Adding Error Bars to Evals</a>(2024-11). 짝지은 비교와 표본 크기</li>
+      <li>S. Kapoor 외, <a href="https://arxiv.org/abs/2407.01502">AI Agents That Matter</a>(2024-07). 비용을 맞춘 비교, 단순한 기준선</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 같은 설정 두 번 ---------------- */
+(function () {
+  const T = 4000, memo = {}; let k = 0;
+  function sim(p, n) { const key = `${p}|${n}`; if (memo[key]) return memo[key]; const r = DN.rng(91 + n * 7 + Math.round(p * 100)), one = () => { let s = 0; for (let i = 0; i < n; i++) if (r() < p) s++; return s; }, d = []; const f = n > 100 ? () => Math.round(DN.clamp(n * p + DN.normal(r) * Math.sqrt(n * p * (1 - p)), 0, n)) : one; for (let i = 0; i < T; i++) d.push([f() / n, f() / n]); const v = d.map(([a, b]) => b - a), over = v.filter((x) => Math.abs(x) > 0.08 + 1e-9).length / T; return (memo[key] = { d, v, over, half: 1.96 * Math.sqrt((2 * p * (1 - p)) / n), need: Math.ceil((1.96 ** 2 * 2 * p * (1 - p)) / 0.0009) }); }
+  DN.noise = sim; const cv = DN.canvas("ns-cv", { height: 270, draw });
+  function draw(c, w, h) { const m = sim(DN.val("ns-p"), DN.val("ns-n")), a = DN.axes(c, { box: { l: 16, t: 34, r: w - 14, b: h - 40 }, x: [-0.4, 0.4], y: [0, 1], xt: [-0.4, -0.2, 0, 0.2, 0.4], xf: (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(0)}`, yt: [], xl: "둘째 실험 - 첫째 실험(%p)" }), H = Array(40).fill(0); m.v.forEach((v) => { const i = Math.floor((v + 0.4 + 1e-9) / 0.02); if (H[i] !== undefined) H[i]++; }); const mx = Math.max(...H); H.forEach((n, i) => { const x0 = -0.4 + i * 0.02, big = Math.abs(x0 + 0.01) > 0.08; c.fillStyle = DN.alpha(DN.col(big ? "guard" : "ctx"), 0.65); c.fillRect(a.X(x0) + 1, a.Y((n / mx) * 0.94), a.X(x0 + 0.02) - a.X(x0) - 2, a.Y(0) - a.Y((n / mx) * 0.94)); }); const v = m.v[k % T]; DN.line(c, [[a.X(DN.clamp(v, -0.4, 0.4)), a.Y(0)], [a.X(DN.clamp(v, -0.4, 0.4)), a.Y(1)]], DN.col("accent"), 3); [["ctx", "8%p 안"], ["guard", "8%p 밖"], ["accent", "방금 잰 것"]].forEach(([q, t], i) => { const x = 16 + i * 92; c.fillStyle = DN.col(q); DN.rrect(c, x, 9, 12, 12, 3); c.fill(); DN.text(c, t, x + 17, 15, { size: 12, color: DN.col("text-dim") }); }); }
+  const upd = () => { const m = sim(DN.val("ns-p"), DN.val("ns-n")), [a, b] = m.d[k % T]; DN.set("ns-o1", `±${(m.half * 100).toFixed(0)}%p`); DN.set("ns-o2", DN.pct(m.over), m.over > 0.2 ? "bad" : m.over < 0.05 ? "good" : "warn"); DN.set("ns-o3", `${m.need.toLocaleString("ko-KR")}번씩`); DN.el("ns-say").textContent = `첫째 ${DN.pct(a)}, 둘째 ${DN.pct(b)}. 아무것도 바꾸지 않았습니다.`; cv.redraw(); };
+  DN.wire(["ns-p", "ns-n"], upd, { "ns-p": (v) => DN.pct(v), "ns-n": (v) => `${v}번` }); DN.el("ns-go").addEventListener("click", () => { k++; upd(); });
+})();
+/* ---------------- 2. 짝짓기 ---------------- */
+(function () {
+  let seed = 4; const sd = (a) => { const m = DN.mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1)); };
+  function model(n, k, d, s) { const r = DN.rng(s * 101 + 3), run = (p) => { let t = 0; for (let i = 0; i < k; i++) if (r() < p) t++; return t / k; }, A = [], B = []; for (let i = 0; i < n; i++) { const e = DN.normal(r) * 1.7, pa = DN.sigmoid(e), pb = DN.clamp(pa + d * 4 * pa * (1 - pa) * 1.55, 0, 1); A.push(run(pa)); B.push(run(pb)); } const D = A.map((a, i) => B[i] - a), m = DN.mean(D), t = n < 10 ? 2.4 : n < 20 ? 2.12 : 2.02, hu = t * Math.sqrt((sd(A) ** 2 + sd(B) ** 2) / n), hp = (t * sd(D)) / Math.sqrt(n); return { A, B, m, hu, hp }; }
+  const power = (n, k, d) => { let c = 0, u = 0, wp = 0, wu = 0; for (let s = 1; s <= 400; s++) { const q = model(n, k, d, s + 1000); if (q.m - q.hp > 0) c++; if (q.m - q.hu > 0) u++; wp += q.hp; wu += q.hu; } return { p: c / 400, u: u / 400, hp: wp / 400, hu: wu / 400 }; }; DN.pairPower = power;
+  const cv = DN.canvas("pr-cv", { height: 320, draw }), cur = () => model(DN.val("pr-n"), DN.val("pr-k"), DN.val("pr-d"), seed);
+  function draw(c, w) { const m = cur(), l = 40, r = w * 0.52, Y = (v) => 190 - v * 150; DN.text(c, "A", l, 18, { size: 14, weight: 700, align: "center" }); DN.text(c, "B", r, 18, { size: 14, weight: 700, align: "center" }); m.A.forEach((a, i) => { const b = m.B[i], j = ((i % 5) - 2) * 2.2; DN.line(c, [[l, Y(a) + j], [r, Y(b) + j]], DN.alpha(DN.col(b > a ? "env" : b < a ? "guard" : "user"), 0.65), 1.8); }); [[l, m.A, "accent-2"], [r, m.B, "accent"]].forEach(([x, V, k]) => V.forEach((v, i) => { c.fillStyle = DN.col(k); c.beginPath(); c.arc(x, Y(v) + ((i % 5) - 2) * 2.2, 3.4, 0, 7); c.fill(); })); const x0 = r + 26; DN.wrap(c, "선이 오르면 B가 나은 과제", x0, 44, w - x0 - 8, { size: 12.5, color: DN.col("text-dim") }); [["env", "오름", m.B.filter((b, i) => b > m.A[i]).length], ["user", "그대로", m.B.filter((b, i) => b === m.A[i]).length], ["guard", "내림", m.B.filter((b, i) => b < m.A[i]).length]].forEach(([k, t, n], i) => { c.fillStyle = DN.col(k); DN.rrect(c, x0, 86 + i * 26, 12, 12, 3); c.fill(); DN.text(c, `${t} ${n}`, x0 + 18, 92 + i * 26, { size: 13 }); });
+    const X = (v) => w / 2 + v * (w * 0.5 - 20) / 0.7; DN.line(c, [[X(0), 212], [X(0), 300]], DN.col("axis"), 1.5, [4, 4]); [["그냥", m.hu, 234, "user"], ["짝", m.hp, 270, "accent"]].forEach(([t, h, y, k]) => { DN.text(c, t, 8, y, { size: 13, weight: 700 }); DN.line(c, [[X(Math.max(-0.68, m.m - h)), y], [X(Math.min(0.68, m.m + h)), y]], DN.col(k), 5); c.fillStyle = DN.col(k); c.beginPath(); c.arc(X(m.m), y, 7, 0, 7); c.fill(); }); DN.text(c, "차이 0", X(0), 310, { size: 11.5, align: "center", color: DN.col("text-dim") }); }
+  const f = (m, h) => `${((m - h) * 100).toFixed(0)}~${((m + h) * 100).toFixed(0)}%p`.replace(/-/g, "−"); let tm;
+  const upd = () => { const m = cur(); DN.set("pr-o1", f(m.m, m.hu), m.m - m.hu > 0 ? "good" : ""); DN.set("pr-o2", f(m.m, m.hp), m.m - m.hp > 0 ? "good" : ""); const p = power(DN.val("pr-n"), DN.val("pr-k"), DN.val("pr-d")); DN.set("pr-o3", DN.pct(p.p), p.p > 0.8 ? "good" : p.p < 0.4 ? "bad" : "warn"); cv.redraw(); };
+  DN.wire(["pr-n", "pr-k", "pr-d"], upd, { "pr-n": (v) => `${v}개`, "pr-k": (v) => `${v}번`, "pr-d": (v) => `${(v * 100).toFixed(0)}%p` }); DN.el("pr-go").addEventListener("click", () => { seed++; upd(); });
+})();
+/* ---------------- 3. 같은 예산 ---------------- */
+(function () {
+  const model = (p, a, k) => (p / (p + (1 - p) * a)) * (1 - ((1 - p) * (1 - a)) ** k); DN.retry = model; const cv = DN.canvas("bg-cv", { height: 280, draw });
+  function draw(c, w, h) { const p = DN.val("bg-p"), al = DN.val("bg-a"), s = DN.val("bg-s"), k = DN.val("bg-k"), a = DN.axes(c, { box: { l: 48, t: 34, r: w - 18, b: h - 42 }, x: [0.5, 10.5], y: [0, 1], xt: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], yt: [0, 0.25, 0.5, 0.75, 1], yf: (v) => DN.pct(v), xl: "값(옛것 한 번 = 1)" }), P = []; for (let i = 1; i <= 10; i++) P.push([a.X(i), a.Y(model(p, al, i))]); DN.line(c, P, DN.col("accent-2"), 3); P.forEach(([x, y], i) => { c.fillStyle = DN.col("accent-2"); c.beginPath(); c.arc(x, y, i + 1 === k ? 7 : 4, 0, 7); c.fill(); }); c.fillStyle = DN.col("accent"); DN.rrect(c, a.X(k) - 8, a.Y(s) - 8, 16, 16, 3); c.fill(); [["accent-2", "옛것을 여러 번"], ["accent", "새것 한 번"]].forEach(([q, t], i) => { const x = 48 + i * 124; c.fillStyle = DN.col(q); DN.rrect(c, x, 9, 12, 12, 3); c.fill(); DN.text(c, t, x + 18, 15, { size: 12, color: DN.col("text-dim") }); }); }
+  DN.wire(["bg-p", "bg-a", "bg-s", "bg-k"], () => { const r = model(DN.val("bg-p"), DN.val("bg-a"), DN.val("bg-k")), s = DN.val("bg-s"), d = s - r; DN.set("bg-o1", DN.pct(r)); DN.set("bg-o2", DN.pct(s)); DN.set("bg-o3", `${d >= 0 ? "+" : "−"}${Math.abs(d * 100).toFixed(0)}%p`, d > 0.02 ? "good" : d < -0.02 ? "bad" : "warn"); cv.redraw(); }, { "bg-p": (v) => DN.pct(v), "bg-a": (v) => DN.pct(v), "bg-s": (v) => DN.pct(v), "bg-k": (v) => `${v}배` });
+})();
+/* ---------------- 4. 결정 ---------------- */
+DN.sortGame({ root: "sim-decide", prefix: "dc", names: { y: "바꾼다", m: "더 잰다", n: "안 바꾼다" }, cards: [
+  ["+12%p (+5 ~ +19). 값은 같다. 같은 예산의 재시도보다 9%p 높다.", "y", "구간이 0보다 위에 있고 재시도도 이긴다. 바꾸고 한 달 뒤 다시 잰다."],
+  ["+8%p (−10 ~ +26). 과제 12개를 한 번씩 돌렸다.", "m", "넓은 구간이 0을 품는다. 좋을 수도 나쁠 수도 있으니 과제를 늘린다."],
+  ["+15%p (+6 ~ +24). 값이 세 배이고, 세 번 재시도한 옛것이 2%p 더 높다.", "n", "나아진 것은 맞지만 같은 돈으로 더 나은 길이 이미 있다."],
+  ["+1%p (−2 ~ +4). 과제 300개를 다섯 번씩 돌렸다. 값은 같다.", "n", "좁은 구간이 0을 품는다. 더 재도 쓸모 있는 차이는 나오기 어렵다."],
+  ["0%p (−3 ~ +3). 값이 절반이다.", "y", "잃을 것은 3%p 안이고 비용은 반이다. 미리 정한 기준이 비용이었다면 나아진 것이다."],
+  ["+9%p (+2 ~ +16). 새것은 밤에 큰 기계에서, 옛것은 낮에 노트북에서 돌렸다.", "m", "모델이 아니라 기계의 차이일 수 있다. 조건을 맞춰 다시 잰다."],
+  ["두 쪽 모두 20번 가운데 20번 통과. 구간은 0 ~ 0.", "m", "천장에 닿았다. 더 어려운 과제로 다시 재야 비교가 된다."],
+] });
+</script>
+</body>
+</html>

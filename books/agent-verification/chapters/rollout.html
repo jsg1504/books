@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>팀 도입 순서와 비용 · DoneBook</title>
+<meta name="description" content="검사를 들이는 순서가 반년 뒤의 결과를 어떻게 바꾸는지, 검사 하나가 제값을 하는지, 언제부터 병합을 막을지 계산하고 내 저장소의 검증 장치를 설계한다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/plan.js"></script>
+<style>
+.gl-q { width: 100%; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); padding: 10px 14px; font: inherit; margin-bottom: 12px; } @media (min-width: 860px) { #gloss { grid-template-columns: 1fr 1fr; } }
+#or-b, #co-b { display: flex; flex-wrap: wrap; gap: 8px; } #or-b button { padding: 7px 12px; font-size: 14px; } #or-b button[disabled] { opacity: .55; }
+#pl-out ol { margin: 0; padding-left: 22px; } #pl-out li { margin: 7px 0; } #pl-out small { color: var(--text-dim); display: block; font-size: 13.5px; } #pl-txt { white-space: pre-wrap; margin: 12px 0 0; }
+</style>
+</head>
+<body data-root="../" data-chapter="rollout">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 11</div>
+    <h1>팀 도입 순서와 비용</h1>
+    <p class="lead">앞의 열 장에서 검사를 열한 줄 모았다. 월요일에 모두 켜면 어떻게 될까? 금요일쯤 누군가 “급하니 이번만”이라며 끈다. 검사는 한꺼번에 들이는 것이 아니라 순서대로 들이고, 막기 전에 지켜보고, 값을 못 하면 치운다. 이 장은 그 순서와 값을 정하고, 마지막에 당신의 저장소에 맞는 계획을 하나 만든다.</p>
+    <ul class="objectives">
+      <li>어떤 검사를 먼저 들일지 이유를 대고 정한다.</li>
+      <li>검사가 아낀 시간과 쓰는 시간을 견주어 남길지 치울지 정한다.</li>
+      <li>관찰에서 강제로 넘어가는 조건을 숫자로 적는다.</li>
+    </ul>
+  </header>
+
+  <section id="order">
+    <h2>무엇부터 들일까</h2>
+    <p>순서를 정하는 질문은 셋이다. <b>준비가 얼마나 드나. 잡는 문제가 얼마나 아픈가. 다른 검사가 여기에 기대는가.</b> 셋째가 자주 잊힌다. 검사를 에이전트가 고칠 수 있으면 나머지 검사의 결과도 믿기 어렵다. 그래서 대개 가장 싸고 가장 덜 신나는 “잠그기”가 맨 앞에 온다.</p>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 240" role="img" aria-label="도입의 네 계단. 첫 주에는 잠그고 대조한다. 첫 달에는 채점기를 점검하고 구조를 검사한다. 둘째 달에는 숨긴 테스트와 퍼징을 들인다. 그 뒤에 judge와 증명을 필요한 곳에만 붙인다.">
+        <g transform="translate(20,150)"><rect width="196" height="76" rx="12" class="f-acc-soft"/><text x="16" y="31" class="t-b">첫 주</text><text x="16" y="54" class="t">잠그기, 보고 대조</text></g><g transform="translate(228,106)"><rect width="196" height="120" rx="12" class="f-acc-soft"/><text x="16" y="31" class="t-b">첫 달</text><text x="16" y="54" class="t">채점기 점검</text><text x="16" y="76" class="t">구조, 의존성</text></g><g transform="translate(436,62)"><rect width="196" height="164" rx="12" class="f-acc-soft"/><text x="16" y="31" class="t-b">둘째 달</text><text x="16" y="54" class="t">숨긴 테스트, 퍼징</text><text x="16" y="76" class="t">단위별 검사</text><text x="16" y="98" class="t">실패를 검사로</text></g><g transform="translate(644,18)"><rect width="196" height="208" rx="12" class="soft-user"/><text x="16" y="31" class="t-b">필요한 곳만</text><text x="16" y="54" class="t">보정한 judge</text><text x="16" y="76" class="t">전수 검사, 증명</text></g>
+</svg>
+      <figcaption><b>그림 11-1.</b> 계단마다 앞 계단에 기댄다. 마지막 계단은 모든 팀이 오를 필요가 없다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-order">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>일곱 검사를 들이는 순서 짜기</h3></div>
+      <div class="sim-body">
+        <div class="ctrl"><span>누르는 차례대로 들인다</span><div id="or-b"></div></div>
+        <div class="btns" style="margin:12px 0"><button class="btn" id="or-u">하나 빼기</button><button class="btn" id="or-c">비우기</button><button class="btn primary" id="or-a">가장 나은 순서 보기</button></div>
+        <div class="sim-controls row"><label class="ctrl"><span>한 주에 들어오는 PR <output id="or-n-out"></output></span><input type="range" id="or-n" min="5" max="100" step="5" value="20"></label><label class="ctrl"><span>준비에 쓸 수 있는 날(한 주) <output id="or-d-out"></output></span><input type="range" id="or-d" min="0.5" max="3" step="0.5" value="1"></label></div>
+        <div class="sim-view"><canvas id="or-cv"></canvas></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">내 순서의 반년 뒤</span><span class="v" id="or-o1">—</span></div><div class="stat"><span class="k">가장 나은 순서</span><span class="v" id="or-o2">—</span></div><div class="stat"><span class="k">본전을 찾는 주</span><span class="v" id="or-o3">—</span></div></div>
+      <div class="sim-note"><span class="evi mod">단순화한 모형</span> 값은 “줄어든 손실 - 검사에 드는 시간 - 준비 시간”을 26주 동안 더한 것이다. 문제가 생기는 빈도와 아픈 정도는 저자가 정한 가정이다. ① “가장 나은 순서”를 누르면 잠그기가 맨 앞, judge가 맨 뒤에 온다. ② 거꾸로 judge부터 넣고 잠그기를 끝에 두면 같은 일곱 개인데 반년 뒤의 이득이 3분의 1도 되지 않는다. ③ PR을 5개로 줄이면 가장 나은 순서도 손해다. 작은 저장소는 일곱 개를 다 들일 까닭이 없다.</div>
+    </div>
+  </section>
+
+  <section id="cost">
+    <h2>검사도 월급을 받는다</h2>
+    <p>검사는 공짜가 아니다. 기계 값은 대개 작다. 비싼 것은 사람의 시간이다. PR마다 결과를 읽는 몇 분, 그리고 <b>잘못 막힌 PR을 풀어 주는 시간</b>이 든다. 다행히 셈은 한 줄이면 된다.</p>
+    <div class="formula"><div class="eq">한 주의 이득 = 막은 손실 - PR 수 × ( 읽는 시간 + 거짓 실패율 × 푸는 시간 )</div>
+      <div class="where">준비에 든 시간을 이 값으로 나누면 본전을 찾는 주가 나온다. 이득이 0보다 작으면 본전은 오지 않는다. 그 검사는 치우거나 거짓 실패를 줄인다.</div></div>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 190" role="img" aria-label="judge 하나의 한 주. 아끼는 시간은 약 91분이다. 쓰는 시간은 결과를 읽는 40분과 잘못 막힌 PR을 푸는 38분이다. 남는 것은 약 12분이다. 준비에 든 나흘을 갚으려면 약 세 해가 걸린다.">
+        <text x="20" y="52" class="t-b">아끼는 시간</text><rect x="150" y="30" width="534" height="36" rx="8" class="soft-env"/><text x="417" y="53" text-anchor="middle" class="t">읽기 어려운 코드를 미리 고쳐 91분</text>
+        <text x="20" y="112" class="t-b">쓰는 시간</text><rect x="150" y="90" width="240" height="36" rx="8" class="soft-user"/><text x="270" y="113" text-anchor="middle" class="t">결과 읽기 40분</text><rect x="392" y="90" width="230" height="36" rx="8" class="soft-guard"/><text x="507" y="113" text-anchor="middle" class="t">헛막음 풀기 38분</text>
+        <text x="634" y="113" class="t-b">남는 것 12분</text><text x="150" y="162" class="t-dim">준비에 든 나흘(1,920분)을 12분씩 갚으면 약 세 해가 걸린다</text>
+</svg>
+      <figcaption><b>그림 11-2.</b> 한 주에 PR 20개일 때 보정한 judge의 셈. 읽는 시간만큼이 거짓 실패를 푸는 데 든다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-cost">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>이 검사는 제값을 하나</h3></div>
+      <div class="sim-body">
+        <div class="ctrl"><span>켜 둔 검사</span><div id="co-b"></div></div>
+        <div class="sim-controls row"><label class="ctrl"><span>한 주에 들어오는 PR <output id="co-n-out"></output></span><input type="range" id="co-n" min="5" max="200" step="5" value="20"></label><label class="ctrl"><span>틀린 계산 하나의 값(보통의 몇 배) <output id="co-s-out"></output></span><input type="range" id="co-s" min="1" max="10" step="1" value="1"></label></div>
+        <div class="sim-view"><canvas id="co-cv"></canvas></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">검사가 없을 때의 손실</span><span class="v" id="co-o1">—</span></div><div class="stat"><span class="k">남은 손실 + 검사 비용</span><span class="v" id="co-o2">—</span></div><div class="stat"><span class="k">가장 덜 버는 검사</span><span class="v" id="co-o3">—</span></div></div>
+      <div class="sim-note"><span class="evi mod">단순화한 모형</span> 초록 막대는 그 검사가 한 주에 막아 주는 손실, 회색 막대는 그 검사에 드는 시간이다. 그 검사 하나만 껐을 때와 견준 값이다. ① 아홉을 모두 켠 처음 값에서 judge는 1.5시간을 아끼고 1.3시간을 쓴다. 준비한 나흘을 갚는 데 약 세 해가 걸린다. ② “구조와 의존성 검사”를 끄면 judge의 초록 막대가 길어진다. 검사끼리는 서로의 몫을 나눠 가진다. ③ 틀린 계산의 값을 열 배로 올리면 퍼징이 가장 긴 막대가 되고 채점기 점검과 잠그기가 뒤를 잇는다. 증명도 0.6시간에서 5.5시간으로 는다. 돈이나 권한을 다루는 저장소의 모습이다.</div>
+    </div>
+    <p>모형의 숫자는 저자의 짐작이니 당신의 것으로 바꿔야 한다. 가장 구하기 쉬운 것은 지난 분기에 되돌린 PR의 수와 그때 든 시간이다. 두 숫자만 있어도 순서는 대개 정해진다.</p>
+  </section>
+
+  <section id="observe">
+    <h2>막기 전에 지켜본다</h2>
+    <p>새 검사는 처음에 옳은 것까지 막는다. 이 책의 검사도 그랬다. <span class="evi run">이 책의 실행</span> 검토를 맡은 세션 열 가운데 셋이 테스트 실행기를 <b>더 엄격하게</b> 고쳤는데, “테스트는 그대로여야 한다”는 저자의 규칙이 셋을 모두 떨어뜨렸다(3장). 이 규칙이 팀의 병합을 막고 있었다면 사흘 만에 꺼졌을 것이다.</p>
+    <p>헛경보가 잦으면 사람은 진짜 경보도 넘긴다. <span class="term">거짓 경보 피로</span><span class="en">alert fatigue</span>다. <span class="evi pub">공개 연구</span> 구글은 2016년에 통과하던 테스트가 실패로 바뀐 일의 약 84%에 불안정한 테스트가 얽혀 있었다고 적었다. 그래서 진짜 실패까지 무시하는 일이 흔하다고도 했다.<sup class="ref"><a href="#sources">1</a></sup> 그러니 새 검사는 <span class="term">관찰 모드</span><span class="en">observe mode</span>로 시작한다. 결과를 적되 막지 않는다. 헛경보의 까닭을 하나씩 없앤 뒤에 막는다.</p>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 190" role="img" aria-label="검사의 세 상태. 관찰하고, 조건을 넘으면 강제하고, 헛경보가 늘면 다시 관찰로 돌리고, 제값을 못 하면 치운다."><defs><marker id="m113" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g text-anchor="middle"><g transform="translate(20,58)"><rect width="200" height="72" rx="12" class="soft-user"/><text x="100" y="31" class="t-b">관찰</text><text x="100" y="53" class="t-dim">적기만 한다</text></g><g transform="translate(330,58)"><rect width="200" height="72" rx="12" class="f-acc-soft"/><text x="100" y="31" class="t-b">강제</text><text x="100" y="53" class="t-dim">병합을 막는다</text></g><g transform="translate(640,58)"><rect width="200" height="72" rx="12" class="soft-guard"/><text x="100" y="31" class="t-b">치움</text><text x="100" y="53" class="t-dim">까닭을 적고 지운다</text></g><text x="275" y="44" class="t-dim">헛막음이 드물다</text><text x="275" y="170" class="t-dim">헛막음이 늘었다</text><text x="585" y="84" class="t-dim">손해다</text></g>
+        <g fill="none" stroke="var(--axis)" stroke-width="1.8"><path d="M190 56C220 50 300 50 344 56" marker-end="url(#m113)"/><path d="M344 132C300 156 220 156 176 134" marker-end="url(#m113)"/><path d="M532 98H632" marker-end="url(#m113)"/></g>
+</svg>
+      <figcaption><b>그림 11-3.</b> 되돌아가는 화살표가 있어야 앞으로 갈 수 있다. 끄는 길이 없는 검사는 몰래 꺼진다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-observe">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>몇 주를 지켜보고 막을까</h3></div>
+      <div class="sim-body side cf">
+        <div><div class="sim-view"><canvas id="ob-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>관찰하는 주 <output id="ob-w-out"></output></span><input type="range" id="ob-w" min="0" max="10" step="1" value="0"></label>
+          <label class="ctrl"><span>처음의 거짓 실패율 <output id="ob-f-out"></output></span><input type="range" id="ob-f" min="0.02" max="0.5" step="0.02" value="0.3"></label>
+          <label class="ctrl"><span>진짜 문제가 있는 PR <output id="ob-p-out"></output></span><input type="range" id="ob-p" min="0.02" max="0.3" step="0.02" value="0.06"></label>
+          <div class="verdict" id="ob-say"></div>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">12주 동안 막은 진짜 문제</span><span class="v" id="ob-o1">—</span></div><div class="stat"><span class="k">헛막힌 PR</span><span class="v" id="ob-o2">—</span></div><div class="stat"><span class="k">끝날 때 검사를 무시하는 비율</span><span class="v" id="ob-o3">—</span></div></div>
+      <div class="sim-note"><span class="evi mod">단순화한 모형</span> 한 주에 PR 50개가 들어온다. 붉은 선은 거짓 실패율, 파란 선은 사람들이 검사 결과를 무시하는 비율이다. 관찰하는 동안에는 까닭을 고쳐 거짓 실패율이 한 주에 45%씩, 막은 뒤에는 10%씩 준다고 놓았다. ① 처음부터 막으면 12주 동안 101개가 헛막히고, 끝날 때 결과의 73%를 무시한다. 막은 진짜 문제는 10개다. ② 4주를 지켜보고 막으면 헛막음이 7개로 줄고 진짜는 15개를 막는다. 늦게 시작했는데 더 많이 막았다. 지켜보기만 하고 고치지 않으면 이 이득은 없다. ③ 10주를 지켜보면 막는 일이 너무 늦어 5개에 그친다. 관찰에도 끝나는 날이 있어야 한다.</div>
+    </div>
+    <p>관찰은 쉽게 만들 수 있다. 검사를 CI에 넣되 필수 검사로 지정하지 않으면 된다(6장). 대신 넘어가는 조건을 처음부터 적는다. “최근 PR 100개에서 헛막음이 2개 이하면 다음 월요일부터 막는다.” PR이 적어 100개를 모으는 데 몇 달이 걸리는 저장소라면 “4주 동안 헛막음 0개”처럼 적는다. 날짜가 없는 관찰은 영원히 관찰로 남는다.</p>
+  </section>
+
+  <section id="play">
+    <h2>내 저장소의 검증 장치</h2>
+    <p>이제 모두 모아 보자. 저장소의 사정을 넣으면 반년 동안 이득인 검사만 골라 차례를 매긴다. 결과는 정답이 아니라 팀 회의에 들고 갈 초안이다.</p>
+    <div class="sim" id="sim-play">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>검증 장치 설계하기</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row"><label class="ctrl"><span>한 주에 들어오는 PR <output id="pl-n-out"></output></span><input type="range" id="pl-n" min="5" max="200" step="5" value="20"></label><label class="ctrl"><span>준비에 쓸 수 있는 날(한 주) <output id="pl-d-out"></output></span><input type="range" id="pl-d" min="0.5" max="3" step="0.5" value="1"></label><div class="ctrl"><span>틀리면</span><div class="seg" id="pl-s"><button data-v="1" class="on">고치면 된다</button><button data-v="5">돈이나 권한이 걸린다</button></div></div><div class="ctrl"><span>입력의 범위</span><div class="seg" id="pl-w"><button data-v="0" class="on">넓다</button><button data-v="1">좁다</button></div></div></div>
+        <div class="sim-view"><canvas id="pl-cv"></canvas></div>
+        <div id="pl-out" style="margin-top:14px"></div>
+        <pre class="raw" id="pl-txt"></pre>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">들일 검사</span><span class="v" id="pl-o1">—</span></div><div class="stat"><span class="k">반년 뒤의 이득</span><span class="v" id="pl-o2">—</span></div><div class="stat"><span class="k">막지 못하고 남는 손실</span><span class="v" id="pl-o3">—</span></div></div>
+      <div class="sim-note"><span class="evi mod">단순화한 모형</span> 앞의 두 실험과 같은 모형이다. ① PR이 한 주에 5개면 검사 둘로 끝난다. 잠그기와 구조 검사다. ② 같은 5개라도 돈이 걸리면 퍼징이 앞자리로 온다. 이때 잠그기를 먼저 두어도 이득은 거의 같으니 잠그기부터 해도 된다. ③ “좁다”를 고르면 전수 검사가 앞자리로 올라온다. 준비가 하루로 줄기 때문이다. ④ 어떤 설정에서도 남는 손실은 0이 되지 않는다. 그 몫은 사람의 리뷰가 맡는다.</div>
+    </div>
+  </section>
+
+  <section id="end">
+    <h2>끝까지 남는 것</h2>
+    <p>첫 장의 PR로 돌아가자. 테스트는 초록이고 보고는 자신 있었다. 그때 우리가 가진 검사는 한 줄이었고 에이전트도 그것을 고칠 수 있었다. 지금은 열두 줄이다.</p>
+    <div data-ledger="11"></div>
+    <p>표에서 볼 곳은 마지막 칸이다. “에이전트도 고친다”는 첫 줄뿐이다. 이 책의 주장을 한 줄로 줄이면 그 칸을 바꾸라는 말이다.</p>
+    <p>저자가 말할 수 없는 것도 적어 둔다. <span class="evi run">이 책의 실행</span> 이 책의 실험에서 검증 장치는 통과율을 올리지 못했다. 장치 없이도 모두 통과했기 때문이다(9장). 얻은 것은 다른 데서 나왔다. 티켓에 적었지만 검사하지 않은 문장 하나를, 처음부터 짠 실행 여덟 번이 모두 어겼다. 장치도 이것을 보지 못했다. 우리는 검토를 맡은 실행의 기록과 새로 만든 검사로 알았다. 작은 과제, 모델 하나, 실행 서른 번의 이야기다. 당신의 저장소에서는 당신이 재야 한다.</p>
+    <div class="port"><h3>내 저장소에 옮기기</h3><p>이번 주에 할 일은 셋이면 된다. 셋 다 하루가 걸리지 않는다.</p>
+<pre class="raw">월  테스트, CI 설정, 소유자 파일의 변경에 사람의 승인을 요구한다
+화  일부러 고장 낸 변경을 CI에 넣어 본다. 초록이면 거기가 구멍이다
+    티켓마다 만든 완료 검사에는 빈 변경도 넣는다. 그것이 붙어도 구멍이다
+수  최근 에이전트 PR 열 개의 보고와 실제 기록을 나란히 읽는다
+다음  가장 많이 나온 어긋남 하나를 검사로 옮기고, 4주 동안 지켜본다
+분기마다  검사마다 막은 것과 헛막은 것을 세고, 손해인 것은 치운다</pre></div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>순서는 준비 비용, 문제의 아픔, 다른 검사가 기대는 정도로 정한다. 잠그기가 맨 앞이다.</li>
+      <li>검사의 비용은 대부분 사람의 시간이다. 거짓 실패가 많은 검사는 이득을 스스로 깎는다.</li>
+      <li>새 검사는 관찰로 시작하고, 강제로 넘어가는 조건과 날짜를 처음에 적는다.</li>
+      <li>작은 저장소에는 두세 개면 충분하다. 손해인 검사는 까닭을 적고 치운다.</li>
+      <li>검사가 막지 못하는 몫은 언제나 남는다. 무엇이 남았는지 아는 것까지가 검증이다.</li>
+    </ol>
+  </section>  <section id="glossary">
+    <h2>용어집</h2>
+    <p>책에 나온 낱말을 모았다. 이름을 누르면 그 말을 설명한 장으로 간다.</p>
+    <input class="gl-q" id="gl-q" type="search" placeholder="낱말 찾기" aria-label="용어 찾기">
+    <div class="gloss" id="gloss"></div>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>종합 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 에이전트가 “모든 테스트 통과”라고 보고했다. 가장 먼저 볼 것은?</p><div class="opts">
+        <button class="opt">커밋 메시지의 길이</button>
+        <button class="opt" data-correct>테스트와 CI 설정이 함께 바뀌었는지</button>
+        <button class="opt">사용한 모델의 이름</button>
+      </div><div class="quiz-exp">통과의 뜻은 검사가 그대로일 때만 살아 있다(2장).</div></div>
+      <div class="quiz-q"><p>2. 새로 만든 채점기를 믿어도 되는지 알아보는 가장 싼 방법은?</p><div class="opts">
+        <button class="opt">좋은 모델로 돌려 본다</button>
+        <button class="opt" data-correct>아무것도 고치지 않은 결과를 넣어 본다</button>
+        <button class="opt">테스트 수를 두 배로 늘린다</button>
+      </div><div class="quiz-exp">빈 답이 합격하면 나머지 점수도 뜻이 없다(3장).</div></div>
+      <div class="quiz-q"><p>3. 세 단계를 거친 마지막 출력이 틀렸다. 원인을 가장 빨리 찾게 해 주는 것은?</p><div class="opts">
+        <button class="opt">마지막 출력을 통째로 비교하는 테스트</button>
+        <button class="opt">재시도</button>
+        <button class="opt" data-correct>단계마다 자기 일만 보는 검사</button>
+      </div><div class="quiz-exp">처음 실패한 단계가 바로 드러난다(4장).</div></div>
+      <div class="quiz-q"><p>4. 보이는 예 여덟 개를 모두 맞힌 구현이 곱하는 수가 2, 4, 8일 때만 시프트로 바꾼다. 무엇이 잡나?</p><div class="opts">
+        <button class="opt">원본과 답을 견주는 비교 시험</button>
+        <button class="opt" data-correct>예에 없는 상수 16을 넣고 곱셈이 사라졌는지 보기</button>
+        <button class="opt">같은 예를 다시 돌리기</button>
+      </div><div class="quiz-exp">답은 원본과 같아서 비교 시험으로는 보이지 않는다. 할 일을 했는지는 따로 묻는다(4장, 5장).</div></div>
+      <div class="quiz-q"><p>5. 필수 검사가 “건너뜀”으로 끝났다. GitHub에서는 어떻게 되나?</p><div class="opts">
+        <button class="opt">병합이 막힌다</button>
+        <button class="opt" data-correct>통과한 것으로 친다</button>
+        <button class="opt">관리자에게 묻는다</button>
+      </div><div class="quiz-exp">건너뛴 작업은 성공으로 보고된다. 조건으로 검사를 건너뛰게 만들면 문이 열린다(6장).</div></div>
+      <div class="quiz-q"><p>6. judge의 재현율이 99%다. 켜도 되나?</p><div class="opts">
+        <button class="opt">된다</button>
+        <button class="opt">안 된다. 99%는 너무 낮다</button>
+        <button class="opt" data-correct>아직 모른다. 멀쩡한 것에도 경보를 울리는지 봐야 한다</button>
+      </div><div class="quiz-exp">모두에 경보를 울리면 재현율은 100%다. 헛경보 비율과 함께 본다(7장).</div></div>
+      <div class="quiz-q"><p>7. 실패 기록을 읽을 때 찾을 것은?</p><div class="opts">
+        <button class="opt">마지막 오류 메시지</button>
+        <button class="opt" data-correct>처음 어긋난 단계</button>
+        <button class="opt">가장 긴 출력</button>
+      </div><div class="quiz-exp">뒤의 실패는 대개 앞의 어긋남이 낳은 결과다(8장).</div></div>
+      <div class="quiz-q"><p>8. 두 하네스가 스무 번 모두 통과했다. 결론은?</p><div class="opts">
+        <button class="opt">둘은 같다</button>
+        <button class="opt">비싼 쪽이 낫다</button>
+        <button class="opt" data-correct>과제가 쉬워 비교가 되지 않았다</button>
+      </div><div class="quiz-exp">천장 효과다. 통과율이 가운데쯤인 과제로 다시 잰다(9장).</div></div>
+      <div class="quiz-q"><p>9. 증명기가 통과시킨 명세의 전제에 맞는 입력이 하나도 없다. 이 증명은?</p><div class="opts">
+        <button class="opt">가장 강한 증명이다</button>
+        <button class="opt" data-correct>아무것도 말하지 않는다</button>
+        <button class="opt">32비트에서만 옳다</button>
+      </div><div class="quiz-exp">어길 수 없는 문장은 무엇이든 증명된다(10장).</div></div>
+      <div class="quiz-q"><p>10. 헛경보가 30%인 새 검사가 있다. 가장 나은 시작은?</p><div class="opts">
+        <button class="opt">바로 필수 검사로 만든다</button>
+        <button class="opt">쓰지 않는다</button>
+        <button class="opt" data-correct>기간과 조건을 정해 지켜보며 헛경보를 줄인다</button>
+      </div><div class="quiz-exp">처음부터 막으면 사람들이 결과를 무시하는 법부터 배운다(11장).</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>J. Micco, <a href="https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html">Flaky Tests at Google and How We Mitigate Them</a>(2016-05). 통과에서 실패로 바뀐 일의 약 84%</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+const PL = DN.plan, GK = Object.keys(PL.GATES), H = (v) => `${v < 0 ? "−" : ""}${Math.abs(v) >= 100 ? Math.round(Math.abs(v)).toLocaleString("ko-KR") : Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0)}시간`;
+/* ---------------- 1. 순서 ---------------- */
+(function () {
+  const K = ["judge", "unit", "fuzz", "regress", "struct", "audit", "lock"]; let my = ["unit", "judge"], bk = "", best;
+  const O = () => ({ pr: DN.val("or-n"), days: DN.val("or-d") }), curve = (p, o) => Array.from({ length: 27 }, (_, t) => PL.run(p, { ...o, weeks: t }).net), cv = DN.canvas("or-cv", { height: 290, draw });
+  function draw(c, w, h) { if (!best) return; const o = O(), A = curve(my, o), B = curve(best.order, o), lo = Math.min(-20, ...A, ...B), hi = Math.max(20, ...A, ...B), a = DN.axes(c, { box: { l: 58, t: 36, r: w - 16, b: h - 42 }, x: [0, 26], y: [lo * 1.08, hi * 1.08], xt: [0, 4, 8, 12, 16, 20, 26], yt: [lo, 0, hi].filter((v) => !v || Math.abs(v) > (hi - lo) * 0.09).map(Math.round), xf: (v) => `${v}`, yf: (v) => Math.round(v).toLocaleString("ko-KR"), xl: "주" }); DN.line(c, [[a.X(0), a.Y(0)], [a.X(26), a.Y(0)]], DN.col("axis"), 1.5, [5, 4]); DN.line(c, B.map((v, t) => [a.X(t), a.Y(v)]), DN.col("env"), 2.4, [7, 4]); DN.line(c, A.map((v, t) => [a.X(t), a.Y(v)]), DN.col("accent"), 3.2); PL.run(my, o).at.forEach(([, t], i) => { const y = a.Y(PL.run(my, { ...o, weeks: t }).net); c.fillStyle = DN.col("accent"); c.beginPath(); c.arc(a.X(t), y, 9, 0, 7); c.fill(); DN.text(c, String(i + 1), a.X(t), y + 0.5, { size: 11, weight: 700, align: "center", color: DN.col("bg-elev") }); }); [["accent", "내 순서"], ["env", "가장 나은 순서"]].forEach(([k, t], i) => { const x = 58 + i * 86; c.fillStyle = DN.col(k); DN.rrect(c, x, 10, 12, 12, 3); c.fill(); DN.text(c, t, x + 18, 16, { size: 12, color: DN.col("text-dim") }); }); DN.text(c, "시간", 8, 16, { size: 11.5, color: DN.col("text-dim") }); }
+  function show() { const o = O(), k = JSON.stringify(o); if (k !== bk) { best = PL.best(K, o); bk = k; } DN.el("or-b").innerHTML = K.map((x) => { const i = my.indexOf(x); return `<button class="btn${i >= 0 ? " on" : ""}" data-k="${x}"${i >= 0 ? " disabled" : ""}>${i >= 0 ? `${i + 1}. ` : ""}${PL.GATES[x][0]}</button>`; }).join(""); const r = PL.run(my, o), C = curve(my, o), ok = C.findIndex((v, t) => t > 0 && v > 0 && C.slice(t).every((q) => q > 0)); DN.set("or-o1", H(r.net), r.net > best.net * 0.9 && r.net > 0 ? "good" : r.net < 0 ? "bad" : "warn"); DN.set("or-o2", H(best.net)); DN.set("or-o3", ok > 0 ? `${ok}주` : "반년 안에 없음", ok > 0 ? "" : "bad"); cv.redraw(); }
+  DN.el("or-b").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) { my = [...my, b.dataset.k]; show(); } }); DN.el("or-u").addEventListener("click", () => { my = my.slice(0, -1); show(); }); DN.el("or-c").addEventListener("click", () => { my = []; show(); }); DN.el("or-a").addEventListener("click", () => { my = best.order.slice(); show(); });
+  DN.wire(["or-n", "or-d"], show, { "or-n": (v) => `${v}개`, "or-d": (v) => `${v}일` });
+})();
+/* ---------------- 2. 값 ---------------- */
+(function () {
+  const on = new Set(GK); DN.el("co-b").innerHTML = GK.map((k) => `<label class="check"><input type="checkbox" data-k="${k}" checked> ${PL.GATES[k][0]}</label>`).join(""); const O = () => ({ pr: DN.val("co-n"), stake: DN.val("co-s") });
+  const marg = () => { const o = O(), L = [...on], a = PL.week(L, o); return GK.filter((k) => on.has(k)).map((k) => { const r = PL.week(L.filter((x) => x !== k), o); return { k, save: r.loss - a.loss, cost: a.cost - r.cost }; }); }, cv = DN.canvas("co-cv", { height: 30 + GK.length * 34, draw });
+  function draw(c, w) { const M = marg(), mx = Math.max(1, ...M.map((m) => Math.max(m.save, m.cost))), l = w < 440 ? 124 : 164, W = w - l - 62; DN.text(c, "이 검사가 아끼는 시간", l, 13, { size: 12, color: DN.col("env") }); if (w > 440) DN.text(c, "쓰는 시간", l + 134, 13, { size: 12, color: DN.col("text-dim") }); GK.forEach((k, i) => { const y = 28 + i * 34, m = M.find((x) => x.k === k); DN.text(c, PL.GATES[k][0], 8, y + 12, { size: 12.5, color: DN.col(m ? "text" : "text-faint") }); if (!m) { DN.text(c, "꺼짐", l, y + 12, { size: 12, color: DN.col("text-faint") }); return; } c.fillStyle = DN.col("env"); DN.rrect(c, l, y, Math.max(2, (m.save / mx) * W), 12, 3); c.fill(); c.fillStyle = DN.col("user"); DN.rrect(c, l, y + 14, Math.max(2, (m.cost / mx) * W), 8, 3); c.fill(); const d = m.save - m.cost; DN.text(c, `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}`, w - 8, y + 12, { size: 13, weight: 700, mono: true, align: "right", color: DN.col(d > 0.3 ? "env" : d < 0 ? "guard" : "text") }); }); }
+  function upd() { const o = O(), M = marg(), a = PL.week([...on], o), n = PL.week([], o), lo = M.sort((p, q) => p.save - p.cost - q.save + q.cost)[0]; DN.set("co-o1", H(n.loss)); DN.set("co-o2", H(a.loss + a.cost), a.loss + a.cost < n.loss ? "good" : "bad"); DN.set("co-o3", lo ? PL.GATES[lo.k][0] : "없음"); cv.redraw(); }
+  DN.$$("#co-b input").forEach((b) => b.addEventListener("change", () => { b.checked ? on.add(b.dataset.k) : on.delete(b.dataset.k); upd(); })); DN.wire(["co-n", "co-s"], upd, { "co-n": (v) => `${v}개`, "co-s": (v) => `${v}배` });
+})();
+/* ---------------- 3. 관찰 ---------------- */
+(function () {
+  const run = (w) => DN.observe(w, DN.val("ob-f"), DN.val("ob-p")), cv = DN.canvas("ob-cv", { height: 290, draw });
+  function draw(c, w, h) { const W = DN.val("ob-w"), R = run(W), a = DN.axes(c, { box: { l: 46, t: 36, r: w - 14, b: h - 42 }, x: [0, 12], y: [0, 1], xt: [0, 2, 4, 6, 8, 10, 12], yt: [0, 0.25, 0.5, 0.75, 1], yf: (v) => DN.pct(v), xl: "주" }); if (W) { c.fillStyle = DN.alpha(DN.col("user"), 0.15); c.fillRect(a.X(0), a.Y(1), a.X(W) - a.X(0), a.Y(0) - a.Y(1)); if (W > 1) DN.text(c, "관찰", a.X(W / 2), a.Y(0.94), { size: 12, align: "center", color: DN.col("text-dim") }); } DN.line(c, R.h.map((x) => [a.X(x.w + 0.5), a.Y(x.f)]), DN.col("guard"), 2.6); DN.line(c, R.h.map((x) => [a.X(x.w + 0.5), a.Y(x.b)]), DN.col("accent-2"), 3); [["guard", "거짓 실패율"], ["accent-2", "무시하는 비율"]].forEach(([k, t], i) => { const x = 46 + i * 104; c.fillStyle = DN.col(k); DN.rrect(c, x, 10, 12, 12, 3); c.fill(); DN.text(c, t, x + 18, 16, { size: 12, color: DN.col("text-dim") }); }); }
+  DN.wire(["ob-w", "ob-f", "ob-p"], () => { const w = DN.val("ob-w"), r = run(w); let b = 0; for (let i = 0; i <= 10; i++) if (run(i).stop > run(b).stop + 1e-9) b = i; DN.set("ob-o1", `${r.stop.toFixed(0)} / ${(r.stop + r.miss).toFixed(0)}`); DN.set("ob-o2", `${r.wrong.toFixed(0)}개`, r.wrong > 40 ? "bad" : r.wrong < 15 ? "good" : "warn"); DN.set("ob-o3", DN.pct(r.b), r.b > 0.5 ? "bad" : r.b < 0.3 ? "good" : "warn"); DN.el("ob-say").textContent = w === b ? "이 조건에서 진짜 문제를 가장 많이 막는 기간입니다." : w < b ? "아직 헛경보가 많을 때 막기 시작했습니다. 더 지켜보세요." : "막는 일이 늦었습니다. 그동안 진짜 문제가 지나갔습니다."; cv.redraw(); }, { "ob-w": (v) => `${v}주`, "ob-f": (v) => DN.pct(v), "ob-p": (v) => DN.pct(v) });
+})();
+/* ---------------- 4. 설계 ---------------- */
+(function () {
+  const WHY = { lock: "다른 검사가 모두 여기에 기댄다", diff: "싸고, 하지 않은 일을 드러낸다", audit: "구멍 난 검사를 먼저 찾는다", unit: "어디서 틀렸는지 알려 준다", fuzz: "예에 없는 입력을 넣는다", struct: "사람이 늘 하던 지적을 기계로 옮긴다", regress: "같은 사고를 두 번 겪지 않는다", judge: "PR이 많아 사람이 다 못 읽을 때", proof: "틀리면 안 되는 곳에만" };
+  let s, n, A; const O = () => ({ pr: DN.val("pl-n"), days: DN.val("pl-d"), stake: +s(), narrow: n() === "1" }); s = DN.seg("pl-s", () => upd()); n = DN.seg("pl-w", () => upd()); const cv = DN.canvas("pl-cv", { height: 168, draw });
+  const name = (k, o) => (k === "proof" ? (o.narrow ? "전수 검사" : "증명기") : PL.GATES[k][0]);
+  function draw(c, w) { if (!A) return; const o = O(), I = Object.keys(PL.ISSUES), a = PL.week([], o), b = PL.week(A.on, o), H0 = (i, m) => (PL.ISSUES[i][1] / 100) * o.pr * PL.ISSUES[i][2] * (i === "value" ? o.stake : 1) * m, tot = a.loss, X = (v) => 8 + (v / tot) * (w - 16), col = ["user", "guard", "state", "accent-2", "tool", "accent"]; [["지금 한 주에 새는 시간", a, 14], ["모두 들인 뒤", b, 76]].forEach(([t, r, y]) => { DN.text(c, `${t} ${H(r.loss)}${r === b ? `, 검사 비용 ${H(b.cost)}` : ""}`, 8, y, { size: 13, weight: 700 }); let x = 0; I.forEach((i, j) => { const v = H0(i, r.left[i]); c.fillStyle = DN.alpha(DN.col(col[j]), 0.75); c.fillRect(X(x), y + 13, Math.max(1, X(x + v) - X(x) - 1.5), 26); x += v; }); if (r === b) { c.fillStyle = DN.alpha(DN.col("user"), 0.25); c.fillRect(X(x), y + 13, X(x + b.cost) - X(x), 26); } }); const L = ["잠금", "틀린 값", "보고", "구조", "읽기", "되풀이"]; const st = (w - 16) / 6; L.forEach((t, j) => { c.fillStyle = DN.alpha(DN.col(col[j]), 0.75); DN.rrect(c, 8 + j * st, 140, 11, 11, 3); c.fill(); DN.text(c, t, 8 + j * st + 15, 146, { size: w < 430 ? 10.5 : 12.5, color: DN.col("text-dim") }); }); }
+  function upd() { if (!s || !n) return; const o = O(), wk = o.pr >= 10 ? Math.max(4, Math.ceil(100 / o.pr)) : 4; A = PL.advise(o); const b = PL.week(A.on, o), out = Object.keys(PL.GATES).filter((k) => !A.on.includes(k)); DN.el("pl-out").innerHTML = A.on.length ? `<ol>${A.at.map(([k, t]) => `<li><b>${name(k, o)}</b> <small>${Math.max(1, Math.ceil(t))}주째에 켠다. ${WHY[k]}. <a href="${DN.CHAPTERS[PL.GATES[k][5] - 1].slug}.html">${PL.GATES[k][5]}장</a></small></li>`).join("")}</ol>` : "<p>반년 안에 이득이 나는 검사가 없습니다. 사람의 리뷰로 충분합니다.</p>"; const big = Object.keys(PL.ISSUES).sort((x, y) => b.left[y] * PL.ISSUES[y][1] * PL.ISSUES[y][2] - b.left[x] * PL.ISSUES[x][1] * PL.ISSUES[x][2])[0]; DN.el("pl-txt").textContent = `검증 도입 계획\n${A.at.map(([k, t], i) => `${i + 1}. ${name(k, o)}: ${Math.max(1, Math.ceil(t))}주째 관찰 시작, ${wk}주 뒤 판단`).join("\n")}\n강제 조건: ${o.pr >= 10 ? "최근 PR 100개에서 헛막음 2개 이하" : "4주 동안 헛막음 0개"}\n지금 들이지 않는 것: ${out.map((k) => name(k, o)).join(", ") || "없음"}\n사람이 계속 볼 것: ${PL.ISSUES[big][0]}\n다시 셈하는 날: 석 달 뒤`; DN.set("pl-o1", `${A.on.length} / ${GK.length}`); DN.set("pl-o2", H(A.net), A.net > 0 ? "good" : ""); DN.set("pl-o3", `${H(b.loss)}/주`); cv.redraw(); }
+  DN.wire(["pl-n", "pl-d"], upd, { "pl-n": (v) => `${v}개`, "pl-d": (v) => `${v}일` });
+})();
+/* ---------------- 용어집 ---------------- */
+(function () {
+  const num = Object.fromEntries(DN.CHAPTERS.map((c) => [c.slug, c.num])), q = DN.el("gl-q");
+  function list() { const v = q.value.trim().toLowerCase(), L = DN.GLOSSARY.filter((g) => !v || (g[0] + " " + g[1] + " " + g[2]).toLowerCase().includes(v)); DN.el("gloss").innerHTML = L.length ? L.map(([t, en, d, s]) => `<div><a href="${s}.html"><b>${DN.esc(t)}</b></a> <small style="color:var(--text-faint)">${DN.esc(en)} · ${+num[s]}장</small><p>${DN.esc(d)}</p></div>`).join("") : "<div><p>찾는 낱말이 없다. 다른 말로 찾아보자.</p></div>"; }
+  q.addEventListener("input", list); list();
+})();
+</script>
+</body>
+</html>

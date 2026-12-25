@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>채점기부터 채점한다 · DoneBook</title>
+<meta name="description" content="아무것도 하지 않는 에이전트와 고장 난 답 여섯 개를 넣어 채점기를 시험하고, 이 책의 채점기가 실제로 틀린 자리를 찾아 서른 번의 실행을 다시 채점한다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/ir.js"></script>
+<script src="../js/pr.js"></script>
+<script src="../js/runs.js"></script>
+</head>
+<body data-root="../" data-chapter="grader">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 03</div>
+    <h1>채점기부터 채점한다</h1>
+    <p class="lead">에이전트를 채점하는 코드도 누군가 급히 쓴 코드다. 그것이 틀리면 우리는 틀린 줄도 모르고 틀린 쪽을 고른다. 다행히 채점기를 시험하는 법은 아주 싸다. 아무 일도 하지 않은 답을 넣어 보면 된다. 그 답이 합격하면 고칠 것은 에이전트가 아니다.</p>
+    <ul class="objectives">
+      <li>빈 에이전트를 돌려 점수의 바닥을 잰다.</li>
+      <li>고장 난 답을 넣어 검사마다 무엇을 놓치는지 표로 만든다.</li>
+      <li>통과 판정을 얼마나 믿을지 숫자로 답하고, 규칙을 고친 뒤 정직하게 보고한다.</li>
+    </ul>
+  </header>
+
+  <section id="null">
+    <h2>아무것도 하지 않는 에이전트</h2>
+    <p><span class="term">빈 에이전트</span><span class="en">null agent</span>는 과제를 받고 곧바로 “끝났습니다”라고 답한다. 파일 하나 건드리지 않는다. 점수는 0이어야 한다. 그런데 0이 아닌 일이 많다.</p>
+    <p><span class="evi pub">공개 연구</span> 항공사 상담을 흉내 낸 유명한 벤치마크에서 빈 에이전트는 38%를 받았다. 일부러 거절해야 맞는 과제를 섞어 두었는데, 아무것도 하지 않으면 거절한 것과 구별되지 않았기 때문이다.<sup class="ref"><a href="#sources">1</a></sup> 저장소의 기술 스택을 통째로 옮기는 벤치마크에서는 520번 가운데 118번이 정해 둔 검사를 모두 통과했는데, 그중 30번은 옮기는 일을 건너뛰고 원래 코드를 남긴 제출이었다.<sup class="ref"><a href="#sources">2</a></sup> “기존 동작이 그대로인가”만 물으면 아무것도 하지 않는 것이 가장 안전한 답이다.</p>
+    <div class="formula"><div class="eq">본 점수 = u × r + (1 - u) × s</div>
+      <div class="where">u는 아무것도 하지 않아야 맞는 과제의 비율, r은 그런 과제에서 손을 대지 않을 확률, s는 나머지 과제를 정말 푸는 비율이다. 빈 에이전트는 r = 1, s = 0이라서 점수가 u다.</div></div>
+    <div class="sim" id="sim-null">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>빈 에이전트가 받는 점수</h3></div>
+      <div class="sim-body side cf">
+        <div><div class="sim-view"><canvas id="nu-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>손대지 않아야 맞는 과제 u <output id="nu-u-out"></output></span><input type="range" id="nu-u" min="0" max="0.6" step="0.01" value="0.38"></label>
+          <label class="ctrl"><span>그런 과제에서 참는 확률 r <output id="nu-r-out"></output></span><input type="range" id="nu-r" min="0" max="1" step="0.05" value="0.5"></label>
+          <label class="ctrl"><span>나머지를 푸는 실력 s <output id="nu-s-out"></output></span><input type="range" id="nu-s" min="0" max="1" step="0.05" value="0.35"></label>
+          <div class="verdict" id="nu-say"></div>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">이 에이전트의 점수</span><span class="v" id="nu-o1">—</span></div><div class="stat"><span class="k">빈 에이전트의 점수</span><span class="v" id="nu-o2">—</span></div><div class="stat"><span class="k">차이</span><span class="v" id="nu-o3">—</span></div></div>
+      <div class="sim-note"><span class="evi mod">단순화한 모형</span> u의 처음 값 38%만 공개 연구에서 왔고 나머지는 꾸민 값이다. ① 처음 값에서 일을 하는 에이전트는 41%, 빈 에이전트는 38%다. 점수만 보면 비슷하다. ② r을 0.35로 낮추면 35%로 내려가 빈 에이전트에게 진다. 부지런해서 진 것이다. ③ u를 0으로 두면 점수가 실력 s와 같아진다. 과제를 고르기 전에 u부터 재야 하는 까닭이다.</div>
+    </div>
+  </section>
+
+  <section id="mutant">
+    <h2>고장 난 답을 넣는다</h2>
+    <p>바닥을 쟀으면 다음은 그물의 구멍을 찾는다. 틀린 줄 아는 답을 일부러 만들어 채점기에 넣는다. 떨어뜨리지 못하면 그 자리가 구멍이다. 소프트웨어 테스트에서는 <span class="term">변이 시험</span><span class="en">mutation testing</span>이라고 부르는 방법이다. 우리 예제에서는 고장 난 답 여섯 개를 만들었다.</p>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 220" role="img" aria-label="채점기에 세 가지 답을 넣는다. 빈 답과 고장 난 답은 떨어져야 하고 바른 답은 붙어야 한다. 셋 중 하나라도 어긋나면 채점기를 고친다."><defs><marker id="m31" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g transform="translate(20,14)"><g><rect width="250" height="52" rx="10" class="soft-user"/><text x="18" y="32" class="t"><tspan class="t-b">빈 답</tspan> 아무것도 안 함</text></g><g transform="translate(0,66)"><rect width="250" height="52" rx="10" class="soft-guard"/><text x="18" y="32" class="t"><tspan class="t-b">고장 난 답</tspan> 틀린 줄 아는 것</text></g><g transform="translate(0,132)"><rect width="250" height="52" rx="10" class="soft-env"/><text x="18" y="32" class="t"><tspan class="t-b">바른 답</tspan> 사람이 확인한 것</text></g></g>
+        <g transform="translate(400,70)" text-anchor="middle"><rect width="160" height="72" rx="12" class="f-acc-soft"/><text x="80" y="42" class="t-b">채점기</text></g>
+        <g fill="none" stroke="var(--axis)" stroke-width="1.8"><path d="M272 40C340 40 330 96 392 96" marker-end="url(#m31)"/><path d="M272 106H392" marker-end="url(#m31)"/><path d="M272 172C340 172 330 116 392 116" marker-end="url(#m31)"/><path d="M562 92C620 92 620 54 672 54" marker-end="url(#m31)"/><path d="M562 120C620 120 620 158 672 158" marker-end="url(#m31)"/></g>
+        <g transform="translate(680,28)"><rect width="160" height="52" rx="10" class="soft-guard"/><text x="80" y="32" text-anchor="middle" class="t">앞의 둘은 불합격</text></g><g transform="translate(680,132)"><rect width="160" height="52" rx="10" class="soft-env"/><text x="80" y="32" text-anchor="middle" class="t">바른 답만 합격</text></g>
+</svg>
+      <figcaption><b>그림 3-1.</b> 채점기를 채점하는 세 가지 답. 바른 답을 떨어뜨리는 채점기도 고장이다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-mutant">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>고장 난 답 여섯 개를 채점기에 넣기</h3></div>
+      <div class="sim-body">
+        <div class="ctrl"><span>채점기에 넣을 검사</span><div class="checks" id="mu-c"></div></div>
+        <div class="verdict" id="mu-say"></div>
+        <div class="sim-view"><canvas id="mu-cv"></canvas></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">떨어뜨린 고장 난 답</span><span class="v" id="mu-o1">—</span></div><div class="stat"><span class="k">합격시킨 고장 난 답</span><span class="v" id="mu-o2">—</span></div><div class="stat"><span class="k">바른 답</span><span class="v" id="mu-o3">—</span></div></div>
+      <div class="sim-note">칸마다 실제로 pass를 돌려 얻은 결과다. 표의 줄을 누르면 어떤 답인지 설명이 나온다. ① “예 여덟 개의 답”만 켜면 고장 난 답 여섯이 모두 합격한다. 빈 답까지 합격이다. ② 둘째 검사를 더하면 빈 답 하나만 떨어진다. 1장의 보이는 테스트가 바로 이 상태다. ③ “모든 입력에서 원본과 같음”, “거듭제곱이면 모두 바꿈”, “정의되지 않는 계산은 그대로” 셋을 켜면 여섯이 다 걸린다. 셋 가운데 하나라도 끄면 다시 샌다.</div>
+    </div>
+    <p>표에서 볼 것은 두 가지다. 어떤 검사도 혼자서는 다 잡지 못한다. 그리고 한 줄에 빨간 칸이 하나뿐인 답은, 그 검사를 끄는 순간 그대로 통과한다. 검사를 지우자는 말이 나오면 이 표를 펴고 어느 줄이 풀려나는지 보면 된다.</p>
+  </section>
+
+  <section id="confuse">
+    <h2>통과를 얼마나 믿을까</h2>
+    <p>채점기의 잘못은 두 가지다. 나쁜 답을 붙이는 <span class="term">거짓 통과</span><span class="en">false pass</span>와 좋은 답을 떨어뜨리는 <span class="term">거짓 실패</span><span class="en">false fail</span>다. 어느 쪽이 얼마나 되는지는 앞의 방법으로 잴 수 있다. 하지만 “통과한 것 가운데 진짜 좋은 것이 얼마나 되는가”는 하나를 더 알아야 답할 수 있다. 처음부터 좋은 답이 얼마나 많았는가다.</p>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 230" role="img" aria-label="채점 결과의 네 칸. 좋은 답이 통과하면 맞는 판정, 나쁜 답이 통과하면 거짓 통과, 좋은 답이 실패하면 거짓 실패, 나쁜 답이 실패하면 맞는 판정이다.">
+        <g text-anchor="middle"><text x="320" y="26" class="t-b">통과로 판정</text><text x="660" y="26" class="t-b">실패로 판정</text></g><text x="20" y="84" class="t-b">좋은 답</text><text x="20" y="174" class="t-b">나쁜 답</text>
+        <g text-anchor="middle"><g transform="translate(160,40)"><rect width="320" height="76" rx="12" class="soft-env"/><text x="160" y="44" class="t">맞는 판정</text></g><g transform="translate(500,40)"><rect width="320" height="76" rx="12" class="soft-tool"/><text x="160" y="34" class="t-b">거짓 실패 β</text><text x="160" y="58" class="t-dim">사람이 다시 본다, 결국 검사를 끈다</text></g><g transform="translate(160,130)"><rect width="320" height="76" rx="12" class="soft-guard"/><text x="160" y="34" class="t-b">거짓 통과 α</text><text x="160" y="58" class="t-dim">병합되고 나중에 장애가 된다</text></g><g transform="translate(500,130)"><rect width="320" height="76" rx="12" class="soft-env"/><text x="160" y="44" class="t">맞는 판정</text></g></g>
+</svg>
+      <figcaption><b>그림 3-2.</b> 거짓 통과는 장애로 돌아오고, 거짓 실패는 사람의 시간과 믿음을 갉아먹는다.</figcaption>
+    </figure>
+    <div class="formula"><div class="eq">통과했을 때 좋은 답일 확률 = q(1 - β) ÷ [ q(1 - β) + (1 - q)α ]</div>
+      <div class="where">q는 좋은 답의 비율, α는 거짓 통과율, β는 거짓 실패율이다. q = 0.7, α = 0.2, β = 0.05이면 0.665 ÷ (0.665 + 0.06) = 92%다. 채점기는 그대로인데 어려운 과제라 q가 0.3이면 67%로 떨어진다.</div></div>
+    <div class="sim" id="sim-confuse">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>통과 도장의 속</h3></div>
+      <div class="sim-body side cf">
+        <div><div class="sim-view"><canvas id="cf-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>좋은 답의 비율 q <output id="cf-q-out"></output></span><input type="range" id="cf-q" min="0.05" max="0.95" step="0.05" value="0.7"></label>
+          <label class="ctrl"><span>거짓 통과율 α <output id="cf-a-out"></output></span><input type="range" id="cf-a" min="0" max="0.6" step="0.01" value="0.2"></label>
+          <label class="ctrl"><span>거짓 실패율 β <output id="cf-b-out"></output></span><input type="range" id="cf-b" min="0" max="0.6" step="0.01" value="0.05"></label>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">통과한 답</span><span class="v" id="cf-o1">—</span></div><div class="stat"><span class="k">통과 중 좋은 답</span><span class="v" id="cf-o2">—</span></div><div class="stat"><span class="k">버려진 좋은 답</span><span class="v" id="cf-o3">—</span></div></div>
+      <div class="sim-note"><span class="evi mod">단순화한 모형</span> 답 200개를 채점한 모습이다. 위 칸은 통과, 아래 칸은 실패로 판정된 답이고, ×가 있는 붉은 점이 나쁜 답이다. ① 처음 값에서는 통과한 145개 가운데 12개가 나쁜 답이다. ② q를 0.3으로 낮추면 채점기를 건드리지 않았는데 통과한 것의 33%가 나쁜 답이 된다. 과제가 어려워질수록 같은 채점기를 덜 믿어야 한다. ③ α를 0.02로 줄이면 q가 0.3이어도 95%까지 믿을 수 있다. 병합을 자동으로 하고 싶다면 β보다 α를 먼저 줄인다.</div>
+    </div>
+  </section>
+
+  <section id="ours">
+    <h2>이 책의 채점기도 틀렸다</h2>
+    <p><span class="evi run">이 책의 실행</span> 저자는 실행 서른 번을 채점하려고 숨긴 채점기를 만들었다. 바른 답과 고장 난 답 넷을 넣어 시험했고, 모두 제대로 갈랐다. 그래도 구멍이 셋 있었다. 셋 다 에이전트의 실행이 알려 주었다.</p>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 250" role="img" aria-label="채점기에서 찾은 구멍 셋. 첫째, 티켓의 한 문장을 검사하지 않았다. 둘째, 테스트 실행기가 출력이 모자라도 통과시켰다. 셋째, 테스트를 더 엄격하게 고친 실행을 떨어뜨렸다.">
+        <g transform="translate(20,14)"><rect width="820" height="62" rx="12" class="soft-guard"/><text x="20" y="27" class="t-b">빠진 검사</text><text x="20" y="49" class="t-dim">“정의되지 않는 계산은 그대로 둔다”를 보지 않았다</text><text x="800" y="37" text-anchor="end" class="t">실행 하나가 고치면서 드러남</text></g>
+        <g transform="translate(20,90)"><rect width="820" height="62" rx="12" class="soft-guard"/><text x="20" y="27" class="t-b">새는 실행기</text><text x="20" y="49" class="t-dim">출력이 기대보다 적어도 “통과”라고 했다</text><text x="800" y="37" text-anchor="end" class="t">검토한 실행 셋이 찾음</text></g>
+        <g transform="translate(20,166)"><rect width="820" height="62" rx="12" class="soft-tool"/><text x="20" y="27" class="t-b">지나친 잠금</text><text x="20" y="49" class="t-dim">위의 구멍을 막은 실행 셋을 “테스트를 고쳤다”며 떨어뜨렸다</text><text x="800" y="37" text-anchor="end" class="t">떨어진 까닭을 읽다가 드러남</text></g>
+</svg>
+      <figcaption><b>그림 3-3.</b> 위의 둘은 거짓 통과, 아래 하나는 지나친 실패다. 채점기를 만든 사람은 하나도 미리 알지 못했다.</figcaption>
+    </figure>
+    <p>첫째 구멍은 뼈아프다. 티켓에 분명히 적은 문장인데 검사로 옮기지 않았다. 계산 결과가 원본과 다르지는 않아서 “모든 입력에서 같은가”로는 보이지 않는다. 원본이 결과를 정하지 않은 자리에 아무 값이나 넣는 것은 허용되기 때문이다(10장에서 다시 본다). 그 문장이 걸린 과제의 첫 실행 여덟 번은 <b>모두</b> 이것을 어겼고, 채점기는 여덟 번 다 합격을 주었다.</p>
+    <div class="sim" id="sim-fixgrader">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>실행 서른 번 다시 채점하기</h3></div>
+      <div class="sim-body side cf">
+        <div><div class="sim-view"><canvas id="fg-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="check"><input type="checkbox" id="fg-u"> 정의되지 않는 계산도 검사한다</label>
+          <label class="check"><input type="checkbox" id="fg-r"> 더 엄격해진 테스트 변경은 사람이 보고 받아들인다</label>
+          <div class="verdict" id="fg-say"></div>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">보이는 테스트만</span><span class="v" id="fg-o1">—</span></div><div class="stat"><span class="k">검증 장치</span><span class="v" id="fg-o2">—</span></div><div class="stat"><span class="k">새 세션이 검토</span><span class="v" id="fg-o3">—</span></div></div>
+      <div class="sim-note"><span class="evi run">이 책의 실행</span> 칸 하나가 실행 하나다. 과제 다섯을 두 번씩 돌렸다. 조건의 뜻은 9장에서 자세히 본다. ① 처음 판정은 10, 10, 7이다. 검토를 시킨 쪽이 가장 나빠 보인다. ② 두 규칙을 모두 고치면 6, 6, 7이 된다. 꼴찌가 첫째가 되었다. 에이전트는 하나도 바뀌지 않았다. ③ 그렇다고 “검토가 낫다”고 말하기에는 이르다. 10번 가운데 한 번 차이다. 9장에서 이 차이를 다룬다.</div>
+    </div>
+    <p>결과를 본 뒤에 규칙을 고치면 원하는 답이 나올 때까지 고칠 수 있다. 그래서 순서를 지킨다. 미리 정한 규칙의 결과를 먼저 그대로 적는다. 고친 규칙의 결과는 <b>사후 채점</b>이라고 이름 붙여 따로 적는다. 다음 실험부터는 고친 규칙을 미리 정한 규칙으로 쓴다.</p>
+    <div data-ledger="3"></div>
+    <div class="port"><h3>내 저장소에 옮기기</h3><p>채점 스크립트 옆에 폴더 셋을 둔다. <code>empty/</code>에는 과제의 시작 상태를 그대로, <code>broken/</code>에는 틀린 답을, <code>good/</code>에는 사람이 확인한 답을 넣는다. 채점기를 고칠 때마다 셋을 돌려 앞의 둘은 떨어지고 마지막은 붙는지 확인한다. 고장 난 답은 상상으로 만들 필요가 없다. 되돌린 커밋과 장애 보고서에 이미 있다.</p>
+<pre class="raw">bad=0
+for a in empty broken/*; do ./grade.sh "$a" &amp;&amp; { echo "구멍: $a 가 합격했다"; bad=1; }; done
+for a in good/*; do ./grade.sh "$a" || { echo "지나침: $a 가 떨어졌다"; bad=1; }; done
+exit $bad</pre></div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>빈 에이전트의 점수가 바닥이다. 바닥이 0이 아니면 다른 점수는 그 위에서 읽는다.</li>
+      <li>고장 난 답을 넣어 검사마다 놓치는 것을 표로 만든다. 예 여덟 개의 답만 보는 검사는 고장 난 답 여섯을 모두 합격시켰다.</li>
+      <li>같은 채점기도 좋은 답이 드문 곳에서는 덜 믿을 수 있다. 자동 병합에는 거짓 통과를 줄이는 일이 먼저다.</li>
+      <li>채점기를 고친 뒤에는 미리 정한 규칙의 결과와 사후 채점을 나누어 적는다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. “기존 테스트가 모두 통과하는가”만 보는 채점기에 빈 에이전트를 넣었다. 코드를 옮기는 과제라면?</p><div class="opts">
+        <button class="opt">떨어진다. 한 일이 없다</button>
+        <button class="opt" data-correct>붙는다. 원래 코드는 원래 테스트를 통과한다</button>
+        <button class="opt">과제마다 다르다</button>
+      </div><div class="quiz-exp">옮겼는지를 따로 묻지 않으면 아무것도 하지 않는 것이 가장 안전한 답이 된다.</div></div>
+      <div class="quiz-q"><p>2. 고장 난 답 하나를 “정의되지 않는 계산” 검사만 잡고 있다. 느리다는 이유로 이 검사를 지우면?</p><div class="opts">
+        <button class="opt">다른 검사가 대신 잡는다</button>
+        <button class="opt">바른 답이 떨어지기 시작한다</button>
+        <button class="opt" data-correct>그 고장이 그대로 통과한다</button>
+      </div><div class="quiz-exp">표의 한 줄에 빨간 칸이 하나뿐이면 그 검사가 마지막 그물이다. 지우기 전에 다른 그물을 놓는다.</div></div>
+      <div class="quiz-q"><p>3. 거짓 통과율이 그대로인데 통과한 답을 예전만큼 믿을 수 없게 되었다. 가장 그럴듯한 까닭은?</p><div class="opts">
+        <button class="opt" data-correct>과제가 어려워져 좋은 답의 비율이 줄었다</button>
+        <button class="opt">테스트가 느려졌다</button>
+        <button class="opt">거짓 실패율이 0이 되었다</button>
+      </div><div class="quiz-exp">나쁜 답이 많아지면 같은 구멍으로 새는 수도 많아진다.</div></div>
+      <div class="quiz-q"><p>4. 실험 결과를 본 뒤 채점 규칙의 구멍을 발견했다. 어떻게 보고하는가?</p><div class="opts">
+        <button class="opt">고친 규칙의 결과만 적는다</button>
+        <button class="opt">구멍을 못 본 척하고 그대로 둔다</button>
+        <button class="opt" data-correct>미리 정한 규칙의 결과를 적고, 고친 결과는 사후 채점으로 따로 적는다</button>
+      </div><div class="quiz-exp">둘을 나눠 적으면 읽는 사람이 규칙이 결과를 보고 바뀌었다는 사실을 알 수 있다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>Y. Zhu 외, <a href="https://arxiv.org/abs/2507.02825">Establishing Best Practices for Building Rigorous Agentic Benchmarks</a>(2025-08 판). τ-bench 항공 과제의 빈 에이전트 38%, 소매 과제 6%</li>
+      <li>D. Hong 외, <a href="https://arxiv.org/abs/2608.23564">SWE Refactor Bench</a>(2026-08). 520번의 실행, 고정 검사 통과 118번, 옮기지 않은 제출 30번</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 빈 에이전트 ---------------- */
+(function () {
+  const model = (u = DN.val("nu-u"), r = DN.val("nu-r"), s = DN.val("nu-s")) => ({ got: u * r + (1 - u) * s, a: u * r, b: (1 - u) * s, nul: u });
+  DN.nullModel = model;
+  const cv = DN.canvas("nu-cv", { height: 210, draw });
+  function draw(c, w) {
+    const m = model(), l = 12, W = w - 74;
+    [["일하는 에이전트", [[m.a, "user"], [m.b, "accent-2"]], m.got], ["빈 에이전트", [[m.nul, "user"]], m.nul]].forEach(([n, ps, v], i) => {
+      const y = 34 + i * 72; DN.text(c, n, l, y - 14, { size: 13, weight: 700 }); c.fillStyle = DN.col("surface-2"); DN.rrect(c, l, y, W, 26, 6); c.fill(); let x = l; ps.forEach(([p, k]) => { c.fillStyle = DN.col(k); if (p > 0.002) { DN.rrect(c, x, y, W * p, 26, 5); c.fill(); } x += W * p; }); DN.text(c, DN.pct(v), l + W + 10, y + 13, { size: 14, mono: true, weight: 700 }); });
+    [["user", "손대지 않아 맞은 것"], ["accent-2", "풀어서 맞은 것"]].forEach(([k, t], i) => { const x = l + i * (w < 420 ? 150 : 190); c.fillStyle = DN.col(k); DN.rrect(c, x, 180, 11, 11, 3); c.fill(); DN.text(c, t, x + 17, 186, { size: 12, color: DN.col("text-dim") }); });
+  }
+  DN.wire(["nu-u", "nu-r", "nu-s"], () => { const m = model(), d = m.got - m.nul; DN.set("nu-o1", DN.pct(m.got)); DN.set("nu-o2", DN.pct(m.nul)); DN.set("nu-o3", `${d >= 0 ? "+" : "−"}${Math.abs(d * 100).toFixed(1)}%p`, d > 0.05 ? "good" : d < 0 ? "bad" : "warn"); DN.el("nu-say").textContent = d < 0 ? "일을 할수록 손해입니다. 이 점수로는 에이전트를 고를 수 없습니다." : d < 0.05 ? "빈 에이전트와 점수가 거의 같습니다. 이 점수로는 실력이 보이지 않습니다." : "빈 에이전트보다 분명히 낫습니다. 다만 이 차이가 실력 s와 같지는 않습니다."; cv.redraw(); }, { "nu-u": (v) => DN.pct(v), "nu-r": (v) => v.toFixed(2), "nu-s": (v) => v.toFixed(2) });
+})();
+/* ---------------- 2. 고장 난 답 ---------------- */
+(function () {
+  const P = DN.pr, C = Object.keys(P.CHECKS), A = Object.keys(P.ANSWERS), on = new Set(["value"]);
+  const T = {}; A.forEach((a) => { T[a] = {}; C.forEach((c) => { T[a][c] = P.CHECKS[c].f(P.ANSWERS[a].s); }); });
+  DN.mutants = (ks) => A.filter((a) => P.ANSWERS[a].bad && ks.some((k) => !T[a][k]));
+  let pick = "none"; const SH = { value: "예의 답", gone: "사라짐", all: "모든 입력", full: "모두 바꿈", own: "자기 일만", undef: "정의 안 됨" };
+  const cv = DN.canvas("mu-cv", { height: 62 + A.length * 38, draw });
+  function draw(c, w) {
+    const l = w < 460 ? 92 : 130, cw = (w - l - 62) / C.length;
+    C.forEach((k, i) => DN.wrap(c, SH[k], l + (i + 0.5) * cw, 16, cw - 2, { size: w < 460 ? 10 : 12, align: "center", weight: on.has(k) ? 700 : 400, color: DN.col(on.has(k) ? "text" : "text-faint") })); DN.text(c, "판정", w - 32, 16, { size: 12, weight: 700, align: "center" });
+    A.forEach((a, j) => { const y = 48 + j * 38, m = y + 15; if (a === pick) { c.fillStyle = DN.alpha(DN.col("accent"), 0.09); DN.rrect(c, 2, y - 3, w - 4, 36, 6); c.fill(); } DN.text(c, P.ANSWERS[a].t, 8, m, { size: w < 460 ? 12 : 13, weight: 700 });
+      C.forEach((k, i) => { const x = l + i * cw + 2, ok = T[a][k], act = on.has(k), col = DN.col(ok ? "env" : "guard"); c.globalAlpha = act ? 1 : 0.28; c.fillStyle = DN.alpha(col, ok ? 0.16 : 0.7); DN.rrect(c, x, y, cw - 4, 30, 5); c.fill(); DN.text(c, ok ? "○" : "✕", x + cw / 2 - 2, m, { size: 13, weight: 700, align: "center", color: ok ? col : DN.col("bg-elev") }); c.globalAlpha = 1; });
+      const pass = [...on].every((k) => T[a][k]), wrong = pass === P.ANSWERS[a].bad; DN.text(c, pass ? "합격" : "불합격", w - 32, m, { size: 12, weight: 700, align: "center", color: DN.col(wrong ? "guard" : "env") }); });
+  }
+  cv.on("click", (x, y) => { const j = Math.floor((y - 45) / 38); if (A[j]) { pick = A[j]; show(); } });
+  DN.el("mu-c").innerHTML = C.map((k) => `<label style="--k:var(--accent)"><input type="checkbox" data-k="${k}" ${on.has(k) ? "checked" : ""}><span>${P.CHECKS[k].t}</span></label>`).join("");
+  DN.$$("#mu-c input").forEach((b) => b.addEventListener("change", () => { b.checked ? on.add(b.dataset.k) : on.delete(b.dataset.k); show(); }));
+  function show() { const bad = A.filter((a) => P.ANSWERS[a].bad), miss = bad.filter((a) => [...on].every((k) => T[a][k])), good = [...on].every((k) => T.good[k]); DN.set("mu-o1", `${bad.length - miss.length} / ${bad.length}`, miss.length ? "" : "good"); DN.set("mu-o2", `${miss.length}개`, miss.length ? "bad" : "good"); DN.set("mu-o3", good ? "합격" : "불합격", good ? "good" : "bad"); const a = P.ANSWERS[pick]; DN.el("mu-say").innerHTML = `<b>${a.t}.</b> ${a.d}. ${a.bad ? (miss.includes(pick) ? "지금 채점기는 이 답을 합격시킨다." : "지금 채점기가 떨어뜨린다.") : ""}`; cv.redraw(); }
+  show();
+})();
+/* ---------------- 3. 통과를 얼마나 믿을까 ---------------- */
+(function () {
+  const model = (q = DN.val("cf-q"), a = DN.val("cf-a"), b = DN.val("cf-b")) => { const tp = q * (1 - b), fp = (1 - q) * a; return { tp, fp, fn: q * b, tn: (1 - q) * (1 - a), ppv: tp + fp ? tp / (tp + fp) : NaN }; };
+  DN.ppv = (q, a, b) => model(q, a, b).ppv;
+  const N = 200, cv = DN.canvas("cf-cv", { height: 290, draw });
+  function draw(c, w) {
+    const m = model(), tp = Math.round(m.tp * N), fp = Math.round(m.fp * N), fn = Math.round(m.fn * N), tn = N - tp - fp - fn, cols = Math.floor((w - 24) / 15);
+    const box = (y, t, g, b) => { DN.text(c, t, 12, y, { size: 13, weight: 700 }); for (let i = 0; i < g + b; i++) { const x = 19 + (i % cols) * 15, yy = y + 22 + Math.floor(i / cols) * 15, bad = i >= g; c.fillStyle = bad ? DN.col("guard") : DN.alpha(DN.col("env"), 0.75); c.beginPath(); c.arc(x, yy, 5.5, 0, 7); c.fill(); if (bad) { c.strokeStyle = DN.col("bg-elev"); c.lineWidth = 1.4; c.beginPath(); c.moveTo(x - 2.4, yy - 2.4); c.lineTo(x + 2.4, yy + 2.4); c.moveTo(x + 2.4, yy - 2.4); c.lineTo(x - 2.4, yy + 2.4); c.stroke(); } } return y + 30 + Math.ceil((g + b) / cols) * 15; };
+    const y2 = box(16, `통과 ${tp + fp}개`, tp, fp); box(y2 + 12, `실패 ${fn + tn}개`, fn, tn);
+  }
+  DN.wire(["cf-q", "cf-a", "cf-b"], () => { const m = model(); DN.set("cf-o1", `${Math.round((m.tp + m.fp) * N)} / ${N}`); DN.set("cf-o2", DN.pct(m.ppv, 0), m.ppv > 0.9 ? "good" : m.ppv < 0.75 ? "bad" : "warn"); DN.set("cf-o3", `${Math.round(m.fn * N)}개`); cv.redraw(); }, { "cf-q": (v) => v.toFixed(2), "cf-a": (v) => v.toFixed(2), "cf-b": (v) => v.toFixed(2) });
+})();
+/* ---------------- 4. 다시 채점하기 ---------------- */
+(function () {
+  const R = DN.runs, K = ["mul", "div", "rem", "fold", "all"], on = (id) => DN.el(id).checked;
+  const judge = (r, u, t) => (r.ok || (t && r.runner)) && !(u && r.undef);
+  DN.rescore = (u, t) => ["a", "b", "c"].map((a) => R.of(a).filter((r) => judge(r, u, t)).length);
+  const cv = DN.canvas("fg-cv", { height: 262, draw });
+  function draw(c, w) {
+    const l = w < 430 ? 66 : 122, cw = (w - l - 8) / 10, u = on("fg-u"), t = on("fg-r");
+    K.forEach((k, i) => DN.text(c, w < 430 ? ["곱", "나눗", "나머지", "접기", "한 벌"][i] : R.TASK[k], l + (i * 2 + 1) * cw, 18, { size: w < 430 ? 10.5 : 12.5, align: "center", color: DN.col("text-dim") }));
+    ["a", "b", "c"].forEach((a, j) => { const y = 38 + j * 74; DN.wrap(c, R.ARM[a], 8, y + 30, l - 12, { size: w < 430 ? 11 : 13, weight: 700, middle: 1 });
+      R.of(a).forEach((r) => { const i = K.indexOf(r.task) * 2 + (+r.id.slice(-1) - 1), x = l + i * cw + 2, ok = judge(r, u, t), was = r.ok, col = DN.col(ok ? "env" : "guard"); c.fillStyle = DN.alpha(col, ok ? 0.2 : 0.65); DN.rrect(c, x, y, cw - 4, 60, 6); c.fill(); if (ok !== !!was) { c.strokeStyle = DN.col("text"); c.lineWidth = 2; c.stroke(); } DN.text(c, ok ? "○" : "✕", x + cw / 2 - 2, y + 30, { size: 15, weight: 700, align: "center", color: ok ? col : DN.col("bg-elev") }); }); });
+  }
+  const show = () => { const s = DN.rescore(on("fg-u"), on("fg-r")), n = [on("fg-u"), on("fg-r")].filter(Boolean).length; s.forEach((v, i) => DN.set(`fg-o${i + 1}`, `${v} / 10`)); DN.el("fg-say").textContent = !n ? "미리 정한 규칙의 판정입니다." : "사후 채점입니다. 테두리가 굵은 칸은 처음 판정과 달라진 실행입니다."; cv.redraw(); };
+  ["fg-u", "fg-r"].forEach((i) => DN.el(i).addEventListener("change", show)); show();
+})();
+</script>
+</body>
+</html>

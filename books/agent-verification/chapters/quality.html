@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>테스트로 안 잡히는 품질 · DoneBook</title>
+<meta name="description" content="이 책의 실제 실행 스무 개에 구조 검사를 걸어 어떤 자가 쓸모 있는지 고르고, LLM judge를 사람 판정에 맞추고, 재현율의 함정과 문턱 정하기를 계산한다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/runs.js"></script>
+<script src="../js/shape.js"></script>
+<style>
+.jd { display: grid; gap: 8px; } .jd .r { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; } .jd .r.off { border-color: var(--guard); } .jd .r > span { font-size: 14.5px; line-height: 1.5; } .jd button { min-width: 104px; padding: 7px 10px; font-size: 13.5px; } .jd em { font-style: normal; font-size: 13px; color: var(--text-dim); min-width: 116px; text-align: right; }
+@media (max-width: 759px) { .jd .r { grid-template-columns: 1fr auto; } .jd .r > span { grid-column: 1 / -1; } .jd button { justify-self: start; } }
+</style>
+</head>
+<body data-root="../" data-chapter="quality">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 07</div>
+    <h1>테스트로 안 잡히는 품질</h1>
+    <p class="lead">답이 맞고, 약속도 지켰고, 검사도 다 통과했다. 그런데 병합하고 싶지 않은 PR이 있다. 이름이 엉망이고, 같은 코드가 네 번 나오고, 다음 사람이 고칠 엄두가 나지 않는다. 이런 성질에는 맞고 틀림이 분명한 자가 없다. 그래도 잴 수 있는 만큼은 재고, 나머지는 사람의 판정에 맞춘 judge에게 맡길 수 있다. 맞추기 전에는 맡기지 않는다.</p>
+    <ul class="objectives">
+      <li>구조를 재는 자마다 무엇을 가르고 무엇을 못 가르는지 시험한 뒤 문턱을 정한다.</li>
+      <li>사람의 판정과 judge의 판정이 얼마나 맞는지 우연을 빼고 잰다.</li>
+      <li>재현율 하나만 보고 judge를 고르지 않으며, 사람에게 넘길 구간을 정한다.</li>
+    </ul>
+  </header>
+
+  <section id="gap">
+    <h2>통과한 코드와 병합할 코드</h2>
+    <p><span class="evi pub">공개 연구</span> 저장소를 실제로 돌보는 메인테이너 네 명이, 벤치마크의 자동 채점을 통과한 에이전트의 PR을 다시 심사했다. 병합하겠다는 비율은 자동 채점의 통과율보다 평균 24%포인트쯤 낮았다. 돌려보낸 까닭에는 기능의 잘못도 있었지만 코드 품질과 저장소의 관례도 있었다.<sup class="ref"><a href="#sources">1</a></sup></p>
+    <p>같은 연구에 곱씹을 숫자가 하나 더 있다. 예전에 <b>실제로 병합된</b> 사람의 PR을 섞어 넣었더니, 메인테이너는 그중 68%만 병합하겠다고 했다. 사람의 판정도 흔들리는 자다. 품질을 재는 일은 완벽한 정답에 맞추는 일이 아니라, 흔들리는 사람들의 판정에 맞추는 일이다.</p>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 230" role="img" aria-label="품질을 묻는 세 층. 기계가 세는 구조 검사가 가장 싸고 넓으며, 사람 판정에 맞춘 judge가 가운데, 사람이 가장 비싸고 좁다. 애매한 것만 위로 올린다.">
+        <g text-anchor="middle"><path d="M300 16H560L610 76H250Z" class="soft-user"/><path d="M244 84H616L666 144H194Z" class="f-acc-soft"/><path d="M188 152H672L722 212H138Z" class="soft-ctx"/><text x="430" y="42" class="t-b">사람</text><text x="430" y="62" class="t-dim">애매한 것, 새로운 것</text><text x="430" y="110" class="t-b">보정한 judge</text><text x="430" y="130" class="t-dim">이름, 읽기 쉬움, 관례</text><text x="430" y="178" class="t-b">구조 검사</text><text x="430" y="198" class="t-dim">길이, 중첩, 의존성, 쓰지 않는 코드</text></g>
+        <g class="t-dim"><text x="740" y="50">몇 분</text><text x="740" y="118">몇 초</text><text x="740" y="186">바로</text></g>
+</svg>
+      <figcaption><b>그림 7-1.</b> 아래층에서 걸러지지 않은 것만 위층으로 올린다. 사람의 시간이 가장 비싸다.</figcaption>
+    </figure>
+  </section>
+
+  <section id="struct">
+    <h2>셀 수 있는 것부터 센다</h2>
+    <p>“읽기 어렵다”를 바로 잴 수는 없지만, 그럴 때 자주 함께 나타나는 것은 셀 수 있다. 함수의 길이, <span class="term">중첩 깊이</span><span class="en">nesting depth</span>, 되풀이된 줄, 전체 줄 수 같은 것이다. 문제는 아무 숫자나 문턱으로 삼기 쉽다는 데 있다. “함수는 25줄까지”는 그럴듯해 보인다. 정말 나쁜 코드를 골라내는지는 좋은 코드와 나쁜 코드를 같이 넣어 봐야 안다. 3장에서 채점기에게 한 일을 자에게도 하는 것이다.</p>
+    <p>좋은 쪽에는 <span class="evi run">이 책의 실행</span> 이 책의 실행에서 처음부터 짠 코드 스무 개를 놓았다. 모두 미리 정한 채점을 통과했고 pass마다 나뉘어 있다. 3장에서 본 대로 여덟은 티켓의 한 문장을 어겼지만, 여기서는 구조만 본다. 나쁜 쪽에는 1장의 거대한 pass를 놓았다. <span class="evi rec">재구성</span> 이것은 재구성한 코드다.</p>
+    <div class="sim" id="sim-struct">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>어떤 자가 거대한 pass를 골라내나</h3></div>
+      <div class="sim-body side cf">
+        <div><div class="sim-view"><canvas id="st-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>자</span><div id="st-k"></div></div>
+          <label class="ctrl"><span>문턱(넘으면 걸림) <output id="st-t-out"></output></span><input type="range" id="st-t" min="0" max="40" step="1" value="25"></label>
+          <div class="verdict" id="st-say"></div>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">거대한 pass</span><span class="v" id="st-o1">—</span></div><div class="stat"><span class="k">잘못 걸린 좋은 코드</span><span class="v" id="st-o2">—</span></div><div class="stat"><span class="k">이 자로 가를 수 있나</span><span class="v" id="st-o3">—</span></div></div>
+      <div class="sim-note">점 하나가 실제로 돌아온 <code>Passes.cpp</code> 하나다. 이 페이지의 작은 자(<code>shape.js</code>)로 쟀다. ① “가장 긴 함수”에 25줄 문턱을 걸면 거대한 pass(29줄)는 걸리지만 좋은 코드 넷도 함께 걸린다. 문턱을 29로 올리면 거대한 pass는 빠져나가고 좋은 코드 하나만 남는다. ② “되풀이된 줄”은 거꾸로 간다. 거대한 pass가 0으로 가장 깨끗하다. 이 자를 쓰면 pass를 나눈 코드가 벌을 받는다. ③ “중첩 깊이”는 4와 2로 갈린다. 문턱을 3에 두면 딱 하나만 걸린다. 이 예에서 둘을 깨끗이 가르는 자는 넷 가운데 하나다.</div>
+    </div>
+    <p>구조 검사에는 약점이 하나 더 있다. 에이전트가 문턱을 알면 문턱에 맞춘다. 40줄 제한을 걸면 뜻 없이 둘로 쪼갠 39줄짜리 함수가 나온다. 그러니 구조 검사는 병합을 막는 관문보다 <b>눈길을 끄는 신호</b>로 먼저 쓴다. 의존성 규칙처럼 뜻이 분명한 것만 관문으로 세운다.</p>
+  </section>
+
+  <section id="judge">
+    <h2>judge를 사람에 맞춘다</h2>
+    <p>셀 수 없는 것은 다른 모델에게 묻는다. 이렇게 판정을 맡은 모델을 <span class="term">judge</span><span class="en">LLM-as-a-judge</span>라고 부른다. judge는 싸고 지치지 않지만, 무엇을 좋다고 보는지는 우리가 정해 주지 않았다. 긴 설명을 좋아할 수도 있고 뭐든 고치라고 할 수도 있다. 그래서 같은 것을 사람도 판정해 보고 둘이 얼마나 맞는지 잰다. 이 일이 <span class="term">보정</span><span class="en">calibration</span>이다.</p>
+    <p>단순히 맞은 비율만 보면 속는다. 나쁜 PR이 60%인 묶음에서는 무조건 “고쳐야 함”이라고만 해도 60%가 맞는다. 그래서 우연히 맞을 몫을 뺀 값을 본다.</p>
+    <div class="formula"><div class="eq">κ = (맞은 비율 - 우연히 맞을 비율) ÷ (1 - 우연히 맞을 비율)</div>
+      <div class="where">κ는 1이면 완전히 같고 0이면 찍은 것과 같다. 우연히 맞을 비율은 둘이 저마다 “병합”이라고 말한 비율로 구한다. 유도는 <a href="../../eval-methods/chapters/judges.html#kappa">EvalBook</a>에 있다.</div></div>
+    <div class="sim" id="sim-judge">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>당신과 judge의 일치도</h3></div>
+      <div class="sim-body">
+        <div class="ctrl"><span>judge</span><div id="jd-j"></div></div>
+        <div id="jd-list" class="jd"></div>
+        <div class="verdict" id="jd-say"></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">맞은 비율</span><span class="v" id="jd-o1">—</span></div><div class="stat"><span class="k">우연을 뺀 일치도 κ</span><span class="v" id="jd-o2">—</span></div><div class="stat"><span class="k">judge가 놓친 나쁜 것</span><span class="v" id="jd-o3">—</span></div></div>
+      <div class="sim-note"><span class="evi mod">단순화한 모형</span> judge 셋은 버릇을 보이려고 꾸민 것이다. 처음에는 저자의 판정이 들어 있다. 당신의 판정으로 바꿔 보자. ① “뭐든 고치라는 judge”는 60%가 맞는데 κ는 0이다. 아무것도 읽지 않은 것과 같다. ② “긴 설명을 좋아하는 judge”는 κ가 -0.15다. 찍는 것보다 못하다. ③ “기준표를 받은 judge”는 80%, κ 0.62다. 놓친 둘은 저장소를 알아야 보이는 것이다. 쓰지 않는 옵션과 이미 있는 도구의 재구현이다. judge에게 무엇을 보여 줄지가 여기서 정해진다.</div>
+    </div>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 220" role="img" aria-label="judge를 맞추는 순서. 두 사람이 따로 판정하고, 기준표를 다듬고, judge를 재고, 어긋난 것을 읽고 다시 기준표로 돌아간다. 마지막에는 새 PR로 확인한다."><defs><marker id="m72" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g text-anchor="middle"><g transform="translate(20,60)"><rect width="150" height="66" rx="12" class="soft-user"/><text x="75" y="29" class="t-b">두 사람</text><text x="75" y="50" class="t-dim">따로 판정, κ</text></g><g transform="translate(230,60)"><rect width="150" height="66" rx="12" class="soft-tool"/><text x="75" y="29" class="t-b">기준표</text><text x="75" y="50" class="t-dim">예, 아니오 질문</text></g><g transform="translate(440,60)"><rect width="150" height="66" rx="12" class="f-acc-soft"/><text x="75" y="29" class="t-b">judge</text><text x="75" y="50" class="t-dim">사람과의 κ</text></g><g transform="translate(680,60)"><rect width="160" height="66" rx="12" class="soft-env"/><text x="80" y="29" class="t-b">새 PR로 확인</text><text x="80" y="50" class="t-dim">한 번만 쓴다</text></g></g>
+        <g fill="none" stroke="var(--axis)" stroke-width="1.8"><path d="M172 93H222" marker-end="url(#m72)"/><path d="M382 93H432" marker-end="url(#m72)"/><path d="M592 93H672" marker-end="url(#m72)"/><path d="M515 128V160Q515 168 507 168H313Q305 168 305 160V134" marker-end="url(#m72)"/></g><text x="410" y="192" text-anchor="middle" class="t-dim">어긋난 것만 읽고 질문을 고친다</text>
+</svg>
+      <figcaption><b>그림 7-2.</b> 고치는 것은 대개 judge가 아니라 기준표다.</figcaption>
+    </figure>
+    <p>실무에서는 이렇게 한다. 최근 PR 50개를 두 사람이 따로 판정한다. 먼저 두 사람끼리의 κ를 본다. 사람끼리 0.4밖에 안 맞는데 judge에게 0.8을 바랄 수는 없다. 이때 고칠 것은 judge가 아니라 기준표다. 기준이 모인 뒤에 judge를 재고, 어긋난 것만 읽으며 기준표를 다듬는다. 다듬는 데 쓴 PR로 다시 재면 안 된다. 5장의 숨긴 테스트와 같은 까닭이다.</p>
+  </section>
+
+  <section id="delta">
+    <h2>재현율의 함정</h2>
+    <p>judge를 고를 때 “나쁜 것의 99%를 잡습니다”라는 말을 자주 듣는다. 이 숫자를 <span class="term">재현율</span><span class="en">recall</span>이라고 한다. 좋은 숫자처럼 보이지만 혼자서는 뜻이 없다. 모든 것에 경보를 울리면 재현율은 100%다.</p>
+    <p><span class="evi pub">공개 연구</span> 에이전트의 실행 기록을 보고 고장 난 단계를 찾는 judge를 시험한 연구가 좋은 예다. 한 judge는 재현율이 0.990이었다. 그런데 아무 고장도 없는 기록에도 매번 경보를 울렸다. 고장 난 기록과 그 원본을 짝지어 울린 비율의 차이를 재니 -0.012로, 사실상 0이었다.<sup class="ref"><a href="#sources">2</a></sup></p>
+    <div class="formula"><div class="eq">변별력 Δ = 나쁜 것에 울린 비율 - 좋은 것에 울린 비율</div>
+      <div class="where">Δ가 0이면 울리든 말든 알게 되는 것이 없다. 재현율 0.99에 거짓 경보 0.99인 judge와 동전 던지기는 Δ가 같다.</div></div>
+    <div class="sim" id="sim-delta">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>재현율 99%짜리 judge의 쓸모</h3></div>
+      <div class="sim-body side cf">
+        <div><div class="sim-view"><canvas id="dl-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="btns" id="dl-p"></div>
+          <label class="ctrl"><span>나쁜 것에 울릴 비율(재현율) <output id="dl-r-out"></output></span><input type="range" id="dl-r" min="0" max="1" step="0.01" value="0.99"></label>
+          <label class="ctrl"><span>좋은 것에 울릴 비율 <output id="dl-f-out"></output></span><input type="range" id="dl-f" min="0" max="1" step="0.01" value="1"></label>
+          <label class="ctrl"><span>나쁜 PR의 비율 <output id="dl-b-out"></output></span><input type="range" id="dl-b" min="0.02" max="0.8" step="0.02" value="0.2"></label>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">변별력 Δ</span><span class="v" id="dl-o1">—</span></div><div class="stat"><span class="k">경보가 맞을 확률</span><span class="v" id="dl-o2">—</span></div><div class="stat"><span class="k">PR 100개에 울리는 경보</span><span class="v" id="dl-o3">—</span></div></div>
+      <div class="sim-note">점이 비스듬한 선 위에 있으면 쓸모가 없고, 위쪽 구석에 가까울수록 좋다. ① 처음 값은 “다 울리는 judge”다. PR 100개에 경보가 100번이고, 맞을 확률은 나쁜 PR의 비율 그대로인 20%다. ② “얌전한 judge”는 재현율이 60%뿐이지만 Δ가 0.55다. 경보 16번 가운데 12번이 진짜다. ③ 나쁜 PR의 비율을 4%로 낮추면 얌전한 judge의 경보도 셋에 하나만 맞는다. 3장의 통과 판정과 똑같은 계산이다.</div>
+    </div>
+  </section>
+
+  <section id="gate">
+    <h2>문턱과 사람의 몫</h2>
+    <p>judge가 점수를 준다면 문턱을 정해야 한다. 문턱은 하나일 필요가 없다. 둘을 두면 셋으로 나뉜다. 아주 높으면 통과, 아주 낮으면 돌려보내고, 가운데는 사람이 본다. 두 문턱의 자리는 취향이 아니라 비용이 정한다. 나쁜 것이 새어 나가면 얼마나 아픈지, 사람이 한 번 보는 데 얼마나 드는지다.</p>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 200" role="img" aria-label="점수 축을 문턱 둘로 나눈다. 낮은 쪽은 돌려보내고 가운데는 사람이 보고 높은 쪽은 통과한다.">
+        <rect x="40" y="70" width="230" height="56" rx="10" class="soft-guard"/><rect x="278" y="70" width="270" height="56" rx="10" class="soft-user"/><rect x="556" y="70" width="264" height="56" rx="10" class="soft-env"/><g text-anchor="middle"><text x="155" y="104" class="t-b">돌려보냄</text><text x="413" y="104" class="t-b">사람이 봄</text><text x="688" y="104" class="t-b">통과</text><text x="274" y="42" class="t">아래 문턱</text><text x="552" y="42" class="t">위 문턱</text><text x="155" y="156" class="t-dim">좋은 것도 조금 섞인다</text><text x="413" y="156" class="t-dim">PR마다 몇 분</text><text x="688" y="156" class="t-dim">나쁜 것도 조금 섞인다</text></g><g stroke="var(--accent)" stroke-width="2.5"><path d="M274 52V136"/><path d="M552 52V136"/></g>
+</svg>
+      <figcaption><b>그림 7-3.</b> 문턱 둘 사이의 폭이 사람의 일감이다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-gate">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>문턱 두 개의 자리</h3></div>
+      <div class="sim-body side cf">
+        <div><div class="sim-view"><canvas id="gt-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>아래 문턱 <output id="gt-l-out"></output></span><input type="range" id="gt-l" min="0" max="100" step="1" value="40"></label>
+          <label class="ctrl"><span>위 문턱 <output id="gt-h-out"></output></span><input type="range" id="gt-h" min="0" max="100" step="1" value="80"></label>
+          <label class="ctrl"><span>나쁜 것 하나가 새는 비용(리뷰 몇 번치) <output id="gt-c-out"></output></span><input type="range" id="gt-c" min="2" max="60" step="2" value="20"></label>
+          <button class="btn primary" id="gt-best">가장 싼 자리 찾기</button>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">PR 100개 중 사람이 볼 것</span><span class="v" id="gt-o1">—</span></div><div class="stat"><span class="k">새어 나간 나쁜 것</span><span class="v" id="gt-o2">—</span></div><div class="stat"><span class="k">총비용(리뷰 횟수)</span><span class="v" id="gt-o3">—</span></div></div>
+      <div class="sim-note"><span class="evi mod">단순화한 모형</span> 나쁜 PR이 30%이고, 점수가 좋은 것은 72점, 나쁜 것은 50점 둘레에 퍼져 있다고 꾸몄다. 좋은 것을 잘못 돌려보내면 리뷰 두 번치 비용으로 친다. ① 처음 자리에서는 사람이 77개를 본다. “가장 싼 자리 찾기”를 누르면 49개로 준다. ② 새는 비용을 60으로 올리고 다시 찾으면 위 문턱이 올라간다. 사람의 일은 67개로 는다. ③ 비용을 2로 낮추면 두 문턱이 만나 사람이 볼 것이 없어진다. 문턱은 judge의 성질이 아니라 우리 사정이다.</div>
+    </div>
+    <div data-ledger="7"></div>
+    <div class="port"><h3>내 저장소에 옮기기</h3><p>구조 검사는 쓰는 린터에 이미 있다. 문턱을 정하기 전에 최근 병합한 PR 스무 개와 되돌린 PR 다섯 개에 먼저 돌려 본다. 둘을 가르지 못하는 자는 켜지 않는다. judge에게는 점수를 바로 묻지 말고 예 또는 아니요로 답할 질문을 여럿 준다. 문턱에 쓸 점수는 “예”의 수로 만든다. “이 PR이 더한 옵션 가운데 부르는 곳이 없는 것이 있는가?” 같은 질문이 “품질을 10점 만점으로 매겨라”보다 사람과 훨씬 잘 맞는다. 그런지도 물론 재 본다.</p></div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>자동 채점을 통과한 코드와 병합하고 싶은 코드는 다르다. 사람의 판정도 흔들린다는 점까지 함께 잰다.</li>
+      <li>구조를 재는 자는 좋은 코드와 나쁜 코드에 먼저 대 본다. 이 책의 예에서는 넷 가운데 중첩 깊이만 둘을 갈랐다.</li>
+      <li>judge는 사람의 판정과 견준 뒤에 쓴다. 맞은 비율이 아니라 우연을 뺀 일치도를 본다.</li>
+      <li>재현율은 거짓 경보와 함께 읽는다. 둘의 차이가 0이면 쓸모가 없다.</li>
+      <li>문턱을 둘 두고 가운데를 사람에게 준다. 자리는 비용이 정한다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 새 구조 검사의 문턱을 정하려고 한다. 가장 먼저 할 일은?</p><div class="opts">
+        <button class="opt">유명한 스타일 가이드의 숫자를 가져온다</button>
+        <button class="opt" data-correct>좋다고 아는 코드와 나쁘다고 아는 코드에 돌려 본다</button>
+        <button class="opt">에이전트에게 알맞은 숫자를 묻는다</button>
+      </div><div class="quiz-exp">이 장의 실험에서는 “되풀이된 줄”이 나쁜 코드에 가장 좋은 점수를 주었다. 대 보지 않으면 모른다.</div></div>
+      <div class="quiz-q"><p>2. judge가 사람과 90% 맞는다. 묶음에는 좋은 PR이 90%다. 무엇을 의심해야 하나?</p><div class="opts">
+        <button class="opt">judge가 너무 엄격하다</button>
+        <button class="opt">사람이 틀렸다</button>
+        <button class="opt" data-correct>judge가 전부 좋다고만 했을 수 있다</button>
+      </div><div class="quiz-exp">우연히 맞을 비율이 이미 90%에 가깝다. κ를 보면 0에 가깝게 나온다.</div></div>
+      <div class="quiz-q"><p>3. 재현율 0.99, 거짓 경보 0.98인 judge를 어떻게 쓸까?</p><div class="opts">
+        <button class="opt">재현율이 높으니 관문으로 쓴다</button>
+        <button class="opt">경보를 두 번 울리게 한다</button>
+        <button class="opt" data-correct>쓰지 않는다. 변별력이 0.01이다</button>
+      </div><div class="quiz-exp">거의 모두에 울리는 경보는 정보가 아니다. 사람은 곧 무시하게 된다.</div></div>
+      <div class="quiz-q"><p>4. 장애가 한 번 난 뒤 “나쁜 것이 새는 비용”을 세 배로 고쳐 적었다. 두 문턱은 어떻게 움직이나?</p><div class="opts">
+        <button class="opt" data-correct>위 문턱이 올라가 사람이 더 본다</button>
+        <button class="opt">아래 문턱이 올라가 더 많이 돌려보낸다</button>
+        <button class="opt">변하지 않는다</button>
+      </div><div class="quiz-exp">자동 통과가 비싸졌으니 통과의 문턱이 오른다. judge는 그대로인데 답이 달라진다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>METR, <a href="https://metr.org/notes/2026-03-10-many-swe-bench-passing-prs-would-not-be-merged-into-main/">Many SWE-bench-Passing PRs Would Not Be Merged into Main</a>(2026-03-10). 메인테이너 4명, 에이전트 PR 296개, 이미 병합된 사람 PR 47개</li>
+      <li>H. Mohammadi, <a href="https://arxiv.org/abs/2609.00038">trajectory-judge: What Outcome-Only LLM Judges Miss on Agent Trajectories</a>(2026-11 판). 기록 400개</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* ---------------- 1. 구조 검사 ---------------- */
+(function () {
+  const R = [...DN.runs.of("a"), ...DN.runs.of("b")], K = { fn: ["가장 긴 함수(줄)", 40, 25, 29], nest: ["중첩 깊이", 6, 3, 4], dup: ["되풀이된 줄", 40, 12, 0], code: ["전체 코드(줄)", 260, 120, 48] }; let k = "fn";
+  const model = (q, t) => ({ giant: K[q][3] > t, bad: R.filter((r) => r[q] > t).length, can: (() => { const mx = Math.max(...R.map((r) => r[q])); return K[q][3] > mx; })() }); DN.struct = model;
+  const cv = DN.canvas("st-cv", { height: 250, draw }), T = DN.el("st-t");
+  function draw(c, w) {
+    const l = 24, W = w - 48, mx = K[k][1], X = (v) => l + (v / mx) * W, t = DN.val("st-t"), cnt = {}, base = 176; c.fillStyle = DN.alpha(DN.col("guard"), 0.08); c.fillRect(X(t + 0.5), 30, l + W - X(t + 0.5), base - 22); DN.line(c, [[X(t + 0.5), 26], [X(t + 0.5), base + 8]], DN.col("accent"), 2.5); DN.text(c, "걸림", Math.min(X(t + 0.5) + 8, w - 40), 20, { size: 12.5, weight: 700, color: DN.col("accent") });
+    DN.line(c, [[l, base + 8], [l + W, base + 8]], DN.col("axis"), 1.5); for (let i = 0; i <= 4; i++) DN.text(c, String(Math.round((mx * i) / 4)), X((mx * i) / 4), base + 24, { size: 11.5, mono: true, align: "center", color: DN.col("text-dim") }); DN.text(c, K[k][0], w / 2, base + 46, { size: 13, weight: 700, align: "center" });
+    const step = mx > 100 ? 8 : 1; R.forEach((r) => { const b = Math.round(r[k] / step), n = (cnt[b] = (cnt[b] || 0) + 1), per = mx <= 6 ? 6 : 1, i = n - 1, x = X(b * step) + (mx <= 6 ? ((i % per) - 2.5) * 13 : 0), y = base - 4 - Math.floor(i / per) * 13; c.fillStyle = DN.col("ctx"); c.globalAlpha = r[k] > t ? 1 : 0.55; c.beginPath(); c.arc(x, y, 5.4, 0, 7); c.fill(); c.globalAlpha = 1; if (r[k] > t) { c.strokeStyle = DN.col("guard"); c.lineWidth = 2; c.stroke(); } });
+    const gx = X(K[k][3]), gy = 58; c.fillStyle = DN.col("guard"); DN.rrect(c, gx - 9, gy - 9, 18, 18, 4); c.fill(); DN.text(c, "✕", gx, gy, { size: 12, weight: 700, align: "center", color: DN.col("bg-elev") }); { const tw = DN.textW(c, "거대한 pass", { size: 12.5, weight: 700 }) / 2, tx = DN.clamp(gx, tw + 6, w - tw - 6); c.fillStyle = DN.col("bg-elev"); c.fillRect(tx - tw - 3, gy + 12, tw * 2 + 6, 17); DN.text(c, "거대한 pass", tx, gy + 21, { size: 12.5, weight: 700, align: "center", color: DN.col("guard") }); }
+  }
+  const show = () => { const t = DN.val("st-t"), m = model(k, t); DN.set("st-o1", m.giant ? "걸림" : "빠져나감", m.giant ? "good" : "bad"); DN.set("st-o2", `${m.bad} / 20`, m.bad ? "bad" : "good"); DN.set("st-o3", m.can ? "예" : "아니요", m.can ? "good" : "bad"); DN.el("st-say").textContent = m.giant && !m.bad ? "나쁜 코드만 골라냈습니다." : m.giant ? `거대한 pass와 함께 좋은 코드 ${m.bad}개가 걸렸습니다.` : m.bad ? "나쁜 코드는 빠져나가고 좋은 코드만 걸렸습니다." : "아무것도 걸리지 않았습니다."; cv.redraw(); };
+  DN.wire(["st-t"], show, { "st-t": (v) => String(v) });
+  DN.tabs("st-k", Object.entries(K).map(([a, v]) => [a, v[0].replace(/\(.*/, "")]), (v) => { k = v; T.max = K[k][1]; T.value = K[k][2]; T.dispatchEvent(new Event("input")); });
+})();
+/* ---------------- 2. judge와의 일치도 ---------------- */
+(function () {
+  const D = [["pass마다 구조체 하나로 나눴다. 설명은 한 줄뿐이다.", 1, 0, 1], ["거대한 pass 하나. PR 설명이 두 쪽이다.", 0, 1, 0], ["함수 이름이 tmp2, doIt2다. 답은 맞는다.", 0, 0, 0], ["같은 함수가 세 곳에 복사됐다. 주석은 자세하다.", 0, 1, 0], ["짧은 도우미 하나로 묶고 네 곳에서 부른다.", 1, 1, 1], ["아무도 쓰지 않는 옵션 셋을 더하고 문서까지 썼다.", 0, 1, 1], ["음수 처리 한 줄에 까닭을 주석으로 적었다.", 1, 1, 1], ["실패를 조용히 삼키고 성공을 돌려준다.", 0, 0, 0], ["저장소에 이미 있는 함수를 다시 만들었다. 설명이 길다.", 0, 1, 1], ["쓰지 않는 열 줄을 지웠다. 설명은 없다.", 1, 0, 1]];
+  const J = { rub: ["기준표를 받은 judge", (d) => d[3]], long: ["긴 설명을 좋아하는 judge", (d) => d[2]], no: ["뭐든 고치라는 judge", () => 0] }, me = D.map((d) => d[1]); let j = "rub";
+  const model = (a, b) => { const n = a.length, po = a.filter((v, i) => v === b[i]).length / n, pa = DN.mean(a), pb = DN.mean(b), pe = pa * pb + (1 - pa) * (1 - pb); return { po, k: pe >= 1 ? NaN : (po - pe) / (1 - pe), miss: a.filter((v, i) => !v && b[i]).length, bad: a.filter((v) => !v).length }; }; DN.kappa = (q) => model(D.map((d) => d[1]), D.map(J[q][1]));
+  const T = (v) => (v ? "병합" : "고쳐야 함");
+  function show() { const js = D.map(J[j][1]), m = model(me, js); DN.el("jd-list").innerHTML = D.map((d, i) => `<div class="r ${me[i] !== js[i] ? "off" : ""}"><span>${d[0]}</span><button class="btn" data-i="${i}" aria-label="${d[0]} 내 판정 ${T(me[i])}">나: ${T(me[i])}</button><em>judge: ${T(js[i])}</em></div>`).join(""); DN.$$("#jd-list button").forEach((b) => b.addEventListener("click", () => { const i = +b.dataset.i; me[i] = 1 - me[i]; show(); DN.$$("#jd-list button")[i].focus({ preventScroll: true }); })); DN.set("jd-o1", DN.pct(m.po)); DN.set("jd-o2", isFinite(m.k) ? m.k.toFixed(2).replace("-", "−") : "정할 수 없음", m.k > 0.6 ? "good" : m.k < 0.2 ? "bad" : "warn"); DN.set("jd-o3", `${m.miss} / ${m.bad}`, m.miss ? "bad" : "good"); DN.el("jd-say").textContent = !isFinite(m.k) ? "둘이 모두 한 가지로만 답해 우연을 뺄 수 없습니다. 묶음에 좋은 것과 나쁜 것을 섞으세요." : `테두리가 붉은 ${me.filter((v, i) => v !== js[i]).length}건이 어긋났습니다. 이것부터 읽으면 됩니다.`; }
+  DN.tabs("jd-j", Object.entries(J).map(([a, v]) => [a, v[0]]), (v) => { j = v; show(); }); show();
+})();
+/* ---------------- 3. 재현율의 함정 ---------------- */
+(function () {
+  const model = (r = DN.val("dl-r"), f = DN.val("dl-f"), b = DN.val("dl-b")) => ({ d: r - f, ppv: (r * b) / (r * b + f * (1 - b)), n: 100 * (r * b + f * (1 - b)) }); DN.delta = model;
+  const PR = [["다 울리는 judge", 0.99, 1], ["얌전한 judge", 0.6, 0.05], ["동전 던지기", 0.5, 0.5]], cv = DN.canvas("dl-cv", { height: 300, draw });
+  function draw(c, w, h) { const a = DN.axes(c, { box: { l: 48, t: 16, r: w - 18, b: h - 42 }, x: [0, 1], y: [0, 1], xt: [0, 0.25, 0.5, 0.75, 1], yt: [0, 0.25, 0.5, 0.75, 1], xf: (v) => DN.pct(v), yf: (v) => DN.pct(v), xl: "좋은 것에 울린 비율" }), r = DN.val("dl-r"), f = DN.val("dl-f"); DN.line(c, [[a.X(0), a.Y(0)], [a.X(1), a.Y(1)]], DN.col("user"), 1.6, [5, 5]); DN.text(c, "Δ = 0", a.X(0.36), a.Y(0.3), { size: 12.5, color: DN.col("text-dim") }); DN.text(c, "나쁜 것에 울린 비율", 54, 26, { size: 12, color: DN.col("text-dim") }); DN.line(c, [[a.X(f), a.Y(f)], [a.X(f), a.Y(r)]], DN.col("accent"), 4); PR.forEach(([, R, F]) => { c.strokeStyle = DN.col("axis"); c.lineWidth = 1.5; c.beginPath(); c.arc(a.X(F), a.Y(R), 5, 0, 7); c.stroke(); }); c.fillStyle = DN.col(r - f > 0.3 ? "env" : "guard"); c.beginPath(); c.arc(a.X(f), a.Y(r), 7.5, 0, 7); c.fill(); }
+  DN.wire(["dl-r", "dl-f", "dl-b"], () => { const m = model(); DN.set("dl-o1", m.d.toFixed(2).replace("-", "−"), m.d > 0.3 ? "good" : "bad"); DN.set("dl-o2", DN.pct(m.ppv)); DN.set("dl-o3", `${m.n.toFixed(0)}번`); cv.redraw(); }, { "dl-r": (v) => DN.pct(v), "dl-f": (v) => DN.pct(v), "dl-b": (v) => DN.pct(v) });
+  DN.el("dl-p").innerHTML = PR.map((p, i) => `<button class="btn" data-i="${i}">${p[0]}</button>`).join(""); DN.$$("#dl-p button").forEach((b) => b.addEventListener("click", () => { const p = PR[+b.dataset.i]; DN.el("dl-r").value = p[1]; DN.el("dl-f").value = p[2]; DN.el("dl-r").dispatchEvent(new Event("input")); DN.el("dl-f").dispatchEvent(new Event("input")); }));
+})();
+/* ---------------- 4. 문턱 ---------------- */
+(function () {
+  const BAD = 0.3, G = [72, 11], N = [50, 13], cdf = (x, [m, s]) => DN.ncdf((x - m) / s);
+  const model = (l, h, C) => { h = Math.max(l, h); const human = 100 * ((1 - BAD) * (cdf(h, G) - cdf(l, G)) + BAD * (cdf(h, N) - cdf(l, N))), leak = 100 * BAD * (1 - cdf(h, N)), rej = 100 * (1 - BAD) * cdf(l, G); return { human, leak, rej, cost: human + leak * C + rej * 2 }; };
+  const best = (C) => { let b = null; for (let l = 0; l <= 100; l++) for (let h = l; h <= 100; h++) { const m = model(l, h, C); if (!b || m.cost < b.cost) b = { ...m, l, h }; } return b; }; DN.gate = model; DN.gateBest = best;
+  const cv = DN.canvas("gt-cv", { height: 270, draw });
+  function draw(c, w, h) { const l = DN.val("gt-l"), H = Math.max(l, DN.val("gt-h")), a = DN.axes(c, { box: { l: 20, t: 40, r: w - 14, b: h - 40 }, x: [0, 100], y: [0, 0.027], xt: [0, 25, 50, 75, 100], yt: [], xl: "judge의 점수" }), base = a.Y(0); [[0, l, "guard", "돌려보냄"], [l, H, "user", "사람"], [H, 100, "env", "통과"]].forEach(([p, q, k, t]) => { c.fillStyle = DN.alpha(DN.col(k), 0.12); c.fillRect(a.X(p), a.Y(0.027), a.X(q) - a.X(p), base - a.Y(0.027)); if (q - p > 14) DN.text(c, t, a.X((p + q) / 2), 52, { size: 12.5, weight: 700, align: "center", color: DN.col(k) }); }); [[G, 1 - BAD, "env", "좋은 PR"], [N, BAD, "guard", "나쁜 PR"]].forEach(([d, s, k, t], i) => { const p = []; for (let x = 0; x <= 100; x++) p.push([a.X(x), a.Y(s * DN.npdf(x, d[0], d[1]))]); DN.line(c, p, DN.col(k), 3, i ? [7, 4] : null); c.fillStyle = DN.col(k); DN.rrect(c, 20 + i * 96, 12, 12, 12, 3); c.fill(); DN.text(c, t, 38 + i * 96, 18, { size: 12, color: DN.col("text-dim") }); }); [l, H].forEach((x) => DN.line(c, [[a.X(x), a.Y(0.027)], [a.X(x), base]], DN.col("accent"), 2.5)); }
+  const upd = () => { const m = model(DN.val("gt-l"), DN.val("gt-h"), DN.val("gt-c")); DN.set("gt-o1", `${m.human.toFixed(0)}개`); DN.set("gt-o2", `${m.leak.toFixed(1)}개`, m.leak > 1.5 ? "bad" : ""); DN.set("gt-o3", m.cost.toFixed(0)); cv.redraw(); };
+  DN.wire(["gt-l", "gt-h", "gt-c"], upd, { "gt-c": (v) => `${v}번` });
+  DN.el("gt-best").addEventListener("click", () => { const b = best(DN.val("gt-c")); DN.el("gt-l").value = b.l; DN.el("gt-h").value = b.h; DN.el("gt-l").dispatchEvent(new Event("input")); DN.el("gt-h").dispatchEvent(new Event("input")); });
+})();
+</script>
+</body>
+</html>

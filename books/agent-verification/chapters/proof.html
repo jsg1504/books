@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>형식 검증의 효과와 한계 · DoneBook</title>
+<meta name="description" content="입력을 모두 넣어 보는 전수 검사에서 증명기까지 가 보고, 퍼징 천만 번이 놓치는 오류를 찾고, 명세가 비었을 때 틀린 코드가 증명되는 모습과 증명의 범위 밖에 남는 것을 확인한다.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/ir.js"></script>
+<script src="../js/pr.js"></script>
+</head>
+<body data-root="../" data-chapter="proof">
+<div class="ca-layout">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 10</div>
+    <h1>형식 검증의 효과와 한계</h1>
+    <p class="lead">지금까지의 검사는 모두 “넣어 본 것 가운데는 틀린 것이 없었다”고 말한다. 증명은 “틀리는 입력이 없다”고 말한다. 훨씬 센 말이다. 그리고 요즘은 생각보다 싸다. 다만 증명은 우리가 적은 문장만 지킨다. 문장이 비어 있으면 틀린 코드도 증명된다. 이 장은 센 도구를 어디에 쓰고 어디서 멈출지 정한다.</p>
+    <ul class="objectives">
+      <li>전수 검사, 증명기, 퍼징이 각각 무엇을 보장하는지 구별한다.</li>
+      <li>틀린 코드도 통과하는 빈 명세를 알아보고 고친다.</li>
+      <li>증명한 것과 증명하지 않은 것의 경계를 PR에 적는다.</li>
+    </ul>
+  </header>
+
+  <section id="exhaust">
+    <h2>전부 넣어 본다</h2>
+    <p>입력이 유한하면 가장 단순한 증명은 다 해 보는 것이다. 이것을 <span class="term">전수 검사</span><span class="en">exhaustive testing</span>라고 한다. 8비트 정수 하나면 입력이 256개뿐이다. 표본도 확률도 필요 없다. 다 넣었는데 모두 같으면, 그 폭에서는 정말로 언제나 같다.</p>
+    <div class="formula"><div class="eq">넣어 볼 입력의 수 = 2<sup>폭 × 인자 수</sup></div>
+      <div class="where">8비트 하나면 256, 8비트 둘이면 65,536이다. 32비트 하나면 약 43억이다. 이 책의 브라우저 실행기로는 몇 시간이 걸리지만, 저자가 C로 짜서 돌리니 2초에 끝났다. 32비트 둘이면 1,800경이 넘는다. C로도 수백 년이 걸리니 할 수 없는 일이 된다.</div></div>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 210" role="img" aria-label="입력 전체를 네모로 그렸을 때 세 방법이 덮는 방식. 퍼징은 점을 찍고, 전수 검사는 작은 네모를 모두 채우고, 증명은 넓은 네모를 한 번에 덮는다.">
+        <g transform="translate(30,14)"><rect width="220" height="152" rx="12" class="soft-user"/><text x="110" y="32" text-anchor="middle" class="t-b">퍼징: 점을 찍는다</text><g fill="var(--accent-2)"><circle cx="173" cy="84" r="2.6"/><circle cx="203" cy="97" r="2.6"/><circle cx="190" cy="135" r="2.6"/><circle cx="149" cy="55" r="2.6"/><circle cx="133" cy="83" r="2.6"/><circle cx="180" cy="58" r="2.6"/><circle cx="54" cy="66" r="2.6"/><circle cx="109" cy="112" r="2.6"/><circle cx="77" cy="100" r="2.6"/><circle cx="153" cy="65" r="2.6"/><circle cx="160" cy="83" r="2.6"/><circle cx="17" cy="79" r="2.6"/><circle cx="118" cy="87" r="2.6"/><circle cx="60" cy="101" r="2.6"/><circle cx="54" cy="61" r="2.6"/><circle cx="49" cy="131" r="2.6"/><circle cx="172" cy="108" r="2.6"/><circle cx="46" cy="68" r="2.6"/><circle cx="14" cy="52" r="2.6"/><circle cx="67" cy="79" r="2.6"/><circle cx="56" cy="73" r="2.6"/><circle cx="88" cy="92" r="2.6"/><circle cx="64" cy="121" r="2.6"/><circle cx="187" cy="132" r="2.6"/><circle cx="66" cy="75" r="2.6"/><circle cx="190" cy="77" r="2.6"/><circle cx="112" cy="90" r="2.6"/><circle cx="19" cy="98" r="2.6"/><circle cx="120" cy="73" r="2.6"/><circle cx="51" cy="85" r="2.6"/><circle cx="30" cy="94" r="2.6"/><circle cx="91" cy="129" r="2.6"/><circle cx="164" cy="52" r="2.6"/><circle cx="166" cy="138" r="2.6"/></g><circle cx="176" cy="128" r="6" fill="var(--guard)"/></g>
+        <g transform="translate(320,14)"><rect width="220" height="152" rx="12" class="soft-user"/><text x="110" y="32" text-anchor="middle" class="t-b">전수 검사: 좁게 다 채운다</text><g fill="var(--env)" opacity=".6"><rect x="12" y="50" width="17" height="17" rx="3"/><rect x="12" y="70" width="17" height="17" rx="3"/><rect x="12" y="90" width="17" height="17" rx="3"/><rect x="12" y="110" width="17" height="17" rx="3"/><rect x="12" y="130" width="17" height="17" rx="3"/><rect x="32" y="50" width="17" height="17" rx="3"/><rect x="32" y="70" width="17" height="17" rx="3"/><rect x="32" y="90" width="17" height="17" rx="3"/><rect x="32" y="110" width="17" height="17" rx="3"/><rect x="32" y="130" width="17" height="17" rx="3"/><rect x="52" y="50" width="17" height="17" rx="3"/><rect x="52" y="70" width="17" height="17" rx="3"/><rect x="52" y="90" width="17" height="17" rx="3"/><rect x="52" y="110" width="17" height="17" rx="3"/><rect x="52" y="130" width="17" height="17" rx="3"/><rect x="72" y="50" width="17" height="17" rx="3"/><rect x="72" y="70" width="17" height="17" rx="3"/><rect x="72" y="90" width="17" height="17" rx="3"/><rect x="72" y="110" width="17" height="17" rx="3"/><rect x="72" y="130" width="17" height="17" rx="3"/><rect x="92" y="50" width="17" height="17" rx="3"/><rect x="92" y="70" width="17" height="17" rx="3"/><rect x="92" y="90" width="17" height="17" rx="3"/><rect x="92" y="110" width="17" height="17" rx="3"/><rect x="92" y="130" width="17" height="17" rx="3"/><rect x="112" y="50" width="17" height="17" rx="3"/><rect x="112" y="70" width="17" height="17" rx="3"/><rect x="112" y="90" width="17" height="17" rx="3"/><rect x="112" y="110" width="17" height="17" rx="3"/><rect x="112" y="130" width="17" height="17" rx="3"/><rect x="132" y="50" width="17" height="17" rx="3"/><rect x="132" y="70" width="17" height="17" rx="3"/><rect x="132" y="90" width="17" height="17" rx="3"/><rect x="132" y="110" width="17" height="17" rx="3"/><rect x="132" y="130" width="17" height="17" rx="3"/><rect x="152" y="50" width="17" height="17" rx="3"/><rect x="152" y="70" width="17" height="17" rx="3"/><rect x="152" y="90" width="17" height="17" rx="3"/><rect x="152" y="110" width="17" height="17" rx="3"/><rect x="152" y="130" width="17" height="17" rx="3"/><rect x="172" y="50" width="17" height="17" rx="3"/><rect x="172" y="70" width="17" height="17" rx="3"/><rect x="172" y="90" width="17" height="17" rx="3"/><rect x="172" y="110" width="17" height="17" rx="3"/><rect x="172" y="130" width="17" height="17" rx="3"/><rect x="192" y="50" width="17" height="17" rx="3"/><rect x="192" y="70" width="17" height="17" rx="3"/><rect x="192" y="90" width="17" height="17" rx="3"/><rect x="192" y="110" width="17" height="17" rx="3"/><rect x="192" y="130" width="17" height="17" rx="3"/></g><circle cx="180" cy="118" r="6" fill="var(--guard)"/></g>
+        <g transform="translate(610,14)"><rect width="220" height="152" rx="12" class="soft-env"/><text x="110" y="32" text-anchor="middle" class="t-b">증명: 한 번에 덮는다</text><circle cx="176" cy="128" r="6" fill="var(--guard)"/><text x="110" y="92" text-anchor="middle" class="t-dim">명세가 말하는 모든 입력</text></g>
+        <g text-anchor="middle" class="t-dim"><text x="140" y="192">32비트, 놓칠 수 있다</text><text x="430" y="192">8비트, 이 폭에서는 확실하다</text><text x="720" y="192">32비트, 명세 안에서 확실하다</text></g>
+</svg>
+      <figcaption><b>그림 10-1.</b> 붉은 점이 숨은 오류다. 퍼징은 점 사이를 비워 두고, 전수 검사는 좁은 폭만 채우고, 증명은 적어 둔 명세 안을 모두 덮는다.</figcaption>
+    </figure>
+    <div class="sim" id="sim-exhaust">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>256칸을 모두 확인하기</h3></div>
+      <div class="sim-body side cf">
+        <div><div class="sim-view"><canvas id="ex-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>나눗셈을 바꾼 식</span><div id="ex-p"></div></div>
+          <div class="ctrl"><span>나누는 수</span><div class="seg" id="ex-d"><button data-v="2" class="on">2</button><button data-v="4">4</button><button data-v="16">16</button><button data-v="64">64</button></div></div>
+          <div class="verdict" id="ex-say"></div>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">확인한 입력</span><span class="v" id="ex-o1">—</span></div><div class="stat"><span class="k">틀린 입력</span><span class="v" id="ex-o2">—</span></div><div class="stat"><span class="k">같은 속도로 32비트를 다 보려면</span><span class="v" id="ex-o3">—</span></div></div>
+      <div class="sim-note">왼쪽 위가 -128, 오른쪽 아래가 127이다. 칸마다 원본과 바꾼 식을 정말로 돌린다. ① “음수를 잊음”은 4로 나눌 때 96칸이 붉다. ② “뒤집어 밀기”는 음수를 양수로 뒤집어 밀고 다시 뒤집는다. 그럴듯하고 한 칸만 붉다. -128이다. 뒤집으면 128인데 8비트에 담기지 않는다. ③ 마지막 숫자는 이 기계에서 방금 잰 속도로 셈한 시간이다. 인자가 하나일 때의 값이고, 인자가 둘이면 여기에 다시 43억을 곱한다.</div>
+    </div>
+    <p>좁은 폭에서 확인한 것이 넓은 폭에서도 맞을까? 보장은 없다. 하지만 폭과 상관없는 규칙이라면 좁은 폭에서 오류가 먼저 드러나는 일이 많다. “뒤집어 밀기”의 오류도 8비트에서는 256칸 가운데 하나라 바로 보인다. 32비트에서는 43억 칸 가운데 하나다. 그래서 순서는 이렇다. <b>좁은 폭으로 다 해 보고, 다 해 볼 수 없는 폭은 증명기에 묻는다.</b> 인자가 32비트 하나뿐이면 빠른 언어로 다 해 보아도 된다.</p>
+  </section>
+
+  <section id="solver">
+    <h2>증명기에 묻는다</h2>
+    <p><span class="term">증명기</span><span class="en">SMT solver</span>는 식을 받아 “이 조건을 만족하는 입력이 있는가”에 답하는 프로그램이다. 우리는 거꾸로 묻는다. “원본과 다른 답을 내는 입력이 있는가?” 있으면 그 입력을 내놓는다. 가장 좋은 반례다. 없다고 하면 증명이 끝난다. 하나씩 넣어 보는 것이 아니라 비트 사이의 관계를 따져서 답하므로 43억 칸을 훑지 않는다.</p>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 220" role="img" aria-label="증명기에 원본과 바꾼 식을 주고 답이 다른 입력이 있는지 묻는다. 있으면 반례를 받고, 없으면 증명이고, 시간이 다 되면 모른다는 답을 받는다."><defs><marker id="m102" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--axis)"/></marker></defs>
+        <g text-anchor="middle"><g transform="translate(20,72)"><rect width="230" height="76" rx="12" class="soft-ctx"/><text x="115" y="33" class="t-b">원본, 바꾼 식, 명세</text><text x="115" y="55" class="t-dim">사람이 명세를 적는다</text></g><g transform="translate(330,72)"><rect width="180" height="76" rx="12" class="f-acc-soft"/><text x="90" y="33" class="t-b">증명기</text><text x="90" y="55" class="t-dim">다른 입력이 있나?</text></g><g transform="translate(610,12)"><rect width="230" height="54" rx="10" class="soft-guard"/><text x="115" y="33" class="t">있다: 반례 하나</text></g><g transform="translate(610,83)"><rect width="230" height="54" rx="10" class="soft-env"/><text x="115" y="33" class="t">없다: 증명됨</text></g><g transform="translate(610,154)"><rect width="230" height="54" rx="10" class="soft-user"/><text x="115" y="33" class="t">모름: 시간이 다 됨</text></g></g>
+        <g fill="none" stroke="var(--axis)" stroke-width="1.8"><path d="M252 110H322" marker-end="url(#m102)"/><path d="M512 100C570 100 550 39 602 39" marker-end="url(#m102)"/><path d="M512 110H602" marker-end="url(#m102)"/><path d="M512 120C570 120 550 181 602 181" marker-end="url(#m102)"/></g>
+</svg>
+      <figcaption><b>그림 10-2.</b> 답은 셋이다. “모름”을 통과로 세는 순간 증명은 장식이 된다.</figcaption>
+    </figure>
+    <p><span class="evi run">이 책의 실행</span> 이 책의 예를 z3에 물었다. 바른 식은 32비트에서 나누는 수 30가지를 모두 증명하는 데 0.2초, 64비트에서 62가지를 증명하는 데 0.6초가 걸렸다. “뒤집어 밀기”를 물으니 0.01초 만에 -2,147,483,648을 내놓았다.</p>
+    <div class="sim" id="sim-rare">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>43억 분의 1을 찾는 네 가지 방법</h3></div>
+      <div class="sim-body">
+        <div class="sim-controls row"><div class="ctrl"><span>숨은 오류</span><div class="seg" id="ra-b"><button data-v="min" class="on">뒤집어 밀기</button><button data-v="neg">음수를 잊음</button></div></div><label class="ctrl"><span>퍼징 횟수(10의 거듭제곱) <output id="ra-n-out"></output></span><input type="range" id="ra-n" min="2" max="7" step="1" value="5"></label><button class="btn primary" id="ra-go">새 씨앗으로 돌리기</button></div>
+        <div class="sim-view"><canvas id="ra-cv"></canvas></div>
+        <div id="ra-t" style="margin-top:12px"></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">고르게 뽑은 퍼징</span><span class="v" id="ra-o1">—</span></div><div class="stat"><span class="k">32비트 입력 가운데 넣어 본 몫</span><span class="v" id="ra-o2">—</span></div></div>
+      <div class="sim-note">앞의 세 방법은 브라우저에서 정말로 돌리고, 증명기의 답은 저자가 미리 돌린 결과다. ① 퍼징을 천만 번으로 올려도 “뒤집어 밀기”는 거의 걸리지 않는다. 넣어 본 몫이 전체의 0.23%다. ② 경계값을 섞은 퍼징은 수십 번 안에 찾는다. 5장에서 본 대로다. 다만 최솟값을 경계 목록에 넣을 생각을 했을 때의 이야기다. ③ 증명기는 어디가 위험한지 몰라도 된다. “음수를 잊음”처럼 흔한 오류는 네 방법이 모두 찾는다. 흔한 오류에는 싼 도구로 충분하다.</div>
+    </div>
+    <p><span class="evi pub">공개 연구</span> LLVM의 최적화를 이런 식으로 검사하는 도구가 Alive2다. 만든 이들은 LLVM의 테스트 묶음에 이 도구를 돌려 새 버그 47개를 알렸고, 발표할 때까지 28개가 고쳐졌다.<sup class="ref"><a href="#sources">1</a></sup> MLIR에도 같은 생각을 옮긴 연구용 도구가 있다.<sup class="ref"><a href="#sources">2</a></sup></p>
+  </section>
+
+  <section id="spec">
+    <h2>틀린 코드가 증명되는 때</h2>
+    <p>증명기는 우리가 적은 <span class="term">명세</span><span class="en">specification</span>만 본다. 명세가 약하면 증명은 쉽고 뜻이 없다. <span class="evi pub">공개 연구</span> 언어 모델에게 명세를 주고 증명까지 달린 코드를 짜게 한 연구에서, 증명에 성공한 결과의 표본을 손으로 살폈더니 명세의 약 9%가 너무 약했다. 다른 15%는 원래 문제를 명세로 옮기며 뜻이 틀어져 있었다.<sup class="ref"><a href="#sources">3</a></sup></p>
+    <p>가장 고약한 것은 <span class="term">빈 증명</span><span class="en">vacuous proof</span>이다. “x가 10보다 크고 5보다 작으면 답이 같다”라는 명세는 어떤 코드로도 증명된다. 그런 x가 없어서 어길 수가 없다. 에이전트에게 명세까지 맡기면 이 길이 열린다. 거짓말을 하려는 것이 아니어도, 증명이 안 될 때 전제를 하나씩 더하다 보면 여기에 닿는다.</p>
+    <div class="sim" id="sim-vacuous">
+      <div class="sim-head"><span class="sim-tag">LAB</span><h3>명세를 바꿔 가며 증명하기</h3></div>
+      <div class="sim-body">
+        <div class="ctrl"><span>명세</span><div id="va-s"></div></div>
+        <div class="verdict" id="va-say"></div>
+        <div class="sim-view"><canvas id="va-cv"></canvas></div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">전제에 맞는 입력</span><span class="v" id="va-o1">—</span></div><div class="stat"><span class="k">증명된 틀린 코드</span><span class="v" id="va-o2">—</span></div><div class="stat"><span class="k">이 명세를 믿어도 되나</span><span class="v" id="va-o3">—</span></div></div>
+      <div class="sim-note">8비트 입력 256개를 모두 넣어 판정한다. 코드 넷 가운데 첫째만 옳다. ① “나눗셈이 없다”는 늘 0을 돌려주는 코드까지 증명한다. ② “x가 0 이상이면 같다”는 전제가 절반을 버렸다. 버린 절반에 오류가 있다. ③ “10보다 크고 5보다 작으면”은 넷을 모두 증명한다. 전제에 맞는 입력이 0개라는 것이 단서다. ④ “언제나 같다”만 옳은 코드 하나를 남긴다. 명세에도 3장처럼 고장 난 답을 넣어 본다.</div>
+    </div>
+    <p>그러니 명세에는 검사 둘을 붙인다. 전제에 맞는 입력이 하나라도 있는지 묻고, 일부러 틀린 코드가 증명되지 않는지 본다. 그리고 6장의 규칙을 따른다. 코드는 에이전트가 짜도 명세는 사람이 승인한다.</p>
+  </section>
+
+  <section id="bound">
+    <h2>증명이 멈추는 곳</h2>
+    <p>증명된 PR에도 증명되지 않은 것이 남는다. 도구마다 멈추는 곳이 다르니 문서를 읽고 적어 둔다. <span class="evi pub">공개 연구</span> Alive2는 반복문을 정한 횟수까지만 펼쳐 본다.<sup class="ref"><a href="#sources">1</a></sup> 여러 함수에 걸친 변환은 지원하지 않는다.<sup class="ref"><a href="#sources">4</a></sup> 펼친 횟수를 넘어야 나타나는 오류나 함수 사이의 오류는 “없음”이 아니라 “안 봄”이다.</p>
+    <div class="sim" id="sim-bound">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>몇 번까지 펼쳤나</h3></div>
+      <div class="sim-body side cf">
+        <div><div class="sim-view"><canvas id="bd-cv"></canvas></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>펼친 횟수 <output id="bd-k-out"></output></span><input type="range" id="bd-k" min="1" max="40" step="1" value="8"></label>
+          <div class="ctrl"><span>바꾼 코드의 셈 변수</span><div class="seg" id="bd-w"><button data-v="4" class="on">4비트</button><button data-v="5">5비트</button><button data-v="32">32비트</button></div></div>
+          <div class="verdict" id="bd-say"></div>
+        </div>
+      </div>
+      <div class="sim-readout"><div class="stat"><span class="k">증명기의 답</span><span class="v" id="bd-o1">—</span></div><div class="stat"><span class="k">실제로 틀린 곳</span><span class="v" id="bd-o2">—</span></div><div class="stat"><span class="k">확인하지 않은 횟수</span><span class="v" id="bd-o3">—</span></div></div>
+      <div class="sim-note">x를 n번 더하는 반복문을 고쳤다. 바꾼 코드는 횟수를 좁은 변수로 센다. 칸 하나가 n 하나다. ① 처음 값에서 증명기는 “같다”고 답한다. 여덟 번까지만 보았다. ② 펼친 횟수를 16으로 올리면 바로 “다르다”로 바뀐다. 4비트로는 15까지만 셀 수 있다. ③ 32비트로 바꾸면 40까지 모두 같다. 이때도 증명된 것은 “40번까지”다. 보고서에 이 숫자가 없으면 증명됐다는 말을 믿지 않는다.</div>
+    </div>
+<figure class="diagram wide">
+      <svg viewBox="0 0 860 250" role="img" aria-label="증명이 덮는 범위. 식 바꾸기 규칙은 증명했다. 그 규칙을 옮긴 C++ 코드, 다른 pass와의 순서, 명세가 사람의 뜻과 같은지는 증명 밖에 있다.">
+        <g transform="translate(20,16)"><rect width="820" height="48" rx="10" class="soft-user"/><text x="20" y="30" class="t-b">명세가 우리가 바란 것인가</text><text x="800" y="30" text-anchor="end" class="t-dim">사람이 승인한다(6장)</text></g><g transform="translate(20,72)"><rect width="820" height="48" rx="10" class="soft-env"/><text x="20" y="30" class="t-b">나눗셈을 시프트로 바꾸는 규칙이 옳은가</text><text x="800" y="30" text-anchor="end" class="t-dim">32비트와 64비트에서 증명함</text></g><g transform="translate(20,128)"><rect width="820" height="48" rx="10" class="soft-tool"/><text x="20" y="30" class="t-b">C++ 코드가 그 규칙을 그대로 옮겼나</text><text x="800" y="30" text-anchor="end" class="t-dim">pass별 검사와 비교 시험(4, 5장)</text></g><g transform="translate(20,184)"><rect width="820" height="48" rx="10" class="soft-tool"/><text x="20" y="30" class="t-b">다른 pass, 다른 폭, 다른 연산과 만나면</text><text x="800" y="30" text-anchor="end" class="t-dim">임의의 식으로 퍼징(5장)</text></g>
+</svg>
+      <figcaption><b>그림 10-3.</b> 초록만 증명되었다. 나머지는 앞 장들의 검사가 맡는다.</figcaption>
+    </figure>
+    <p>증명된 컴파일러도 이 경계를 피하지 못했다. <span class="evi pub">공개 연구</span> Csmith는 핵심 부분이 증명된 컴파일러 CompCert에서도 버그를 찾았는데, 모두 증명하지 않은 부분에서 나왔다. 증명된 가운데 부분에서는 찾지 못했다.<sup class="ref"><a href="#sources">5</a></sup> 증명은 효과가 있었고, 증명하지 않은 곳에는 효과가 없었다.</p>
+  </section>
+
+  <section id="poison">
+    <h2>증명했어도 놓쳤을 것</h2>
+    <p><span class="evi run">이 책의 실행</span> 이 책에서 처음부터 짠 실행 여덟 번이 모두 어긴 문장을 다시 보자. “결과가 정의되지 않는 계산은 그대로 둔다.” 증명기를 붙였다면 막을 수 있었을까? 아니다. 원본이 결과를 정하지 않은 자리에는 어떤 값을 넣어도 증명기가 허용한다. 이런 느슨한 같음을 <span class="term">구체화</span><span class="en">refinement</span>라고 부른다. 최적화를 검사할 때는 이것이 맞는 기준이다. 저자의 숨긴 채점기도 이 기준을 썼고, 그래서 여덟 번 다 합격을 주었다.</p>
+    <p>그 문장은 <b>답이 옳은가</b>가 아니라 <b>무엇을 건드리지 말아야 하는가</b>에 대한 약속이었다. 증명은 앞의 질문에 가장 센 도구이고, 뒤의 질문에는 4장의 FileCheck 한 줄이 더 낫다. 센 검사 하나가 아니라 질문에 맞는 검사가 필요하다.</p>
+    <div data-ledger="10"></div>
+    <div class="port"><h3>내 저장소에 옮기기</h3><p>증명 도구가 없어도 전수 검사는 오늘 할 수 있다. 입력이 좁은 함수를 찾는다. 상태가 여섯이고 사건이 다섯인 주문 처리라면 조합이 30개뿐이다. 요일 일곱과 등급 넷과 쿠폰 셋이면 84개다. 다 돌리고 표로 커밋한다. 넓은 정수나 문자열은 좁은 판을 만들어 다 돌리고 진짜 판은 퍼징한다. 돈이나 권한처럼 한 번 틀리면 큰 핵심 식만 z3 같은 증명기로 옮겨 묻는다. 증명되는 것은 옮긴 식이지 진짜 코드가 아니니, 둘은 비교 시험으로 잇는다. 동시성은 TLA+ 같은 모델 검사기의 일이다.</p>
+<pre class="raw">증명 보고에 꼭 적는 것
+증명한 문장    모든 32비트 x와 k = 1..30에서 답이 같다
+전제           없음 (맞는 입력 2^32개)
+펼친 횟수      반복문 없음
+모름, 시간 초과  0건
+증명하지 않은 것  C++ 코드, 다른 pass와의 순서</pre></div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>입력이 좁으면 다 넣어 본다. 8비트 전수 검사는 싸고, 폭과 상관없는 오류를 먼저 드러낸다.</li>
+      <li>증명기는 틀린 입력이 있는지 거꾸로 묻는다. “모름”은 통과가 아니다.</li>
+      <li>명세가 약하거나 전제가 비면 틀린 코드도 증명된다. 전제에 맞는 입력 수를 세고, 고장 난 코드로 명세를 시험한다.</li>
+      <li>반복 횟수, 함수의 경계, 옮긴 코드처럼 증명 밖에 남은 것을 함께 적는다.</li>
+      <li>답이 옳은가와 건드리지 말 것을 지켰는가는 다른 질문이다. 원본과 답이 같은지만 묻는 증명은 앞의 질문에만 답한다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>1. 8비트 입력 256개를 모두 넣어 같은 답을 얻었다. 32비트에 대해 할 수 있는 말은?</p><div class="opts">
+        <button class="opt">32비트에서도 증명되었다</button>
+        <button class="opt">아무 정보도 없다</button>
+        <button class="opt" data-correct>증명은 아니지만 폭과 상관없는 규칙이라면 좋은 증거다</button>
+      </div><div class="quiz-exp">32비트만의 상수나 코드 길이 있으면 달라질 수 있다. 증명기에 32비트로 다시 묻는다.</div></div>
+      <div class="quiz-q"><p>2. 증명기가 “모름”이라고 답했다. CI는 어떻게 처리해야 하나?</p><div class="opts">
+        <button class="opt">통과시킨다. 반례가 없으니까</button>
+        <button class="opt" data-correct>통과로 세지 않고 따로 알린다</button>
+        <button class="opt">시간을 줄여 다시 돌린다</button>
+      </div><div class="quiz-exp">시간이 모자라 답하지 못했다는 뜻이다. 통과에 섞으면 가장 어려운 식이 조용히 빠져나간다.</div></div>
+      <div class="quiz-q"><p>3. 에이전트가 “증명 완료”라고 보고했다. 명세의 전제에 맞는 입력이 0개다. 무슨 뜻인가?</p><div class="opts">
+        <button class="opt">완벽하다</button>
+        <button class="opt">명세가 너무 엄격하다</button>
+        <button class="opt" data-correct>아무것도 증명하지 않았다</button>
+      </div><div class="quiz-exp">어길 입력이 없으니 어떤 코드든 증명된다. 고장 난 코드를 넣어 보면 바로 드러난다.</div></div>
+      <div class="quiz-q"><p>4. 정의되지 않는 계산을 접어 버린 pass가 증명기를 통과했다. 까닭은?</p><div class="opts">
+        <button class="opt">증명기에 버그가 있다</button>
+        <button class="opt" data-correct>원본이 정하지 않은 자리에는 어떤 값도 허용된다</button>
+        <button class="opt">32비트만 보았다</button>
+      </div><div class="quiz-exp">틀린 답은 아니지만 티켓의 약속은 어겼다. 그 약속은 다른 검사로 지킨다.</div></div>
+    </div>
+  </section>
+
+  <section class="sources" id="sources">
+    <h2>출처</h2>
+    <ol>
+      <li>N. Lopes 외, <a href="https://users.cs.utah.edu/~regehr/alive2-pldi21.pdf">Alive2: Bounded Translation Validation for LLVM</a>(PLDI 2021). 새 버그 47개, 고쳐진 28개</li>
+      <li><a href="https://github.com/aqjune/mlir-tv">mlir-tv</a>. MLIR 변환을 SMT로 검사하는 연구용 도구</li>
+      <li>S. Bursuc 외, <a href="https://arxiv.org/abs/2509.22908">A benchmark for vericoding: formally verified program synthesis</a>(2025-09). 성공한 결과의 수작업 점검</li>
+      <li><a href="https://github.com/AliveToolkit/alive2">Alive2 README</a>(2026-12 기준). 함수에 걸친 변환을 지원하지 않음</li>
+      <li>X. Yang 외, <a href="https://doi.org/10.1145/1993498.1993532">Finding and Understanding Bugs in C Compilers</a>(PLDI 2011). CompCert의 결과</li>
+    </ol>
+  </section>
+</main>
+</div>
+
+<script>
+/* 나눗셈을 바꾼 식: IR 글. k = log2(나누는 수) */
+const DV = (() => {
+  const h = "func.func @f(%x: i8) -> i8 {\n", K = (n, v) => `  %${n} = arith.constant ${v} : i8\n`;
+  const src = (d) => h + K("d", d) + "  %r = arith.divsi %x, %d : i8\n  return %r : i8\n}";
+  const good = (d) => DN.ir.print(DN.ir.pipeline(DN.ir.parse(src(d)), ["div-to-shift", "remove-dead"])), neg = (d) => DN.ir.print(DN.ir.pipeline(DN.ir.parse(src(d)), ["div-naive", "remove-dead"]));
+  const flip = (d) => h + K("z", 0) + K("k", Math.log2(d)) + "  %n = arith.subi %z, %x : i8\n  %a = arith.shrsi %n, %k : i8\n  %b = arith.subi %z, %a : i8\n  %p = arith.shrsi %x, %k : i8\n  %s = arith.cmpi slt, %x, %z : i8\n  %r = arith.select %s, %b, %p : i8\n  return %r : i8\n}";
+  const zero = () => h + K("z", 0) + "  return %z : i8\n}"; return { src, good, neg, flip, zero, N: { good: "바른 식", neg: "음수를 잊음", flip: "뒤집어 밀기", zero: "늘 0" } };
+})();
+/* ---------------- 1. 전수 검사 ---------------- */
+(function () {
+  const ir = DN.ir, run = (p, d) => { const a = ir.parse(DV.src(d)).funcs[0], b = ir.parse(DV[p](d)).funcs[0], out = []; const t0 = performance.now(); let n = 0; do { out.length = 0; for (let x = -128; x < 128; x++) { const r = ir.run(a, [x]), q = ir.run(b, [x]); out.push(ir.refines(r, q) ? 0 : 1); } n++; } while (performance.now() - t0 < 6); return { out, bad: out.reduce((s, v) => s + v, 0), per: (performance.now() - t0) / n / 256 }; }; DN.exh = (p, d) => run(p, d).bad;
+  let p = "neg", m; const d = DN.seg("ex-d", () => upd()), cv = DN.canvas("ex-cv", { height: (w) => Math.min(w, 380) + 10, draw });
+  function draw(c, w, h) { if (!m) return; const s = (Math.min(w, 380) - 24) / 16, l = (w - s * 16) / 2; m.out.forEach((v, i) => { const x = l + (i % 16) * s, y = 14 + Math.floor(i / 16) * s; c.fillStyle = v ? DN.col("guard") : DN.alpha(DN.col("env"), 0.28); DN.rrect(c, x + 1, y + 1, s - 2, s - 2, 3); c.fill(); if (v) DN.text(c, "✕", x + s / 2, y + s / 2, { size: Math.min(12, s * 0.6), weight: 700, align: "center", color: DN.col("bg-elev") }); }); const y0 = 14 + 8 * s; DN.line(c, [[l - 6, y0], [l + 16 * s + 6, y0]], DN.col("text"), 1.5); }
+  function upd() { m = run(p, +d()); DN.set("ex-o1", "256 / 256", "good"); DN.set("ex-o2", String(m.bad), m.bad ? "bad" : "good"); const h = (m.per * 2 ** 32) / 3.6e6; DN.set("ex-o3", h > 48 ? `약 ${Math.round(h / 24)}일` : h > 1 ? `약 ${Math.round(h)}시간` : `약 ${Math.max(1, Math.round(h * 60))}분`); DN.el("ex-say").textContent = !m.bad ? "8비트에서는 언제나 같습니다. 표본이 아니라 전부입니다." : m.bad === 1 ? "딱 한 칸, -128에서만 다릅니다." : `가운데 줄 위쪽, 음수에서만 ${m.bad}칸이 다릅니다.`; cv.redraw(); }
+  DN.tabs("ex-p", ["neg", "flip", "good"].map((k) => [k, DV.N[k]]), (v) => { p = v; upd(); }); DN.$$("#ex-d button").forEach((b) => { if (b.dataset.v === "4" && !b.classList.contains("on")) b.click(); }); upd();
+})();
+/* ---------------- 2. 43억 분의 1 ---------------- */
+(function () {
+  const F = { min: (x) => (x < 0 ? -((-x | 0) >> 2) | 0 : x >> 2), neg: (x) => x >> 2 }, EDGE = [-2147483648, -2147483647, -1, 0, 1, 2147483647]; let seed = 11, R; const b = DN.seg("ra-b", () => go());
+  function fuzz(kind, n, s, edge) { const f = F[kind]; let q = (s * 2654435761) >>> 0 || 1; const nx = () => { q ^= q << 13; q ^= q >>> 17; q ^= q << 5; return q | 0; }; const t = performance.now(), smp = []; for (let i = 1; i <= n; i++) { let x = nx(); if (edge && (x & 3) === 0) x = EDGE[((nx() >>> 0) % 6)]; if (smp.length < 220) smp.push(x); if (f(x) !== ((x / 4) | 0)) return { at: i, x, ms: performance.now() - t, smp }; } return { at: 0, ms: performance.now() - t, smp }; } DN.rareFuzz = fuzz;
+  const cv = DN.canvas("ra-cv", { height: 132, draw });
+  function draw(c, w) { if (!R) return; const l = 16, W = w - 32, X = (x) => l + ((x + 2147483648) / 4294967296) * W, y = 62; DN.text(c, b() === "min" ? "틀리는 입력: 맨 끝의 한 점" : "틀리는 입력: 음수의 4분의 3", l, 14, { size: 12.5, color: DN.col("text-dim") }); DN.line(c, [[l, y], [l + W, y]], DN.col("axis"), 2); if (b() === "neg") { c.fillStyle = DN.alpha(DN.col("guard"), 0.25); c.fillRect(l, y - 13, W / 2, 26); } R.uni.smp.forEach((x, i) => { c.fillStyle = DN.alpha(DN.col("accent-2"), 0.6); c.beginPath(); c.arc(X(x), y + ((i % 5) - 2) * 4, 2.4, 0, 7); c.fill(); }); if (b() === "min") { c.fillStyle = DN.col("guard"); c.beginPath(); c.arc(l, y, 6, 0, 7); c.fill(); } DN.text(c, "-21억", l, 96, { size: 11.5, color: DN.col("text-dim") }); DN.text(c, "0", l + W / 2, 96, { size: 11.5, align: "center", color: DN.col("text-dim") }); DN.text(c, "21억", l + W, 96, { size: 11.5, align: "right", color: DN.col("text-dim") }); DN.text(c, "파란 점은 퍼징이 처음 넣은 입력 최대 220개", l, 118, { size: 12, color: DN.col("text-dim") }); }
+  function go() { const n = 10 ** DN.val("ra-n"), k = b(); R = { uni: fuzz(k, n, seed, false), edge: fuzz(k, n, seed + 7, true) }; const e8 = DN.ir.compare(DN.ir.parse(DV.src(4)).funcs[0], DN.ir.parse(DV[k === "min" ? "flip" : "neg"](4)).funcs[0]), T = (r) => (r.at ? [`찾음: ${r.x.toLocaleString("ko-KR")}`, `${r.at.toLocaleString("ko-KR")}번째`] : ["못 찾음", `${n.toLocaleString("ko-KR")}번`]), rows = [["고르게 뽑은 퍼징", ...T(R.uni)], ["경계값을 섞은 퍼징", ...T(R.edge)], ["8비트로 줄여 전수 검사", e8.bad ? `찾음: 256개 가운데 ${e8.bad}개` : "없음", "256번"], ["증명기(저자가 돌림)", k === "min" ? "찾음: -2,147,483,648" : "찾음: -3", "0.01초 안쪽"]]; DN.el("ra-t").innerHTML = `<table class="tbl"><thead><tr><th>방법</th><th>결과</th><th>든 것</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${r[0]}</td><td><b>${r[1]}</b></td><td>${r[2]}</td></tr>`).join("")}</tbody></table>`; DN.set("ra-o1", R.uni.at ? "찾음" : "못 찾음", R.uni.at ? "good" : "bad"); const s = (R.uni.at || n) / 2 ** 32; DN.set("ra-o2", s < 0.0001 ? `${(s * 100).toPrecision(1).replace(/e.*/, "") && s < 1e-6 ? "0.0001% 미만" : (s * 100).toFixed(4) + "%"}` : `${(s * 100).toFixed(2)}%`); cv.redraw(); }
+  DN.wire(["ra-n"], go, { "ra-n": (v) => `${(10 ** v).toLocaleString("ko-KR")}번` }); DN.el("ra-go").addEventListener("click", () => { seed++; go(); });
+})();
+/* ---------------- 3. 빈 명세 ---------------- */
+(function () {
+  const ir = DN.ir, C = ["good", "neg", "flip", "zero"], f = Object.fromEntries(C.map((k) => [k, ir.parse(DV[k](4)).funcs[0]])), val = (k, x) => ir.run(f[k], [x]).ok[0], want = (x) => BigInt(Math.trunc(x / 4));
+  const S = { always: ["언제나 같다", () => true, (k, x) => val(k, x) === want(x)], nodiv: ["나눗셈이 없다", () => true, (k) => !f[k].ops.some((o) => o.op === "divsi")], pos: ["x가 0 이상이면 같다", (x) => x >= 0, (k, x) => val(k, x) === want(x)], empty: ["10보다 크고 5보다 작으면 같다", (x) => x > 10 && x < 5, (k, x) => val(k, x) === want(x)], near: ["몫과의 차이가 1을 넘지 않는다", () => true, (k, x) => { const d = val(k, x) - want(x); return d <= 1n && d >= -1n; }] };
+  const model = (s) => { const [, pre, post] = S[s], X = []; for (let x = -128; x < 128; x++) if (pre(x)) X.push(x); return { n: X.length, r: C.map((k) => { const bad = X.filter((x) => !post(k, x)); return { k, bad: bad.length, x: bad.length ? bad.reduce((a, v) => (Math.abs(v) < Math.abs(a) ? v : a)) : null }; }) }; }; DN.vac = model; let s = "nodiv";
+  const cv = DN.canvas("va-cv", { height: 206, draw });
+  function draw(c, w) { const m = model(s), l = w < 430 ? 98 : 150; m.r.forEach((r, i) => { const y = 14 + i * 47, ok = !r.bad, right = ok === (r.k === "good"), col = DN.col(right ? "env" : "guard"); DN.text(c, DV.N[r.k], 8, y + 14, { size: 13.5, weight: 700 }); DN.text(c, r.k === "good" ? "옳은 코드" : "틀린 코드", 8, y + 31, { size: 11.5, color: DN.col(r.k === "good" ? "env" : "guard") }); c.fillStyle = DN.alpha(col, right ? 0.16 : 0.68); DN.rrect(c, l, y, w - l - 8, 38, 7); c.fill(); DN.text(c, ok ? "증명됨" : `반례 x = ${r.x}`, l + 14, y + 19, { size: 14, weight: 700, color: right ? DN.col("text") : DN.col("bg-elev") }); if (!ok && w > 430) DN.text(c, `어긴 입력 ${r.bad}개`, w - 20, y + 19, { size: 12.5, align: "right", color: right ? DN.col("text-dim") : DN.col("bg-elev") }); }); }
+  function show() { const m = model(s), wr = m.r.filter((r) => r.k !== "good" && !r.bad).length; DN.set("va-o1", `${m.n} / 256`, m.n ? "" : "bad"); DN.set("va-o2", `${wr} / 3`, wr ? "bad" : "good"); DN.set("va-o3", wr ? "아니요" : "예", wr ? "bad" : "good"); DN.el("va-say").textContent = !m.n ? "전제에 맞는 입력이 없습니다. 무엇이든 증명됩니다." : wr ? `틀린 코드 ${wr}개가 증명되었습니다. 명세가 모자랍니다.` : "옳은 코드만 증명되었습니다."; cv.redraw(); }
+  DN.tabs("va-s", ["nodiv", "pos", "near", "empty", "always"].map((k) => [k, S[k][0]]), (v) => { s = v; show(); }); show();
+})();
+/* ---------------- 4. 펼친 횟수 ---------------- */
+(function () {
+  const N = 40, sum = (n, w) => { const lim = 2 ** w; let s = 0; for (let i = 0, t = n % lim; i < t; i++) s += 3; return s; }, model = (k, w) => { const bad = []; for (let n = 1; n <= N; n++) if (sum(n, w) !== n * 3) bad.push(n); return { bad, seen: bad.filter((n) => n <= k) }; }; DN.bound = model; const wd = DN.seg("bd-w", () => upd());
+  const cv = DN.canvas("bd-cv", { height: 236, draw });
+  function draw(c, w) { const k = DN.val("bd-k"), m = model(k, +wd()), s = (w - 24) / 10; for (let n = 1; n <= N; n++) { const x = 12 + ((n - 1) % 10) * s, y = 34 + Math.floor((n - 1) / 10) * 48, seen = n <= k, bad = m.bad.includes(n), col = DN.col(!seen ? "user" : bad ? "guard" : "env"); c.fillStyle = DN.alpha(col, seen ? (bad ? 0.7 : 0.22) : 0.1); DN.rrect(c, x + 2, y, s - 4, 40, 6); c.fill(); if (!seen) { c.strokeStyle = DN.alpha(DN.col("user"), 0.5); c.setLineDash([3, 3]); c.lineWidth = 1; c.stroke(); c.setLineDash([]); } DN.text(c, String(n), x + s / 2, y + 14, { size: 12, mono: true, align: "center", color: seen && bad ? DN.col("bg-elev") : DN.col(seen ? "text" : "text-dim") }); DN.text(c, seen ? (bad ? "✕" : "○") : "?", x + s / 2, y + 29, { size: 11.5, weight: 700, align: "center", color: seen && bad ? DN.col("bg-elev") : DN.col("text-dim") }); } DN.text(c, "반복 횟수 n. 점선은 보지 않은 칸", 12, 16, { size: 12.5, color: DN.col("text-dim") }); }
+  function upd() { const k = DN.val("bd-k"), m = model(k, +wd()); DN.set("bd-o1", m.seen.length ? `다르다 (n = ${m.seen[0]})` : `${k}번까지 같다`, m.seen.length ? "bad" : "good"); DN.set("bd-o2", m.bad.length ? `n = ${m.bad[0]}부터` : "40까지 없음", m.bad.length ? "bad" : "good"); DN.set("bd-o3", k < N ? `${k + 1}번부터 끝까지` : "41번부터 끝까지"); DN.el("bd-say").textContent = m.seen.length ? "반례가 나왔습니다." : m.bad.length ? "증명기는 틀리지 않았습니다. 본 데까지는 같습니다. 오류는 그 뒤에 있습니다." : "여기까지는 같습니다."; cv.redraw(); }
+  DN.wire(["bd-k"], upd, { "bd-k": (v) => `${v}번` });
+})();
+</script>
+</body>
+</html>
